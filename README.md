@@ -1,8 +1,8 @@
 # Prism Sudoku
 
-Play Sudoku with nine colors, nine numbers or nine symbols. **Sane** catches duplicates as you place them. **Insane** lets you submit a bad grid, then makes you clear a falling-block challenge to earn your way back. All 128 puzzles are available from the start.
+Play Sudoku with nine colors, nine numbers or nine symbols. **Sane** catches duplicates as you place them. In **Insane**, a bad submission sends you to Block Run, Minesweeper or Prism Ski to earn another chance. All 128 puzzles are available from the start.
 
-| Play on | Current build with line goals | v3.0.1 release with point goals |
+| Play on | Current build with all three Insane challenges | v3.0.1 release with point goals |
 | --- | --- | --- |
 | ModRetro Chromatic or a Game Boy Color emulator | [Download .gbc](PrismSudoku/build/Prism-Sudoku-v3.gbc?raw=true) | [Download v3.0.1 .gbc](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) |
 | Analogue Pocket, from a microSD card | [Download .pocket](PrismSudoku/build/Prism-Sudoku-v3.pocket?raw=true) | [Download v3.0.1 .pocket](../../releases/download/v3.0.1/Prism-Sudoku-v3.pocket) |
@@ -44,13 +44,19 @@ Fill each row, column and outlined 3×3 box with all nine pieces exactly once. S
 
 **Sane** blocks a move that would repeat a piece in a row, column or box. The last legal placement completes the puzzle.
 
-**Insane** accepts duplicates and leaves the decision to submit to you. Press **Select** to check the grid. A correct solution wins. An incomplete or incorrect grid sends you to **Block Run**.
+**Insane** accepts duplicates and leaves the decision to submit to you. Press **Select** to check the grid. A correct solution wins. Each time you submit a bad grid or run out of time, the game picks a challenge. **Block Run, Minesweeper and Prism Ski each have a one-in-three chance.** You can draw the same game twice in a row. Win the challenge to return to the same Sudoku grid.
 
-Your first Block Run asks for **one line per unfinished or incorrect 3×3 box**, from one to nine lines. A box counts once whether it has a blank, a misplaced tile or several mistakes. On each return to Block Run, the game checks your current grid again and adds **one extra line for each Block Run already cleared in this puzzle attempt**. For example, three unfinished boxes ask for three lines on the first run. Fix two boxes and the next run asks for just two lines, one for the remaining box and one for the previous clear.
+**Block Run.** Clear **one line per unfinished or incorrect 3×3 box**, plus **one line for each earlier challenge cleared** in this Sudoku attempt. A box counts once whether it has one blank or several mistakes. For example, three unfinished boxes ask for three lines on the first run. Fix two boxes and the next Block Run asks for two lines, one for the remaining box and one for the previous clear.
 
 In Block Run, move with **Left / Right**, rotate with **A / B**, soft-drop with **Down** or hard-drop with **Up**. Fill a horizontal row to clear a line. Clearing two rows with one piece counts as two lines. The opening straight piece fits the four-cell gap for one line and **105 points**. Only cleared lines advance the goal.
 
-Reach the line goal and your Sudoku grid returns with every entry intact. The first countdown gives you **2:00** to make corrections and submit. The lights dip every **20 seconds** during that countdown and every **15 seconds** during the second. Another bad submission or an expired timer starts the next Block Run with faster pieces. A blocked spawn or leaving for the puzzle library ends the attempt. Each challenge clear is saved immediately. Press **Select** in Game Setup to see your best number of Block Runs cleared in one puzzle attempt and your lifetime total.
+**Minesweeper.** Use the **D-pad** to move, **A** to reveal a square, and **B** to place or remove a flag. A number tells you how many of the eight neighboring squares contain mines. Four squares in one corner of the 9×9 field are already open. Use their clues to make your first move. Your counter starts at zero. Uncovering an empty square also opens nearby safe squares. Every newly revealed square in that cascade counts once.
+
+The target is **3 safe squares per unfinished or incorrect box, plus 2 per earlier challenge cleared**, up to **36**. With all nine boxes unfinished, a first Minesweeper round asks for **27**. With three boxes left and one earlier clear, it asks for **11**. The counter shows the full cascade, even when it takes you past the target. [Opening minefield](verification/difficulty/mines-open.png) · [Completed minefield](verification/difficulty/mines-cleared.png)
+
+**Prism Ski.** Steer downhill with **Left / Right** to dodge the trees. Hold **Down** to tuck and ski at double speed. The goal is **50 meters per unfinished or incorrect 3×3 box, plus 25 meters per earlier challenge cleared**, up to **600 meters**. With all nine boxes unfinished, the first run is **450 m**. With one box left and one earlier win, it’s **75 m**. Reach the distance on the counter to earn another chance at Sudoku. [Watch a 450 m ski run](media/gameplay/insane-prism-ski.gif)
+
+The first time you win a challenge, your grid returns with **2:00** to make corrections and submit. The lights dip every **20 seconds** during that countdown and every **15 seconds** during the second. Hitting a tree or a mine, topping out in Block Run, or leaving for the puzzle library ends the attempt. Press **Select** in Game Setup to see your profile’s best number of **Block Runs** cleared in one Sudoku attempt and its lifetime Block Run total.
 
 ### Choose a display
 
@@ -74,7 +80,7 @@ gb-studio-cli make:rom project.gbsproj build/Prism-Sudoku-v3.gbc
 gb-studio-cli make:pocket project.gbsproj build/Prism-Sudoku-v3.pocket
 ```
 
-The Game Boy Color build cleared all 128 puzzles in PyBoy. The native Pocket build passed both difficulty modes, Block Run, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
+The Game Boy Color build cleared all 128 puzzles in PyBoy. The native Pocket build passed both difficulty modes, all three win-back games, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
 
 ## License and attribution
 

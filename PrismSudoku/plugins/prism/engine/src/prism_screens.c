@@ -6,6 +6,8 @@
 #include "palette.h"
 #include "prism_save.h"
 #include "prism_blocks.h"
+#include "prism_mines.h"
+#include "prism_ski.h"
 #include "prism_screens.h"
 #include "prism_transition.h"
 #include "prism_face.h"
@@ -26,6 +28,8 @@ void prism_load_timed_pause(void) BANKED;
 void prism_load_timed_win(void) BANKED;
 void prism_load_insane_guide(void) BANKED;
 void prism_load_block_notice(void) BANKED;
+void prism_load_mine_notice(void) BANKED;
+void prism_load_ski_notice(void) BANKED;
 void prism_load_block_end(void) BANKED;
 void prism_load_block_records(void) BANKED;
 
@@ -33,7 +37,7 @@ enum {
     PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA,
     PAGE_GUIDE, PAGE_PAUSE, PAGE_WIN, PAGE_PROFILES, PAGE_EDITOR, PAGE_SETUP,
     PAGE_TIMED_PAUSE, PAGE_TIMED_WIN, PAGE_INSANE_GUIDE, PAGE_BLOCK_NOTICE,
-    PAGE_BLOCK_END, PAGE_BLOCK_RECORDS
+    PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS
 };
 
 enum { SMALL_FIRST = 170, LARGE_FIRST = 214 };
@@ -67,6 +71,8 @@ static void show_page(uint8_t page) {
         case PAGE_TIMED_WIN: prism_load_timed_win(); break;
         case PAGE_INSANE_GUIDE: prism_load_insane_guide(); break;
         case PAGE_BLOCK_NOTICE: prism_load_block_notice(); break;
+        case PAGE_MINE_NOTICE: prism_load_mine_notice(); break;
+        case PAGE_SKI_NOTICE: prism_load_ski_notice(); break;
         case PAGE_BLOCK_END: prism_load_block_end(); break;
         case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
     }
@@ -244,18 +250,37 @@ void prism_block_records(void) BANKED {
     draw_number(2, 13, prism_blocks_total, 10);
 }
 
-void prism_block_notice(UBYTE reason, UWORD clears, UBYTE unready_boxes) BANKED {
-    if (reason == PRISM_BLOCK_TOP_OUT) {
-        show_page(PAGE_BLOCK_END);
-        draw_number(14, 10, clears, 5);
-        draw_number(14, 12, prism_blocks_best, 5);
+void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE unready_boxes) BANKED {
+    UWORD goal;
+    const char *unit;
+    if (challenge == PRISM_CHALLENGE_MINES) {
+        show_page(PAGE_MINE_NOTICE);
+        goal = prism_mine_goal(unready_boxes, clears);
+        unit = "SAFE GOAL";
+    } else if (challenge == PRISM_CHALLENGE_SKI) {
+        show_page(PAGE_SKI_NOTICE);
+        goal = prism_ski_goal(unready_boxes, clears);
+        unit = "METER GOAL";
     } else {
         show_page(PAGE_BLOCK_NOTICE);
-        label(1, 3, reason == PRISM_BLOCK_TIMEOUT ? "TIME RAN OUT" : "GRID HAS ERRORS", 18, 3);
-        draw_number(14, 5, unready_boxes, 5);
-        draw_number(14, 6, clears, 5);
-        draw_number(14, 8, prism_block_line_goal(clears, unready_boxes), 5);
+        goal = prism_block_line_goal(clears, unready_boxes);
+        unit = "LINE GOAL";
     }
+    label(1, 3, reason == PRISM_TIMEOUT ? "TIME RAN OUT" : "GRID HAS ERRORS", 18, 3);
+    draw_number(14, 5, unready_boxes, 5);
+    draw_number(14, 6, clears, 5);
+    label(1, 8, unit, 11, 2);
+    draw_number(14, 8, goal, 5);
+}
+
+void prism_challenge_end(UBYTE challenge, UWORD block_clears) BANKED {
+    static const char * const endings[PRISM_CHALLENGE_COUNT] = {
+        "YOU HIT A MINE", "STACK HIT THE TOP", "YOU HIT A TREE"
+    };
+    show_page(PAGE_BLOCK_END);
+    label(1, 4, endings[challenge], 18, 3);
+    draw_number(14, 10, block_clears, 5);
+    draw_number(14, 12, prism_blocks_best, 5);
 }
 
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,

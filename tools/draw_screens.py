@@ -290,9 +290,9 @@ def insane_guide():
     page.text(8, 44, 'AND THREE BY THREE BOX.', 3)
     page.pen.line((8, 53, 151, 53), fill=1)
     for row, text in ((7, 'A PLACE   B ERASE'), (8, 'START PAUSE'),
-                      (9, 'SELECT SUBMIT'), (11, '1 LINE PER BOX'),
-                      (12, 'THAT NEEDS WORK.'), (13, '1 MORE PER CLEAR.'),
-                      (14, 'CLEAR FOR TIME.'), (15, 'TOP OUT ENDS RUN.')):
+                      (9, 'SELECT SUBMIT'), (11, 'ONE IN THREE EACH'),
+                      (12, 'BLOCK RUN'), (13, 'MINESWEEPER'),
+                      (14, 'PRISM SKI'), (15, 'WIN FOR MORE TIME.')):
         page.text(8, 8 * row, text, 3, track=8)
     page.tint((8, 72, 55, 79), 2)
     page.pen.line((8, 83, 151, 83), fill=1)
@@ -300,27 +300,47 @@ def insane_guide():
     return page
 
 
-def block_notice():
-    page = Page('block_notice')
-    header(page, 'BLOCK RUN')
-    page.text(8, 40, 'BOXES TO FIX', 3)
-    page.text(8, 48, 'EXTRA LINES', 3)
-    page.text(8, 64, 'LINE GOAL', 2)
+def challenge_notice(mines=False):
+    page = Page('mine_notice' if mines else 'block_notice')
+    header(page, 'MINESWEEPER' if mines else 'BLOCK RUN')
+    page.text(8, 40, 'BOXES TO FIX X3' if mines else 'BOXES TO FIX', 3)
+    page.text(8, 48, 'PRIOR CLEARS X2' if mines else 'EXTRA LINES', 3)
     page.pen.line((8, 77, 151, 77), fill=1)
-    for y, key, action in ((83, '< / >', 'MOVE'), (94, 'A', 'ROTATE'),
-                           (105, 'DOWN', 'SOFT DROP'), (116, 'UP', 'HARD DROP')):
-        page.text(8, y, key, 3)
-        page.tint((8, y, 47, y + 6), 2)
-        page.text(52, y, action, 3)
-    page.text(8, 133, 'A START BLOCK RUN', 3)
+    if mines:
+        page.text(8, 83, 'DIGITS COUNT NEARBY MINES', 3)
+        page.text(8, 94, 'A REVEAL   B FLAG', 3)
+        page.text(8, 105, 'OPEN SAFE SQUARES.', 3)
+        page.text(8, 116, 'CASCADES COUNT TOO.', 2)
+        page.text(8, 133, 'A START MINESWEEPER', 3)
+    else:
+        for y, key, action in ((83, '< / >', 'MOVE'), (94, 'A', 'ROTATE'),
+                               (105, 'DOWN', 'SOFT DROP'), (116, 'UP', 'HARD DROP')):
+            page.text(8, y, key, 3)
+            page.tint((8, y, 47, y + 6), 2)
+            page.text(52, y, action, 3)
+        page.text(8, 133, 'A START BLOCK RUN', 3)
+    return page
+
+
+def ski_notice():
+    page = Page('ski_notice')
+    header(page, 'PRISM SKI')
+    page.text(8, 40, 'BOXES TO FIX X50', 3)
+    page.text(8, 48, 'PRIOR CLEARS X25', 3)
+    page.pen.line((8, 77, 151, 77), fill=1)
+    page.text(8, 83, '< / >   STEER', 3)
+    page.text(8, 94, 'DOWN    TUCK FOR SPEED', 3)
+    page.tint((8, 80, 39, 103), 2)
+    page.text(8, 105, 'SKI PAST THE TREES.', 3)
+    page.text(8, 116, 'MAX GOAL 600 METERS', 2)
+    page.text(8, 133, 'A START SKIING', 3)
     return page
 
 
 def block_end():
     page = Page('block_end')
     header(page, 'RUN OVER')
-    page.text(16, 29, 'THE STACK HIT THE TOP.', 3)
-    page.text(16, 41, 'THIS PUZZLE RUN ENDED.', 2)
+    page.text(16, 44, 'THIS PUZZLE RUN ENDED.', 2)
     page.pen.line((8, 56, 151, 56), fill=1)
     page.text(16, 67, 'BLOCK SCREENS CLEARED', 2)
     page.text(16, 80, 'THIS PUZZLE', 3)
@@ -536,7 +556,7 @@ if __name__=='__main__':
     groups={'title':[title()],'books_a':[library(0),library(1)],'books_b':[library(2),library(3)],
             'menus':[guide(),pause(),win(),insane_guide()],
             'profiles':[profiles(),editor(),setup(),block_records()],
-            'trials':[timed_pause(),timed_win(),block_notice(),block_end()]}
+            'trials':[timed_pause(),timed_win(),challenge_notice(),challenge_notice(True),block_end(),ski_notice()]}
     for bundle,pages in groups.items():
         write_art(pages,bundle)
         if options.preview:

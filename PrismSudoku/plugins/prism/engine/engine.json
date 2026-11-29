@@ -7,6 +7,8 @@
     "files": [
       "include/states/prism.h", "src/states/prism.c",
       "include/prism_render.h", "include/prism_blocks.h", "src/prism_blocks.c",
+      "include/prism_mines.h", "src/prism_mines.c",
+      "include/prism_ski.h", "src/prism_ski.c",
       "include/prism_board.h", "include/prism_board_art.h", "src/prism_board.c", "src/prism_word_art.c",
       "include/prism_screens.h", "include/prism_face.h", "include/prism_page.h",
       "src/prism_screens.c", "src/prism_art_title.c", "src/prism_art_books_a.c",

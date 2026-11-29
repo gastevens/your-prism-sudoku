@@ -1,14 +1,37 @@
 #!/usr/bin/env python3
 """Play the Sane/Insane loop on a fresh copy of the supplied Game Boy Color ROM."""
 import argparse
+import io
 import json
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from draw_screens import GLYPHS
 from make_board_art import DIGITS
 from playtest import Console, ROOT, require, shipped_boards, to_library, unique_solution, verify_rom_header
 from playtest_v2 import Player, stopwatch
+from test_accessibility import grayscale
+
+
+class DifficultyPlayer(Player):
+    def hold(self, buttons, frames, check=None):
+        for key in buttons:
+            self.gb.button_press(key)
+        self.gb.tick(frames, True)
+        if check:
+            check()
+        for key in buttons:
+            self.gb.button_release(key)
+        self.gb.tick(1, True)
+
+    def checkpoint(self):
+        data = io.BytesIO()
+        self.gb.save_state(data)
+        return data.getvalue()
+
+    def restore_checkpoint(self, state):
+        self.gb.load_state(io.BytesIO(state))
 
 
 def expect_grid(p, grid):
@@ -31,7 +54,39 @@ def records(p, best, lifetime):
     p.menu("b")
 
 
-def challenge(p, reason, stage, boxes, target):
+def has_label(p, x, y, label):
+    try:
+        p.label(x, y, label)
+    except AssertionError:
+        return False
+    return True
+
+
+def pick_challenge(p, kind, timeout_frames=0):
+    # Replay button timing from the same board until the requested minigame
+    # appears. A dwell in Pause varies the draw without consuming the timer.
+    if timeout_frames:
+        p.menu("start")
+    before = p.checkpoint()
+    for delay in range(64):
+        if delay:
+            p.restore_checkpoint(before)
+            p.wait(delay)
+        if timeout_frames:
+            p.menu("b")
+            p.wait(timeout_frames)
+        else:
+            p.menu("select")
+        if has_label(p, 1, 8, kind):
+            return
+        labels = ("LINE GOAL", "SAFE GOAL", "METER GOAL")
+        require(any(has_label(p, 1, 8, label) for label in labels if label != kind),
+                "Challenge notice has an unknown goal")
+    raise AssertionError(f"Did not reach {kind} through 64 different input timings")
+
+
+def challenge(p, reason, stage, boxes, target, timeout_frames=0):
+    pick_challenge(p, "LINE GOAL", timeout_frames)
     p.label(1, 3, reason)
     p.label(14, 5, str(boxes))
     p.label(14, 6, str(stage - 1))
@@ -134,6 +189,375 @@ def restart_insane(p, board):
     expect_grid(p, board)
 
 
+def mine_centers(p):
+    # The cursor changes the corner pixels. The middle of each cell identifies
+    # its tile even while the cursor is resting there.
+    image = p.image()
+    return {(x, y): image.crop((18 + 8*x, 34 + 8*y, 22 + 8*x, 38 + 8*y)).tobytes()
+            for y in range(9) for x in range(9)}
+
+
+def mine_move(p, source, target):
+    dx, dy = target[0] - source[0], target[1] - source[1]
+    for _ in range(abs(dx)):
+        p.press("right" if dx > 0 else "left")
+    for _ in range(abs(dy)):
+        p.press("down" if dy > 0 else "up")
+
+
+def mine_notice(p, reason, boxes, previous, target, timeout_frames=0):
+    pick_challenge(p, "SAFE GOAL", timeout_frames)
+    p.label(1, 3, reason)
+    p.label(14, 5, str(boxes))
+    p.label(14, 6, str(previous))
+    p.label(14, 8, str(target))
+    # A delayed confirmation must still open the announced minigame.
+    p.wait(83)
+    p.menu("a")
+    p.label(2, 1, "MINESWEEPER")
+    p.label(13, 4, "SAFE")
+    p.label(13, 6, f"0/{target}")
+    centers = mine_centers(p)
+    hidden = centers[4, 4]
+    opening = {pos for pos, tile in centers.items() if tile != hidden}
+    require(len(opening) == 4, f"Expected four safe squares in the opening, saw {opening}")
+    cx = 0 if (0, 0) in opening or (0, 8) in opening else 8
+    cy = 0 if (0, 0) in opening or (8, 0) in opening else 8
+    ix, iy = 1 if cx == 0 else -1, 1 if cy == 0 else -1
+    require(opening == {(cx + ix * x, cy + iy * y) for y in range(2) for x in range(2)},
+            f"Opening did not form a corner patch: {opening}")
+    for x, y, clue in [(cx + ix, cy, "1"), (cx, cy + iy, "1"), (cx + ix, cy + iy, "2")]:
+        p.label(2 + x, 4 + y, clue)
+    return hidden, (cx + 2*ix, cy + 2*iy)
+
+
+def check_mine_flag(p, cursor, hidden, target):
+    p.press("b")
+    flagged = mine_centers(p)[cursor]
+    require(flagged != hidden, "Flag did not change the tile")
+    p.press("a")
+    p.label(13, 6, f"0/{target}")
+    require(mine_centers(p)[cursor] == flagged, "Digging revealed a flagged cell")
+    p.press("b")
+    require(mine_centers(p)[cursor] == hidden, "Unflag did not restore the covered tile")
+
+
+def mine_play(p, cursor, hidden, target, seek_mine=False):
+    # Replay legal digs from a checkpoint to exercise a cascade and a mine
+    # independently on each generated layout, using only visible LCD state.
+    score = 0
+    first_cascade = 0
+    while score < target:
+        before = p.checkpoint()
+        covered = {pos for pos, tile in mine_centers(p).items() if tile == hidden}
+        choices = sorted(covered, key=lambda pos: (abs(pos[0]-cursor[0]) + abs(pos[1]-cursor[1]), pos))
+        for index, choice in enumerate(choices):
+            if index:
+                p.restore_checkpoint(before)
+            mine_move(p, cursor, choice)
+            p.press("a", 12)
+            if has_label(p, 2, 15, "MINE HIT"):
+                if seek_mine:
+                    return
+                continue
+            exposed = sum(tile != hidden for tile in mine_centers(p).values()) - 4
+            p.label(13, 6, f"{exposed}/{target}")
+            require(exposed > score, "A new safe dig left the count unchanged")
+            if seek_mine or (not first_cascade and exposed == score + 1):
+                continue
+            if not first_cascade:
+                first_cascade = exposed - score
+            score = exposed
+            cursor = choice
+            if score < target:
+                # Pressing A twice on the same revealed tile earns no credit.
+                p.press("a")
+                p.label(13, 6, f"{score}/{target}")
+            break
+        else:
+            raise AssertionError("Could not find the requested safe cascade or mine on this field")
+    p.label(2, 15, "CLEARED")
+    return score, first_cascade
+
+
+def exercise_mines(p, board, wrong):
+    # The second slot has just been created and verified to have zero records.
+    p.menu("b")
+    p.menu("down")
+    p.menu("a")
+    records(p, 0, 0)
+    p.menu("up")
+    p.menu("right")
+    p.label(11, 15, "INSANE")
+    p.menu("start")
+    p.open_level(board)
+    edited = board.copy()
+    first = board.index(0)
+    edited[first] = wrong[first]
+    p.read_rail(False)
+    p.enter(first, edited[first])
+    expect_grid(p, edited)
+    mine_goal = 27
+    hidden, cursor = mine_notice(p, "GRID HAS ERRORS", 9, 0, mine_goal)
+    p.picture("mines-open")
+    check_mine_flag(p, cursor, hidden, mine_goal)
+    score, cascade = mine_play(p, cursor, hidden, mine_goal)
+    p.picture("mines-cleared")
+    p.wait(100)
+    require(119 <= stopwatch(p) <= 120, "Mine win did not start a two-minute countdown")
+    expect_grid(p, edited)
+    fill(p, board, wrong)
+    challenge(p, "GRID HAS ERRORS", 2, boxes=1, target=2)
+    p.menu("up")
+    winning_drop(p, lines=2, score=210)
+    require(104 <= stopwatch(p) <= 105, "Second challenge did not start at 1:45")
+    expect_grid(p, wrong)
+    # Run the timer close to expiry before taking the branch-selection state.
+    p.wait(102*60)
+    hidden, cursor = mine_notice(p, "TIME RAN OUT", 1, 2, 7, timeout_frames=5*60)
+    mine_play(p, cursor, hidden, 7, seek_mine=True)
+    p.wait(100)
+    p.label(1, 4, "YOU HIT A MINE")
+    p.menu("a")
+    p.menu("b")
+    records(p, 1, 1)
+    p.returning()
+    p.menu("a")
+    records(p, 1, 1)
+
+    # Open another real field under Grayscale and distinguish the clue faces,
+    # cursor and flag by their pixel patterns. The same scorer must start at 0.
+    p.menu("up")
+    p.menu("up")
+    p.menu("left")
+    p.label(8, 13, "GRAYSCALE")
+    p.menu("start")
+    p.open_level(board)
+    hidden, cursor = mine_notice(p, "GRID HAS ERRORS", 9, 0, mine_goal)
+    p.press("b")
+    require(mine_centers(p)[cursor] != hidden, "Grayscale flag had no distinct face")
+    grayscale(p.image(), "Grayscale minefield and flag")
+    p.picture("mines-grayscale")
+    p.press("b")
+    # Keep all nine boxes unfinished through six real challenges. The sixth
+    # would require 37 squares without the cap.
+    goals = [mine_goal, 29, 31, 33, 35, 36]
+    for previous, goal in enumerate(goals):
+        if previous:
+            hidden, cursor = mine_notice(p, "GRID HAS ERRORS", 9, previous, goal)
+        mine_play(p, cursor, hidden, goal)
+        p.wait(100)
+        duration = 120 - previous * 15
+        require(duration - 1 <= stopwatch(p) <= duration, f"Expected {duration}s after mine win")
+    return {
+        "first_challenge": {"boxes": 9, "goal": mine_goal, "free_open_cells": 4,
+                            "initial_score": 0, "first_cascade": cascade, "winning_count": score},
+        "flag_protected_covered_cell": True,
+        "timed_sudoku_retained_player_entry_after_mine_win": True,
+        "mixed_sequence": ["Minesweeper", "Block Run", "Minesweeper"],
+        "second_challenge": {"boxes": 1, "previous_clears": 1, "line_goal": 2},
+        "timeout_challenge": {"boxes": 1, "previous_clears": 2, "safe_goal": 7},
+        "mine_hit_ended_attempt": True,
+        "persisted_block_best_and_lifetime": [1, 1],
+        "grayscale_flag_and_numbered_clues_visible": True,
+        "nine_box_goals_after_each_clear": goals,
+    }
+
+
+def sample_challenges(p):
+    # Vary only the frame of the same Select press. Observe the unmodified
+    # release ROM's actual notice each time, then restore the playing board.
+    before = p.checkpoint()
+    labels = {"LINE GOAL": "Block Run", "SAFE GOAL": "Minesweeper", "METER GOAL": "Prism Ski"}
+    counts = {name: 0 for name in labels.values()}
+    for delay in range(90):
+        p.restore_checkpoint(before)
+        if delay:
+            p.wait(delay)
+        p.menu("select")
+        matches = [name for label, name in labels.items() if has_label(p, 1, 8, label)]
+        require(len(matches) == 1, f"Expected one visible challenge notice, found {matches}")
+        counts[matches[0]] += 1
+    p.restore_checkpoint(before)
+    require(all(counts.values()), f"An Insane challenge never appeared: {counts}")
+    return counts
+
+
+def ski_notice(p, reason, boxes, previous, target, timeout_frames=0):
+    pick_challenge(p, "METER GOAL", timeout_frames)
+    p.label(1, 3, reason)
+    p.label(14, 5, str(boxes))
+    p.label(14, 6, str(previous))
+    p.label(14, 8, str(target))
+    p.wait(56)
+    p.press("a", 0)
+    for _ in range(50):
+        if has_label(p, 1, 0, "PRISM SKI"):
+            break
+        p.wait(1)
+    p.label(1, 0, "PRISM SKI")
+    p.label(1, 1, f"000/{target:03}M")
+    p.label(14, 1, "GLIDE")
+
+
+def ski_distance(p):
+    patterns = {GLYPHS[str(i)]: str(i) for i in range(10)}
+    pixels = p.image().load()
+    digits = []
+    for x in (8, 16, 24):
+        ink = pixels[x, 8]
+        bits = tuple(sum((16 >> col) for col in range(5)
+                         if pixels[x + 1 + col, 8 + row] != ink) for row in range(7))
+        require(bits in patterns, "Ski HUD displayed an incomplete digit")
+        digits.append(patterns[bits])
+    return int("".join(digits))
+
+
+def upcoming_trees(p, top):
+    pixels = p.image().load()
+    occupied = set()
+    for lane in range(7):
+        left = 24 + 16 * lane
+        # Snow occupies the largest area. Pine branches have a connected
+        # dark silhouette distinct from the trail markings in every preset.
+        dark = sum(sum(pixels[x,y]) < 380 for x in range(left+2, left+14)
+                   for y in range(top+3,top+14))
+        if dark >= 16:
+            occupied.add(lane)
+    require(0 < len(occupied) < 7, f"Expected a tree group at pixel row {top}: {occupied}")
+    return occupied
+
+
+def ski_course(p, goal):
+    lane = 3
+    crossing = 28
+    steering = 0
+    while crossing <= goal:
+        distance = ski_distance(p)
+        for _ in range(100):
+            if distance >= crossing - 18:
+                break
+            p.hold(("down",), 4)
+            distance = ski_distance(p)
+        top = 40 + (crossing - distance + distance % 2) * 2
+        occupied = upcoming_trees(p, top)
+        if lane in occupied:
+            destination = min((n for n in range(7) if n not in occupied), key=lambda n: abs(n-lane))
+            for _ in range(abs(destination-lane)):
+                p.press("right" if destination > lane else "left", 4)
+                steering += 1
+            lane = destination
+        crossing += 28
+    for _ in range(100):
+        p.hold(("down",), 5)
+        if has_label(p, 1, 16, "FINISH"):
+            break
+        require(not has_label(p, 1, 16, "CRASH"), "Skier hit a tree despite following a clear lane")
+    p.label(1, 16, "FINISH")
+    p.label(1, 1, f"{goal:03}/{goal:03}M")
+    require(steering, "Course finished without exercising steering")
+    return steering
+
+
+def ski_speed_check(p):
+    start = p.checkpoint()
+    p.wait(30)
+    glide = ski_distance(p)
+    p.restore_checkpoint(start)
+    p.hold(("down",), 29, lambda: p.label(14, 1, "TUCK"))
+    tuck = ski_distance(p)
+    require(glide > 0 and tuck > glide, f"30 frames produced {glide}m gliding and {tuck}m tucked")
+    p.restore_checkpoint(start)
+    trees = upcoming_trees(p, 96)
+    lane = min((lane for lane in range(7) if lane not in trees), key=lambda lane: abs(lane-3))
+    for _ in range(abs(lane-3)):
+        p.press("left" if lane < 3 else "right")
+    # Read every LCD frame across several tens transitions, including the
+    # first tree group. A split old/new digit must fail instead of retrying.
+    last = ski_distance(p)
+    for _ in range(100):
+        p.wait(1)
+        current = ski_distance(p)
+        require(last <= current <= last+2, "Ski HUD distance jumped or went backwards")
+        last = current
+    p.restore_checkpoint(start)
+    return {"glide": glide, "tuck": tuck}
+
+
+def exercise_ski(p, board, wrong):
+    # The second profile just won six Minesweeper rounds on an unfinished
+    # grayscale Sudoku. The shared modifier now makes the ski goal hit 600m.
+    ski_notice(p, "GRID HAS ERRORS", 9, 6, 600)
+    grayscale(p.image(), "Grayscale ski slope")
+    ski_course(p, 600)
+    p.wait(90)
+    require(44 <= stopwatch(p) <= 45, "Late ski win did not return to the shortest timer")
+
+    ski_notice(p, "GRID HAS ERRORS", 9, 7, 600)
+    for _ in range(36):
+        p.wait(5)
+        if has_label(p, 1, 16, "CRASH"):
+            break
+    p.label(1, 16, "CRASH")
+    p.wait(100)
+    p.label(1, 4, "YOU HIT A TREE")
+    p.menu("a")
+    p.menu("b")
+    records(p, 1, 1)
+    p.menu("up")
+    p.menu("up")
+    p.menu("right")
+    p.label(8, 13, "ORIGINAL")
+    p.menu("start")
+    p.open_level(board)
+    edited = board.copy()
+    cell = board.index(0)
+    edited[cell] = wrong[cell]
+    p.read_rail(False)
+    p.enter(cell, edited[cell])
+    counts = sample_challenges(p)
+    ski_notice(p, "GRID HAS ERRORS", 9, 0, 450)
+    speeds = ski_speed_check(p)
+    p.picture("ski-slope")
+    turns = ski_course(p, 450)
+    p.picture("ski-finish")
+    p.wait(40)
+    p.label(1, 16, "FINISH")
+    p.wait(55)
+    require(119 <= stopwatch(p) <= 120, "First ski win did not start a two-minute timer")
+    expect_grid(p, edited)
+    fill(p, board, wrong)
+    hidden, cursor = mine_notice(p, "GRID HAS ERRORS", 1, 1, 5)
+    mine_play(p, cursor, hidden, 5)
+    p.wait(100)
+    require(104 <= stopwatch(p) <= 105, "Ski then mine win did not return to the 105s timer")
+    expect_grid(p, wrong)
+    p.wait(102*60)
+    ski_notice(p, "TIME RAN OUT", 1, 2, 100, timeout_frames=5*60)
+    p.wait(200)
+    p.label(1, 4, "YOU HIT A TREE")
+    p.menu("a")
+    p.menu("b")
+    records(p, 1, 1)
+    p.returning()
+    p.menu("a")
+    records(p, 1, 1)
+    return {
+        "90_submit_timings": counts,
+        "nine_box_opening_goal_m": 450,
+        "meters_after_equal_input_frames": speeds,
+        "consecutive_readable_distance_frames": 100,
+        "steering_inputs_to_win": turns,
+        "finish_distance_m": 450,
+        "timed_sudoku_retained_player_entry_after_ski_win": True,
+        "one_box_minesweeper_goal_after_ski": 5,
+        "one_box_ski_goal_after_two_clears_on_timeout_m": 100,
+        "grayscale_ski_goal_after_six_clears_m": 600,
+        "tree_crash_ended_attempt": True,
+        "persisted_block_best_and_lifetime": [1, 1],
+    }
+
+
 def exercise(p):
     board = shipped_boards()[0]
     first = board.index(0)
@@ -171,7 +595,6 @@ def exercise(p):
     p.open_level(board)
     expect_grid(p, board)
     # Nine unfinished boxes remain nine, regardless of how many cells are blank.
-    p.menu("select")
     challenge(p, "GRID HAS ERRORS", 1, boxes=9, target=9)
     p.press("right")
     p.press("up")
@@ -189,12 +612,10 @@ def exercise(p):
     unfinished[first] = next(board[i] for i in first_box if board[i])
     unfinished[second] = unfinished[outside[0]] = 0
     fill(p, board, unfinished)
-    p.menu("select")
     challenge(p, "GRID HAS ERRORS", 1, boxes=2, target=2)
     restart_insane(p, board)
 
     fill(p, board, wrong)
-    p.menu("select")
     challenge(p, "GRID HAS ERRORS", 1, boxes=1, target=1)
     p.picture("block-round-one")
     first_interval = fall_interval(p)
@@ -206,7 +627,6 @@ def exercise(p):
     winning_drop(p, lines=1, score=105, capture=True)
     p.picture("insane-countdown")
     pulses_first = timer_and_lights(p, wrong, 120, 112, [20, 40, 60, 80, 100])
-    p.menu("select")
     challenge(p, "GRID HAS ERRORS", 2, boxes=1, target=2)
     second_interval = fall_interval(p)
     require(second_interval < first_interval, "Second round gravity did not speed up")
@@ -218,8 +638,7 @@ def exercise(p):
     # Change the grid after a clear. Timeout must count current boxes afresh.
     p.move(outside[0])
     p.press("b")
-    p.wait(6 * 60)
-    challenge(p, "TIME RAN OUT", 3, boxes=2, target=4)
+    challenge(p, "TIME RAN OUT", 3, boxes=2, target=4, timeout_frames=6 * 60)
     # Deliberately miss the gap, then stack pieces at their spawn column.
     p.press("right")
     p.press("up")
@@ -243,7 +662,6 @@ def exercise(p):
     p.open_level(board)
     expect_grid(p, board)
     fill(p, board, wrong)
-    p.menu("select")
     challenge(p, "GRID HAS ERRORS", 1, boxes=1, target=1)
     winning_drop(p, lines=1, score=105)
     for cell in (first, second):
@@ -252,8 +670,7 @@ def exercise(p):
         Console.select_digit(p, answer[cell])
         p.press("a")
     expect_grid(p, answer)
-    p.wait(122 * 60)
-    challenge(p, "TIME RAN OUT", 2, boxes=0, target=1)
+    challenge(p, "TIME RAN OUT", 2, boxes=0, target=1, timeout_frames=122 * 60)
     winning_drop(p, lines=1, score=105)
     expect_grid(p, answer)
     p.menu("select")
@@ -284,7 +701,11 @@ def exercise(p):
     p.menu("up")
     p.menu("a")
     records(p, 2, 4)
+    mines_result = exercise_mines(p, board, wrong)
+    ski_result = exercise_ski(p, board, wrong)
     return {
+        "prism_ski": ski_result,
+        "minesweeper": mines_result,
         "sane_rejected_duplicate": True,
         "insane_accepted_wrong_full_grid": True,
         "correct_grid_won_only_on_submit": True,
@@ -319,7 +740,7 @@ def main():
     with TemporaryDirectory(prefix="prism-difficulty-") as temp:
         rom = Path(temp) / args.rom.name
         shutil.copyfile(args.rom, rom)
-        player = Player(rom, args.output)
+        player = DifficultyPlayer(rom, args.output)
         try:
             report = exercise(player)
         except AssertionError:

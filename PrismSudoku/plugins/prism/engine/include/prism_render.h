@@ -32,6 +32,18 @@ typedef union {
         UWORD score, lines, line_goal, fall_ticks;
         UBYTE speed, clear_hold;
     } blocks;
+    struct {
+        /* One sentinel cell on each side of the 9x9 field. The queue doubles
+           as the candidate list during generation, before the first reveal. */
+        UBYTE field[11 * 11], queue[9 * 9];
+        UBYTE cursor, goal, safe, hold, outcome;
+    } mines;
+    struct {
+        UWORD seed, goal, distance;
+        UBYTE last_gate, gate, next_gate, gate_meters;
+        UBYTE lane, tracks[2], ticks, tucked, hold, outcome;
+        UBYTE drawn[13][14];
+    } ski;
 } prism_render_t;
 
 extern prism_render_t prism_render;

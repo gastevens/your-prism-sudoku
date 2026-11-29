@@ -8,8 +8,10 @@ void prism_profiles(UBYTE slot) BANKED;
 void prism_editor(const char *name, UBYTE icon, UBYTE field) BANKED;
 void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED;
 void prism_block_records(void) BANKED;
-enum { PRISM_BLOCK_GRID_ERROR, PRISM_BLOCK_TIMEOUT, PRISM_BLOCK_TOP_OUT };
-void prism_block_notice(UBYTE reason, UWORD clears, UBYTE unready_boxes) BANKED;
+enum { PRISM_GRID_ERROR, PRISM_TIMEOUT };
+enum { PRISM_CHALLENGE_MINES, PRISM_CHALLENGE_BLOCKS, PRISM_CHALLENGE_SKI, PRISM_CHALLENGE_COUNT };
+void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE unready_boxes) BANKED;
+void prism_challenge_end(UBYTE challenge, UWORD block_clears) BANKED;
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
                    UBYTE unnumbered, UBYTE timed, UWORD best) BANKED;
 void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED;
