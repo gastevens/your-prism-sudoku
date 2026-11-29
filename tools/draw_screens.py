@@ -290,9 +290,9 @@ def insane_guide():
     page.text(8, 44, 'AND THREE BY THREE BOX.', 3)
     page.pen.line((8, 53, 151, 53), fill=1)
     for row, text in ((7, 'A PLACE   B ERASE'), (8, 'START PAUSE'),
-                      (9, 'SELECT SUBMIT'), (11, 'GRID ERRORS START'),
-                      (12, 'A BLOCK RUN.'), (13, 'CLEAR IT FOR TIME.'),
-                      (14, 'THE LIGHTS DIM.'), (15, 'TOP OUT ENDS RUN.')):
+                      (9, 'SELECT SUBMIT'), (11, '1 LINE PER BOX'),
+                      (12, 'THAT NEEDS WORK.'), (13, '1 MORE PER CLEAR.'),
+                      (14, 'CLEAR FOR TIME.'), (15, 'TOP OUT ENDS RUN.')):
         page.text(8, 8 * row, text, 3, track=8)
     page.tint((8, 72, 55, 79), 2)
     page.pen.line((8, 83, 151, 83), fill=1)
@@ -303,9 +303,9 @@ def insane_guide():
 def block_notice():
     page = Page('block_notice')
     header(page, 'BLOCK RUN')
-    page.text(8, 43, 'SCORE POINTS BY CLEARING', 3)
-    page.text(8, 54, 'ROWS. HIT THE GOAL TO', 3)
-    page.text(8, 65, 'RETURN TO YOUR PUZZLE.', 3)
+    page.text(8, 40, 'BOXES TO FIX', 3)
+    page.text(8, 48, 'EXTRA LINES', 3)
+    page.text(8, 64, 'LINE GOAL', 2)
     page.pen.line((8, 77, 151, 77), fill=1)
     for y, key, action in ((83, '< / >', 'MOVE'), (94, 'A', 'ROTATE'),
                            (105, 'DOWN', 'SOFT DROP'), (116, 'UP', 'HARD DROP')):

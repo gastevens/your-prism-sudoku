@@ -4,6 +4,7 @@
 #include "states/prism.h"
 #include "prism_board.h"
 #include "prism_blocks.h"
+#include "prism_pack.h"
 #include "prism_screens.h"
 #include "prism_save.h"
 #include "prism_transition.h"
@@ -11,8 +12,6 @@
 #include "camera.h"
 #include "input.h"
 #include "math.h"
-
-void prism_load_givens(UBYTE level, UBYTE *out) BANKED;
 
 enum { TITLE, PROFILES, EDITOR, SETUP, LIBRARY, GUIDE, BOARD, PAUSE, SOLVED,
        BLOCK_NOTICE, BLOCK_GAME, BLOCK_RECORDS };
@@ -24,7 +23,7 @@ static UBYTE slot, setup_row, edit_field, edit_icon, clock_arm;
 static char edit_name[7];
 static UWORD elapsed, last_tick, run_clears;
 static uint32_t subsecond, countdown_fraction;
-static UBYTE seconds_left, seconds_to_dim, dim_interval, dim_frames, block_reason;
+static UBYTE seconds_left, seconds_to_dim, dim_interval, dim_frames, block_reason, block_boxes;
 
 /* The interrupt increments a 16-bit counter on an 8-bit CPU. */
 static UWORD clock_sample(void) {
@@ -191,22 +190,13 @@ static void block_notice(UBYTE reason) {
     block_reason = reason;
     picking = flash = dim_frames = seconds_left = 0;
     screen = BLOCK_NOTICE;
-    prism_block_notice(reason, run_clears);
+    prism_block_notice(reason, run_clears, block_boxes);
 }
 
-/* Nine distinct nonzero pieces in each unit. Clues are immutable in both modes. */
-static UBYTE solved_grid(void) {
-    for (UBYTE unit = 0; unit < 9; ++unit) {
-        UWORD row = 0, col = 0, box = 0;
-        UBYTE corner = (unit / 3) * 27 + (unit % 3) * 3;
-        for (UBYTE i = 0; i < 9; ++i) {
-            row |= 1u << cells[unit * 9 + i];
-            col |= 1u << cells[i * 9 + unit];
-            box |= 1u << cells[corner + (i / 3) * 9 + i % 3];
-        }
-        if (row != 0x3feu || col != 0x3feu || box != 0x3feu) return 0;
-    }
-    return 1;
+static void check_grid(UBYTE reason) {
+    block_boxes = prism_unready_boxes(level, cells);
+    if (!block_boxes && reason == PRISM_BLOCK_GRID_ERROR) finish_puzzle();
+    else block_notice(reason);
 }
 
 static void place(void) {
@@ -230,8 +220,7 @@ static void update_board(UBYTE dir) {
         return;
     }
     if (INPUT_SELECT_PRESSED && prism_insane && !picking) {
-        if (solved_grid()) finish_puzzle();
-        else block_notice(PRISM_BLOCK_GRID_ERROR);
+        check_grid(PRISM_BLOCK_GRID_ERROR);
         return;
     }
     if (INPUT_B_PRESSED) {
@@ -424,7 +413,7 @@ void prism_update(void) BANKED {
         case LIBRARY: update_library(dir); break;
         case BOARD:
             if ((prism_time_attack || seconds_left) && advance_board_clocks())
-                block_notice(PRISM_BLOCK_TIMEOUT);
+                check_grid(PRISM_BLOCK_TIMEOUT);
             else update_board(dir);
             break;
         case BLOCK_NOTICE:
@@ -432,7 +421,7 @@ void prism_update(void) BANKED {
                 if (block_reason == PRISM_BLOCK_TOP_OUT) library();
                 else {
                     prism_screens_leave();
-                    prism_blocks_open(run_clears, prism_vision);
+                    prism_blocks_open(run_clears, prism_vision, block_boxes);
                     screen = BLOCK_GAME;
                     clock_arm = 1;
                 }

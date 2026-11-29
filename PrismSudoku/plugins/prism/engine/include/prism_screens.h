@@ -9,7 +9,7 @@ void prism_editor(const char *name, UBYTE icon, UBYTE field) BANKED;
 void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED;
 void prism_block_records(void) BANKED;
 enum { PRISM_BLOCK_GRID_ERROR, PRISM_BLOCK_TIMEOUT, PRISM_BLOCK_TOP_OUT };
-void prism_block_notice(UBYTE reason, UWORD clears) BANKED;
+void prism_block_notice(UBYTE reason, UWORD clears, UBYTE unready_boxes) BANKED;
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
                    UBYTE unnumbered, UBYTE timed, UWORD best) BANKED;
 void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED;

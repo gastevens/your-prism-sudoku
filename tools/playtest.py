@@ -9,14 +9,13 @@ import hashlib
 from importlib.metadata import version
 import json
 from pathlib import Path
-import re
 import shutil
 from tempfile import TemporaryDirectory
 
 from pyboy import PyBoy
 from PIL import Image
 
-from generate_puzzles import HEADER, unique_solution
+from generate_puzzles import HEADER, read_levels, unique_solution
 from make_board_art import DIGITS
 import draw_screens
 
@@ -32,12 +31,7 @@ def require(condition, message):
 
 
 def shipped_boards():
-    boards = []
-    for row in re.findall(r"^    \{([^{}]+)\},$", HEADER.read_text(), re.MULTILINE):
-        values = [value for pair in row.split(",") for value in divmod(int(pair, 16), 16)]
-        boards.append(values[:81])
-    require(len(boards) == 128, "Expected 128 source boards")
-    return boards
+    return [grid for grid, _ in read_levels(HEADER.read_text())]
 
 
 def steps(start, end, size, back, forward):

@@ -1,16 +1,37 @@
 {
   "rom": "Prism-Sudoku-v3.pocket",
-  "sha256": "434b05f018a68619e7d0f2178b9c87c7f0fae41804f5ae68b22cf2a109683711",
+  "sha256": "54ebd41e175369fe8c9cb134ebf3a2ff4727263c0508520779003ec56dfd7348",
   "emulator": "SameBoy (Pocket-aware fork, 6f8c35c)",
   "result": "passed",
   "sane_rejected_duplicate": true,
   "insane_accepted_wrong_full_grid": true,
   "correct_grid_won_only_on_submit": true,
-  "stage_goals_seen": [
-    100,
-    200,
-    300
+  "first_run_line_goals_seen": [
+    9,
+    2,
+    1
   ],
+  "within_box_swap_charged_once": true,
+  "duplicate_and_blank_in_same_box_charged_once": true,
+  "locked_without_clearing": {
+    "points": 10,
+    "lines": 0
+  },
+  "consecutive_run_box_counts": [
+    1,
+    1,
+    2
+  ],
+  "consecutive_run_line_goals": [
+    1,
+    2,
+    4
+  ],
+  "solved_unsubmitted_timeout": {
+    "boxes": 0,
+    "modifier": 1,
+    "lines": 1
+  },
   "winning_scores_displayed_before_sudoku": [
     105,
     210
@@ -43,12 +64,12 @@
   ],
   "timeout_triggered_third_challenge": true,
   "top_out_ended_attempt": true,
-  "clears_in_two_attempts": [
+  "clears_in_two_recorded_attempts": [
     2,
-    1
+    2
   ],
   "best_single_attempt": 2,
-  "lifetime_clears": 3,
+  "lifetime_clears": 4,
   "second_profile_best_and_lifetime": [
     0,
     0

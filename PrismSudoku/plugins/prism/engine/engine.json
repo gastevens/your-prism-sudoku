@@ -14,7 +14,7 @@
       "src/prism_art_profiles.c", "src/prism_art_trials.c",
       "include/prism_save.h", "src/prism_save.c",
       "include/prism_transition.h", "src/prism_transition.c",
-      "src/prism_pack.c", "src/prism_levels.h"
+      "include/prism_pack.h", "src/prism_pack.c", "src/prism_levels.h"
     ]
   }]
 }

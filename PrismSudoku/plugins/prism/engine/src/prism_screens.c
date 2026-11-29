@@ -5,6 +5,7 @@
 #include <string.h>
 #include "palette.h"
 #include "prism_save.h"
+#include "prism_blocks.h"
 #include "prism_screens.h"
 #include "prism_transition.h"
 #include "prism_face.h"
@@ -243,7 +244,7 @@ void prism_block_records(void) BANKED {
     draw_number(2, 13, prism_blocks_total, 10);
 }
 
-void prism_block_notice(UBYTE reason, UWORD clears) BANKED {
+void prism_block_notice(UBYTE reason, UWORD clears, UBYTE unready_boxes) BANKED {
     if (reason == PRISM_BLOCK_TOP_OUT) {
         show_page(PAGE_BLOCK_END);
         draw_number(14, 10, clears, 5);
@@ -251,6 +252,9 @@ void prism_block_notice(UBYTE reason, UWORD clears) BANKED {
     } else {
         show_page(PAGE_BLOCK_NOTICE);
         label(1, 3, reason == PRISM_BLOCK_TIMEOUT ? "TIME RAN OUT" : "GRID HAS ERRORS", 18, 3);
+        draw_number(14, 5, unready_boxes, 5);
+        draw_number(14, 6, clears, 5);
+        draw_number(14, 8, prism_block_line_goal(clears, unready_boxes), 5);
     }
 }
 

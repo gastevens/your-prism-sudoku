@@ -10,7 +10,8 @@ enum { PRISM_BLOCKS_PLAYING, PRISM_BLOCKS_CLEARED, PRISM_BLOCKS_TOPPED_OUT,
 
 /* cleared counts completed block rounds in this Sudoku attempt.
    ticks counts hardware VBlanks since the last active gameplay update. */
-void prism_blocks_open(UWORD cleared, UBYTE vision) BANKED;
+UWORD prism_block_line_goal(UWORD cleared, UBYTE unready_boxes) BANKED;
+void prism_blocks_open(UWORD cleared, UBYTE vision, UBYTE unready_boxes) BANKED;
 UBYTE prism_blocks_tick(UBYTE held, UBYTE pressed, UBYTE dir, UWORD ticks) BANKED;
 
 #endif

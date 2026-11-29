@@ -2,16 +2,14 @@
 
 Play Sudoku with nine colors, nine numbers or nine symbols. **Sane** catches duplicates as you place them. **Insane** lets you submit a bad grid, then makes you clear a falling-block challenge to earn your way back. All 128 puzzles are available from the start.
 
-| Play on | Download |
-| --- | --- |
-| ModRetro Chromatic or a Game Boy Color emulator | [Prism Sudoku v3 (.gbc)](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) |
-| Analogue Pocket, from a microSD card | [Prism Sudoku v3 (.pocket)](../../releases/download/v3.0.1/Prism-Sudoku-v3.pocket) |
-
-The [v3.0.1 release](../../releases/tag/v3.0.1) includes both builds, source downloads and license notices.
+| Play on | Current build with line goals | v3.0.1 release with point goals |
+| --- | --- | --- |
+| ModRetro Chromatic or a Game Boy Color emulator | [Download .gbc](PrismSudoku/build/Prism-Sudoku-v3.gbc?raw=true) | [Download v3.0.1 .gbc](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) |
+| Analogue Pocket, from a microSD card | [Download .pocket](PrismSudoku/build/Prism-Sudoku-v3.pocket?raw=true) | [Download v3.0.1 .pocket](../../releases/download/v3.0.1/Prism-Sudoku-v3.pocket) |
 
 | Sane · finish a puzzle | Insane · earn another chance | Insane · the timer runs out |
 | --- | --- | --- |
-| ![A duplicate is rejected before the player places the last pieces.](media/gameplay/sane.gif) | ![An incorrect submission starts Block Run. A line clear earns 105 points against a goal of 100, then the grid returns with two minutes on the clock.](media/gameplay/insane-block-run.gif) | ![The lights dip, the clock expires and the next Block Run raises the goal to 200 points.](media/gameplay/insane-countdown.gif) |
+| ![A duplicate is rejected before the player places the last pieces.](media/gameplay/sane.gif) | ![One incorrect box sets a one-line goal. The opening drop clears it and earns 105 points, then Sudoku resumes.](media/gameplay/insane-block-run.gif) | ![The lights dip and the timer expires. With one box still wrong, the second Block Run asks for two lines.](media/gameplay/insane-countdown.gif) |
 
 The countdown GIF speeds up the wait between light dips. Each dip plays at game speed.
 
@@ -48,9 +46,11 @@ Fill each row, column and outlined 3×3 box with all nine pieces exactly once. S
 
 **Insane** accepts duplicates and leaves the decision to submit to you. Press **Select** to check the grid. A correct solution wins. An incomplete or incorrect grid sends you to **Block Run**.
 
-In Block Run, move with **Left / Right**, rotate with **A / B**, soft-drop with **Down** or hard-drop with **Up**. Drop the opening straight piece into the four-cell gap to clear the line and earn **105 points** against a goal of **100**. The game holds the score on screen, then returns you to your grid with every entry intact and **2:00** to make corrections. The lights dip gently every **20 seconds** during the first countdown and every **15 seconds** during the second.
+Your first Block Run asks for **one line per unfinished or incorrect 3×3 box**, from one to nine lines. A box counts once whether it has a blank, a misplaced tile or several mistakes. On each return to Block Run, the game checks your current grid again and adds **one extra line for each Block Run already cleared in this puzzle attempt**. For example, three unfinished boxes ask for three lines on the first run. Fix two boxes and the next run asks for just two lines, one for the remaining box and one for the previous clear.
 
-Another bad submission or an expired timer starts a harder Block Run. The pieces fall faster, the score target rises and the lights dip more often on your return. A blocked spawn ends the attempt. Leaving for the puzzle library also ends it. Each challenge clear is saved immediately. Press **Select** in Game Setup to see your best number of Block Runs cleared in one Sudoku attempt and your lifetime total.
+In Block Run, move with **Left / Right**, rotate with **A / B**, soft-drop with **Down** or hard-drop with **Up**. Fill a horizontal row to clear a line. Clearing two rows with one piece counts as two lines. The opening straight piece fits the four-cell gap for one line and **105 points**. Only cleared lines advance the goal.
+
+Reach the line goal and your Sudoku grid returns with every entry intact. The first countdown gives you **2:00** to make corrections and submit. The lights dip every **20 seconds** during that countdown and every **15 seconds** during the second. Another bad submission or an expired timer starts the next Block Run with faster pieces. A blocked spawn or leaving for the puzzle library ends the attempt. Each challenge clear is saved immediately. Press **Select** in Game Setup to see your best number of Block Runs cleared in one puzzle attempt and your lifetime total.
 
 ### Choose a display
 

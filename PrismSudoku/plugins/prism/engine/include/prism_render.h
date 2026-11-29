@@ -29,7 +29,7 @@ typedef union {
         UBYTE well[PRISM_WELL_H][PRISM_WELL_W], dirty[PRISM_WELL_H];
         UBYTE piece, next_piece, offsets[PRISM_MINOS], bag[PRISM_SHAPES], bag_index, seed;
         int8_t px, py, landing;
-        UWORD score, target, fall_ticks;
+        UWORD score, lines, line_goal, fall_ticks;
         UBYTE speed, clear_hold;
     } blocks;
 } prism_render_t;

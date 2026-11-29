@@ -174,21 +174,32 @@ static UBYTE clear_lines(void) {
     return count;
 }
 
+static UWORD add_saturated(UWORD total, UWORD amount) {
+    return amount > 65535u - total ? 65535u : total + amount;
+}
+
+UWORD prism_block_line_goal(UWORD cleared, UBYTE unready_boxes) BANKED {
+    return add_saturated(cleared, unready_boxes);
+}
+
 static UBYTE lock_piece(void) {
     static const UWORD bonus[] = { 0, 100, 250, 450, 700 };
     for (UBYTE i = 0; i < PRISM_MINOS; ++i)
         blocks.well[blocks.py + (blocks.offsets[i] >> 2)][blocks.px + (blocks.offsets[i] & 3u)] = blocks.piece + 1u;
     mark_rows(blocks.py);
     draw_well(0);
-    UWORD earned = 5u + bonus[clear_lines()];
-    if (earned > 65535u - blocks.score) blocks.score = 65535u;
-    else blocks.score += earned;
-    write_number(4, blocks.score);
-    if (blocks.score >= blocks.target) {
-        blocks.clear_hold = LOCKED_ROW_FRAMES + CLEARED_WELL_FRAMES;
-        fill_bkg_rect(12, 9, 8, 8, BLANK);
-        write_text(12, 9, "CLEARED");
-        return PRISM_BLOCKS_GOAL_MET;
+    UBYTE lines = clear_lines();
+    blocks.score = add_saturated(blocks.score, 5u + bonus[lines]);
+    write_number(8, blocks.score);
+    if (lines) {
+        blocks.lines = add_saturated(blocks.lines, lines);
+        write_number(4, blocks.lines);
+        if (blocks.lines >= blocks.line_goal) {
+            blocks.clear_hold = LOCKED_ROW_FRAMES + CLEARED_WELL_FRAMES;
+            fill_bkg_rect(12, 9, 8, 8, BLANK);
+            write_text(12, 9, "CLEARED");
+            return PRISM_BLOCKS_GOAL_MET;
+        }
     }
     if (!spawn()) return PRISM_BLOCKS_TOPPED_OUT;
     draw_next();
@@ -227,11 +238,11 @@ static void set_palettes(UBYTE vision) {
     }
 }
 
-void prism_blocks_open(UWORD cleared, UBYTE vision) BANKED {
+void prism_blocks_open(UWORD cleared, UBYTE vision, UBYTE unready_boxes) BANKED {
     UBYTE tier = cleared >= 9 ? 9 : (UBYTE)cleared;
-    blocks.target = cleared >= 655u ? 65535u : (cleared + 1u) * 100u;
+    blocks.line_goal = prism_block_line_goal(cleared, unready_boxes);
     blocks.speed = 52u - 5u * tier;
-    blocks.score = 0;
+    blocks.score = blocks.lines = 0;
     blocks.clear_hold = 0;
     blocks.seed = DIV_REG ^ (UBYTE)cleared;
     shuffle(2); /* Two opening pieces match the teaching rows. */
@@ -257,16 +268,18 @@ void prism_blocks_open(UWORD cleared, UBYTE vision) BANKED {
     fill_bkg_rect(0, 17, 12, 1, SILL);
     write_text(1, 0, "BLOCK RUN");
     write_text(12, 0, "ROUND");
-    write_text(12, 3, "SCORE");
-    write_text(12, 6, "GOAL");
+    write_text(12, 3, "LINES");
+    write_text(12, 5, "GOAL");
+    write_text(12, 7, "SCORE");
     write_text(12, 9, "NEXT");
     write_text(12, 13, "<> MOVE");
     write_text(12, 14, "A/B TURN");
     write_text(12, 15, "DN SOFT");
     write_text(12, 16, "UP DROP");
     write_number(1, cleared == 65535u ? cleared : cleared + 1u);
-    write_number(4, blocks.score);
-    write_number(7, blocks.target);
+    write_number(4, blocks.lines);
+    write_number(6, blocks.line_goal);
+    write_number(8, blocks.score);
     draw_next();
     memset(blocks.dirty, 1, sizeof(blocks.dirty));
     draw_well(1);

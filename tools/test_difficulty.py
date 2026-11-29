@@ -31,12 +31,20 @@ def records(p, best, lifetime):
     p.menu("b")
 
 
-def challenge(p, reason, stage):
+def challenge(p, reason, stage, boxes, target):
     p.label(1, 3, reason)
+    p.label(14, 5, str(boxes))
+    p.label(14, 6, str(stage - 1))
+    p.label(14, 8, str(target))
     p.menu("a")
     p.label(12, 0, "ROUND")
     p.label(12, 1, str(stage))
-    p.label(12, 7, str(stage * 100))
+    p.label(12, 3, "LINES")
+    p.label(12, 4, "0")
+    p.label(12, 5, "GOAL")
+    p.label(12, 6, str(target))
+    p.label(12, 7, "SCORE")
+    p.label(12, 8, "0")
 
 
 def fall_interval(p):
@@ -90,22 +98,24 @@ def timer_and_lights(p, grid, duration, seconds_to_watch, expected_pulses):
     return pulses
 
 
-def winning_drop(p, score, target):
+def winning_drop(p, lines, score, capture=False):
     p.press("up")
-    p.label(12, 4, str(score))
-    p.label(12, 7, str(target))
-    # The target score remains readable after the full line clears.
+    p.label(12, 4, str(lines))
+    p.label(12, 6, str(lines))
+    p.label(12, 8, str(score))
+    p.label(12, 9, "CLEARED")
+    # Line count and points remain readable after the full row disappears.
     p.wait(35)
-    p.label(12, 4, str(score))
-    p.label(12, 7, str(target))
-    if target == 100:
+    p.label(12, 4, str(lines))
+    p.label(12, 8, str(score))
+    if capture:
         p.picture("block-score")
     p.wait(55)
 
 
 def fill(p, puzzle, entries):
     for cell, given in enumerate(puzzle):
-        if not given:
+        if not given and entries[cell]:
             # Decode digits while the picker is open, independently of the
             # board rail that shows the countdown during timed periods.
             p.move(cell)
@@ -115,13 +125,26 @@ def fill(p, puzzle, entries):
     expect_grid(p, entries)
 
 
+def restart_insane(p, board):
+    p.returning()
+    p.menu("a")
+    p.label(11, 15, "INSANE")
+    p.menu("start")
+    p.open_level(board)
+    expect_grid(p, board)
+
+
 def exercise(p):
     board = shipped_boards()[0]
     first = board.index(0)
     answer = list(unique_solution(board))
     wrong = answer.copy()
-    wrong[first] = next(digit for digit in board[first//9*9:first//9*9+9]
-                        if digit and digit != answer[first])
+    # Swap two editable cells in the same 3x3 box. The resulting box still
+    # contains all nine symbols, but both entries disagree with the solution.
+    first_box = [i for i in range(81) if i // 27 == first // 27 and i % 9 // 3 == first % 9 // 3]
+    second = next(i for i in first_box if i != first and not board[i])
+    wrong[first], wrong[second] = wrong[second], wrong[first]
+    duplicate = next(digit for digit in board[first//9*9:first//9*9+9] if digit)
     sane = board.copy()
     sane[first] = answer[first]
 
@@ -132,7 +155,7 @@ def exercise(p):
     p.menu("start")
     p.open_level(board)
     p.read_rail(False)
-    p.enter(first, wrong[first])
+    p.enter(first, duplicate)
     p.wait()
     p.press("b")
     expect_grid(p, board)
@@ -147,9 +170,32 @@ def exercise(p):
     p.menu("start")
     p.open_level(board)
     expect_grid(p, board)
+    # Nine unfinished boxes remain nine, regardless of how many cells are blank.
+    p.menu("select")
+    challenge(p, "GRID HAS ERRORS", 1, boxes=9, target=9)
+    p.press("right")
+    p.press("up")
+    p.label(12, 4, "0")
+    p.label(12, 8, "5")
+    p.press("up")
+    p.label(12, 4, "0")
+    p.label(12, 8, "10")
+    restart_insane(p, board)
+
+    # A wrong digit and a blank in the same box together count once. An
+    # additional blank in another box contributes exactly one more line.
+    outside = [i for i, given in enumerate(board) if not given and i not in first_box]
+    unfinished = answer.copy()
+    unfinished[first] = next(board[i] for i in first_box if board[i])
+    unfinished[second] = unfinished[outside[0]] = 0
+    fill(p, board, unfinished)
+    p.menu("select")
+    challenge(p, "GRID HAS ERRORS", 1, boxes=2, target=2)
+    restart_insane(p, board)
+
     fill(p, board, wrong)
     p.menu("select")
-    challenge(p, "GRID HAS ERRORS", 1)
+    challenge(p, "GRID HAS ERRORS", 1, boxes=1, target=1)
     p.picture("block-round-one")
     first_interval = fall_interval(p)
     field = (8, 8, 88, 136)
@@ -157,19 +203,23 @@ def exercise(p):
     p.press("a")
     require(p.image().crop(field).tobytes() != horizontal, "A did not rotate the piece")
     p.press("b")
-    winning_drop(p, 105, 100)
+    winning_drop(p, lines=1, score=105, capture=True)
     p.picture("insane-countdown")
     pulses_first = timer_and_lights(p, wrong, 120, 112, [20, 40, 60, 80, 100])
     p.menu("select")
-    challenge(p, "GRID HAS ERRORS", 2)
+    challenge(p, "GRID HAS ERRORS", 2, boxes=1, target=2)
     second_interval = fall_interval(p)
     require(second_interval < first_interval, "Second round gravity did not speed up")
     p.menu("up")
-    p.label(12, 4, "105")
-    winning_drop(p, 210, 200)
+    p.label(12, 4, "1")
+    p.label(12, 8, "105")
+    winning_drop(p, lines=2, score=210)
     pulses_second = timer_and_lights(p, wrong, 105, 101, [15, 30, 45, 60, 75, 90])
+    # Change the grid after a clear. Timeout must count current boxes afresh.
+    p.move(outside[0])
+    p.press("b")
     p.wait(6 * 60)
-    challenge(p, "TIME RAN OUT", 3)
+    challenge(p, "TIME RAN OUT", 3, boxes=2, target=4)
     # Deliberately miss the gap, then stack pieces at their spawn column.
     p.press("right")
     p.press("up")
@@ -187,19 +237,24 @@ def exercise(p):
     p.label(11, 15, "INSANE")
     records(p, 2, 2)
 
-    # End a separate attempt with a correct manual submission after one
-    # penalty. Its lifetime count grows, its one-attempt best stays at two.
+    # Finish the grid during a separate attempt and deliberately let it expire
+    # without pressing Select. Only the repeat-run modifier is still owed.
     p.menu("start")
     p.open_level(board)
     expect_grid(p, board)
     fill(p, board, wrong)
     p.menu("select")
-    challenge(p, "GRID HAS ERRORS", 1)
-    winning_drop(p, 105, 100)
-    p.move(first)
-    p.press("a")
-    Console.select_digit(p, answer[first])
-    p.press("a")
+    challenge(p, "GRID HAS ERRORS", 1, boxes=1, target=1)
+    winning_drop(p, lines=1, score=105)
+    for cell in (first, second):
+        p.move(cell)
+        p.press("a")
+        Console.select_digit(p, answer[cell])
+        p.press("a")
+    expect_grid(p, answer)
+    p.wait(122 * 60)
+    challenge(p, "TIME RAN OUT", 2, boxes=0, target=1)
+    winning_drop(p, lines=1, score=105)
     expect_grid(p, answer)
     p.menu("select")
     p.label(10, 12, "001/128")
@@ -208,7 +263,7 @@ def exercise(p):
     p.menu("b")
     p.menu("select")
     p.label(2, 9, "2")
-    p.label(2, 13, "3")
+    p.label(2, 13, "4")
     p.picture("block-records")
     p.menu("b")
     p.menu("up")
@@ -228,12 +283,18 @@ def exercise(p):
     p.menu("b")
     p.menu("up")
     p.menu("a")
-    records(p, 2, 3)
+    records(p, 2, 4)
     return {
         "sane_rejected_duplicate": True,
         "insane_accepted_wrong_full_grid": True,
         "correct_grid_won_only_on_submit": True,
-        "stage_goals_seen": [100, 200, 300],
+        "first_run_line_goals_seen": [9, 2, 1],
+        "within_box_swap_charged_once": True,
+        "duplicate_and_blank_in_same_box_charged_once": True,
+        "locked_without_clearing": {"points": 10, "lines": 0},
+        "consecutive_run_box_counts": [1, 1, 2],
+        "consecutive_run_line_goals": [1, 2, 4],
+        "solved_unsubmitted_timeout": {"boxes": 0, "modifier": 1, "lines": 1},
         "winning_scores_displayed_before_sudoku": [105, 210],
         "measured_gravity_frames_per_row": [first_interval, second_interval],
         "timed_grid_retained_after_each_challenge": True,
@@ -241,9 +302,9 @@ def exercise(p):
         "dim_pulse_elapsed_seconds": [pulses_first, pulses_second],
         "timeout_triggered_third_challenge": True,
         "top_out_ended_attempt": True,
-        "clears_in_two_attempts": [2, 1],
+        "clears_in_two_recorded_attempts": [2, 2],
         "best_single_attempt": 2,
-        "lifetime_clears": 3,
+        "lifetime_clears": 4,
         "second_profile_best_and_lifetime": [0, 0],
         "sane_partial_preserved_after_insane_win": True,
     }
