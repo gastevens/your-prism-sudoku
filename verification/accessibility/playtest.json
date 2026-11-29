@@ -1,0 +1,64 @@
+{
+  "v2_original_board_pixel_match": [
+    "numbered",
+    "colors"
+  ],
+  "words_verified_on_board_and_picker": {
+    "Deuteranopia": [
+      "GOLD",
+      "TAN",
+      "LEMON",
+      "MINT",
+      "TEAL",
+      "ICE",
+      "BLUE",
+      "IRIS",
+      "ASH"
+    ],
+    "Protanopia": [
+      "RUST",
+      "GOLD",
+      "LEMON",
+      "MINT",
+      "TEAL",
+      "ICE",
+      "BLUE",
+      "LILAC",
+      "SLATE"
+    ],
+    "Tritanopia": [
+      "RED",
+      "PEACH",
+      "CREAM",
+      "JADE",
+      "LIME",
+      "AQUA",
+      "SLATE",
+      "PLUM",
+      "ROSE"
+    ]
+  },
+  "numbers_verified_on_board_and_picker": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9
+  ],
+  "clues_checked_per_mode_and_style": 47,
+  "grayscale_fixed_symbols_for_both_profile_preferences": true,
+  "grayscale_place_erase_and_duplicate_rejection": true,
+  "grayscale_time_attack": {
+    "best_seconds": 34,
+    "high_score": 738
+  },
+  "settings_survived_cold_boot_and_profile_switch": true,
+  "symbols_and_words_share_the_non_numbered_record": true,
+  "rom": "Prism-Sudoku-v2.2.gbc",
+  "sha256": "7f444ef009a641ae92d476884d695fe6bd3966a46af100568df908df395a110d",
+  "result": "passed"
+}

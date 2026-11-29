@@ -1,0 +1,471 @@
+#pragma bank 255
+#include "prism_save.h"
+#include <string.h>
+
+/* One 8 KiB bank per profile. Slot zero uses bank three so its upgrade
+   can finish before any writes overlap the old bank-one/two puzzle data. */
+#define LEVELS 128u
+#define LEVEL_BASE 0x0100u
+#define RECORD_SIZE 54u
+#define RECORD_MARK 0xd2u
+#define ENTRIES 5u
+#define TIME_NUMBERED 46u
+#define TIME_COLORS 48u
+#define RUN_POINTS 50u
+#define JOURNAL 0x1c00u
+#define PROFILE_A 0x1e00u
+#define GLOBAL_A 0x1e40u
+#define BLOCKS_A 0x1e80u
+#define SECOND_COPY 0x20u
+#define PROFILE_MARK 0xa6u
+#define GLOBAL_MARK 0xabu
+#define BLOCKS_MARK 0xc5u
+#define PROFILE_SIZE 13u
+#define GLOBAL_SIZE 9u
+#define BLOCKS_SIZE 11u
+
+#ifndef PRISM_SRAM
+#define PRISM_SRAM(offset) ((volatile UBYTE *)(0xa000u + (UWORD)(offset)))
+#endif
+#ifndef PRISM_WRITE
+#define PRISM_WRITE(address, value) (*(address) = (value))
+#endif
+#define PROFILE_BANK(slot) (((slot) + 3u) & 3u)
+
+UBYTE prism_active_profile;
+char prism_names[PRISM_PROFILES][PRISM_NAME_LENGTH + 1];
+UBYTE prism_icons[PRISM_PROFILES], prism_profile_used[PRISM_PROFILES];
+UBYTE prism_status[LEVELS], prism_total;
+UBYTE prism_colors_only, prism_time_attack, prism_vision;
+UWORD prism_classic_score, prism_high_score;
+UBYTE prism_insane;
+UWORD prism_blocks_best;
+uint32_t prism_blocks_total;
+
+static UBYTE last_level[PRISM_PROFILES], modes[PRISM_PROFILES];
+/* Shared scratch keeps 54-byte records off the handheld's stack. */
+static UBYTE scratch[RECORD_SIZE];
+
+static void close_ram(void) {
+    SWITCH_RAM(0);
+    DISABLE_RAM;
+}
+
+static UWORD read_word(const volatile UBYTE *p) {
+    return ((UWORD)p[1] << 8) | p[0];
+}
+
+static void write_word(UBYTE *p, UWORD value) {
+    p[0] = (UBYTE)value;
+    p[1] = (UBYTE)(value >> 8);
+}
+
+static UWORD checksum(const volatile UBYTE *data, UBYTE end, UBYTE seed) {
+    UBYTE a = seed, b = 0x65;
+    for (UBYTE i = 1; i < end; i++) {
+        a += data[i];
+        b += a;
+    }
+    return ((UWORD)b << 8) | a;
+}
+
+static UBYTE checked(const volatile UBYTE *data, UBYTE size, UBYTE seed, UBYTE mark) {
+    return data[0] == mark && read_word(data + size - 2u) == checksum(data, size - 2u, seed);
+}
+
+static void copy_body(volatile UBYTE *to, const volatile UBYTE *from, UBYTE size) {
+    for (UBYTE i = 1; i < size; i++) PRISM_WRITE(to + i, from[i]);
+}
+
+static void commit(volatile UBYTE *to, const volatile UBYTE *from, UBYTE size, UBYTE mark) {
+    PRISM_WRITE(to, 0);
+    copy_body(to, from, size);
+    PRISM_WRITE(to, mark);
+}
+
+/* Both profile identity/bookmark and last-used slot use alternating copies.
+   The most recent valid generation wins, also across an 8-bit wrap. */
+static volatile UBYTE *latest(volatile UBYTE *first, UBYTE size, UBYTE seed, UBYTE mark) {
+    volatile UBYTE *second = first + SECOND_COPY;
+    UBYTE has_first = checked(first, size, seed, mark);
+    if (checked(second, size, seed, mark) &&
+        (!has_first || (UBYTE)(second[1] - first[1]) < 128u)) return second;
+    return has_first ? first : 0;
+}
+
+static void save_metadata(volatile UBYTE *first, UBYTE size, UBYTE seed, UBYTE mark) {
+    volatile UBYTE *old = latest(first, size, seed, mark);
+    scratch[1] = old ? old[1] + 1u : 0;
+    write_word(scratch + size - 2u, checksum(scratch, size - 2u, seed));
+    commit(old == first ? first + SECOND_COPY : first, scratch, size, mark);
+}
+
+static void save_profile(UBYTE slot) {
+    SWITCH_RAM(PROFILE_BANK(slot));
+    scratch[2] = prism_icons[slot];
+    scratch[3] = last_level[slot];
+    scratch[4] = modes[slot];
+    memcpy(scratch + 5, prism_names[slot], PRISM_NAME_LENGTH);
+    save_metadata(PRISM_SRAM(PROFILE_A), PROFILE_SIZE, slot, PROFILE_MARK);
+}
+
+static void save_active(UBYTE slot) {
+    SWITCH_RAM(PROFILE_BANK(0));
+    memcpy(scratch + 2, "PSV2", 4);
+    scratch[6] = slot;
+    save_metadata(PRISM_SRAM(GLOBAL_A), GLOBAL_SIZE, 0x93, GLOBAL_MARK);
+}
+
+/* The two new metadata slots are outside the v2.2 profile, global, puzzle
+   and journal ranges. Both counters commit together, including on rollover. */
+static void save_blocks(void) {
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    scratch[2] = prism_insane;
+    write_word(scratch + 3, prism_blocks_best);
+    write_word(scratch + 5, (UWORD)prism_blocks_total);
+    write_word(scratch + 7, (UWORD)(prism_blocks_total >> 16));
+    save_metadata(PRISM_SRAM(BLOCKS_A), BLOCKS_SIZE, prism_active_profile, BLOCKS_MARK);
+    close_ram();
+}
+
+static void load_blocks(UBYTE slot) {
+    volatile UBYTE *rec = latest(PRISM_SRAM(BLOCKS_A), BLOCKS_SIZE, slot, BLOCKS_MARK);
+    prism_insane = 0;
+    prism_blocks_best = 0;
+    prism_blocks_total = 0;
+    if (rec) {
+        prism_insane = rec[2] & 1u;
+        prism_blocks_best = read_word(rec + 3);
+        prism_blocks_total = ((uint32_t)read_word(rec + 7) << 16) | read_word(rec + 5);
+    }
+}
+
+static volatile UBYTE *level_record(UBYTE level) {
+    return PRISM_SRAM(LEVEL_BASE + (UWORD)level * RECORD_SIZE);
+}
+
+static UBYTE level_seed(UBYTE slot, UBYTE level) {
+    return level + 1u + slot * 37u;
+}
+
+static UBYTE valid_level(const volatile UBYTE *record, UBYTE slot, UBYTE level) {
+    return record[0] == RECORD_MARK && record[1] == level && record[2] <= 3 &&
+           record[3] < 81 && record[4] >= 1 && record[4] <= 9 &&
+           checked(record, RECORD_SIZE, level_seed(slot, level), RECORD_MARK);
+}
+
+static void empty_record(UBYTE level) {
+    memset(scratch, 0, RECORD_SIZE);
+    scratch[1] = level;
+    scratch[4] = 1;
+}
+
+static void load_record(UBYTE level) {
+    volatile UBYTE *rec = level_record(level);
+    if (valid_level(rec, prism_active_profile, level)) copy_body(scratch, rec, RECORD_SIZE);
+    else empty_record(level);
+}
+
+/* The journal holds one complete replacement, including its destination level.
+   Its signature survives until the destination has committed. Replaying a
+   journal after a reset is idempotent, even after a second interruption. */
+static void save_level(UBYTE level) {
+    volatile UBYTE *journal = PRISM_SRAM(JOURNAL);
+    write_word(scratch + RECORD_SIZE - 2u,
+               checksum(scratch, RECORD_SIZE - 2u, level_seed(prism_active_profile, level)));
+    commit(journal, scratch, RECORD_SIZE, RECORD_MARK);
+    commit(level_record(level), journal, RECORD_SIZE, RECORD_MARK);
+    PRISM_WRITE(journal, 0);
+}
+
+static void recover_journal(UBYTE slot) {
+    volatile UBYTE *journal = PRISM_SRAM(JOURNAL);
+    UBYTE level = journal[1];
+    if (level < LEVELS && valid_level(journal, slot, level)) {
+        commit(level_record(level), journal, RECORD_SIZE, RECORD_MARK);
+        PRISM_WRITE(journal, 0);
+    }
+}
+
+static void clear_records(void) {
+    PRISM_WRITE(PRISM_SRAM(BLOCKS_A), 0);
+    PRISM_WRITE(PRISM_SRAM(BLOCKS_A + SECOND_COPY), 0);
+    PRISM_WRITE(PRISM_SRAM(JOURNAL), 0);
+    for (UBYTE i = 0; i < LEVELS; i++) PRISM_WRITE(level_record(i), 0);
+}
+
+static UWORD clear_points(UBYTE level) {
+    return (1u + (level >> 5)) * 100u;
+}
+
+/* The v2 preferences byte used bits 0 and 1 only. Zero in the upper
+   bits selects the original palette, so existing profiles need no rewrite. */
+static void apply_modes(UBYTE flags) {
+    prism_colors_only = flags & 1u;
+    prism_time_attack = (flags >> 1) & 1u;
+    prism_vision = flags >> 2;
+}
+
+static void load_active(UBYTE slot) {
+    prism_active_profile = slot;
+    apply_modes(modes[slot]);
+    prism_total = 0;
+    prism_classic_score = prism_high_score = 0;
+    SWITCH_RAM(PROFILE_BANK(slot));
+    load_blocks(slot);
+    recover_journal(slot);
+    for (UBYTE level = 0; level < LEVELS; level++) {
+        volatile UBYTE *rec = level_record(level);
+        prism_status[level] = 0;
+        if (valid_level(rec, slot, level)) {
+            UWORD points = read_word(rec + RUN_POINTS);
+            if (points > prism_high_score) prism_high_score = points;
+            prism_status[level] = rec[2];
+            if (rec[2] & PRISM_CLEARED) {
+                prism_total++;
+                prism_classic_score += clear_points(level);
+            }
+        }
+    }
+}
+
+static UBYTE legacy_valid(const volatile UBYTE *rec, UBYTE level) {
+    return rec[0] == 0xb7u && rec[2] <= 3 && rec[3] < 81 &&
+           rec[4] >= 1 && rec[4] <= 9 && checked(rec, 48, level + 1u, 0xb7u);
+}
+
+static void migrate_legacy(void) {
+    UBYTE bookmark = 0;
+    SWITCH_RAM(0);
+    volatile UBYTE *legacy = PRISM_SRAM(0x1fc0u);
+    if (legacy[0] == 'P' && legacy[1] == 'S' && legacy[2] < LEVELS &&
+        (UBYTE)(legacy[2] ^ legacy[3]) == 0xffu) bookmark = legacy[2];
+
+    /* The original banks and bookmark stay intact throughout this operation.
+       Only the global PSV2 signature, written last, publishes the upgrade. */
+    for (UBYTE slot = 0; slot < PRISM_PROFILES; slot++) {
+        SWITCH_RAM(PROFILE_BANK(slot));
+        PRISM_WRITE(PRISM_SRAM(PROFILE_A), 0);
+        PRISM_WRITE(PRISM_SRAM(PROFILE_A + SECOND_COPY), 0);
+    }
+    SWITCH_RAM(PROFILE_BANK(0));
+    clear_records();
+    for (UBYTE level = 0; level < LEVELS; level++) {
+        UBYTE bank = 0, generation;
+        SWITCH_RAM(1);
+        legacy = PRISM_SRAM((UWORD)level * 48u);
+        if (legacy_valid(legacy, level)) bank = 1;
+        generation = legacy[1];
+        SWITCH_RAM(2);
+        legacy = PRISM_SRAM((UWORD)level * 48u);
+        if (legacy_valid(legacy, level) && (!bank || (UBYTE)(legacy[1] - generation) < 128u)) bank = 2;
+        if (bank) {
+            SWITCH_RAM(bank);
+            legacy = PRISM_SRAM((UWORD)level * 48u);
+            empty_record(level);
+            for (UBYTE i = 2; i < 46; i++) scratch[i] = legacy[i];
+            write_word(scratch + RECORD_SIZE - 2u, checksum(scratch, RECORD_SIZE - 2u, level_seed(0, level)));
+            SWITCH_RAM(PROFILE_BANK(0));
+            commit(level_record(level), scratch, RECORD_SIZE, RECORD_MARK);
+        }
+    }
+    memcpy(prism_names[0], "PLAYER", 7);
+    prism_icons[0] = modes[0] = 0;
+    last_level[0] = bookmark;
+    save_profile(0);
+    save_active(0);
+}
+
+UBYTE prism_save_init(void) BANKED {
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(0));
+    volatile UBYTE *root = latest(PRISM_SRAM(GLOBAL_A), GLOBAL_SIZE, 0x93, GLOBAL_MARK);
+    UBYTE active = 0;
+    if (root && root[2] == 'P' && root[3] == 'S' && root[4] == 'V' && root[5] == '2' && root[6] < PRISM_PROFILES) {
+        active = root[6];
+    } else migrate_legacy();
+    for (UBYTE slot = 0; slot < PRISM_PROFILES; slot++) {
+        SWITCH_RAM(PROFILE_BANK(slot));
+        volatile UBYTE *rec = latest(PRISM_SRAM(PROFILE_A), PROFILE_SIZE, slot, PROFILE_MARK);
+        prism_profile_used[slot] = !!rec;
+        memset(prism_names[slot], 0, PRISM_NAME_LENGTH + 1);
+        prism_icons[slot] = last_level[slot] = modes[slot] = 0;
+        if (rec) {
+            prism_icons[slot] = rec[2] & 7u;
+            last_level[slot] = rec[3] & 127u;
+            modes[slot] = rec[4] < (PRISM_VISION_COUNT << 2) ? rec[4] : rec[4] & 3u;
+            for (UBYTE i = 0; i < PRISM_NAME_LENGTH; i++) prism_names[slot][i] = rec[5+i];
+        }
+    }
+    if (!prism_profile_used[active]) active = 0;
+    load_active(active);
+    close_ram();
+    return last_level[active];
+}
+
+UBYTE prism_select_profile(UBYTE slot) BANKED {
+    if (slot < PRISM_PROFILES && prism_profile_used[slot] && slot != prism_active_profile) {
+        ENABLE_RAM;
+        save_active(slot);
+        load_active(slot);
+        close_ram();
+    }
+    return last_level[prism_active_profile];
+}
+
+void prism_set_identity(UBYTE slot, const char *name, UBYTE icon) BANKED {
+    if (slot >= PRISM_PROFILES || !name) return;
+    char normalized[PRISM_NAME_LENGTH + 1] = {0};
+    UBYTE length = 0;
+    while (*name && length < PRISM_NAME_LENGTH) {
+        char c = *name++;
+        if (c >= 'a' && c <= 'z') c -= 'a' - 'A';
+        if ((c >= 'A' && c <= 'Z') || (c == ' ' && length)) normalized[length++] = c;
+    }
+    while (length && normalized[length - 1] == ' ') normalized[--length] = 0;
+    if (!length) memcpy(normalized, "PLAYER", 7);
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(slot));
+    if (!prism_profile_used[slot]) {
+        clear_records();
+        last_level[slot] = modes[slot] = 0;
+    }
+    memcpy(prism_names[slot], normalized, sizeof(normalized));
+    prism_icons[slot] = icon & 7u;
+    save_profile(slot);
+    prism_profile_used[slot] = 1;
+    close_ram();
+}
+
+static void store_modes(UBYTE flags) {
+    if (modes[prism_active_profile] == flags) return;
+    apply_modes(flags);
+    modes[prism_active_profile] = flags;
+    ENABLE_RAM;
+    save_profile(prism_active_profile);
+    close_ram();
+}
+
+void prism_set_modes(UBYTE colors, UBYTE timed) BANKED {
+    store_modes((prism_vision << 2) | ((!!timed) << 1) | (!!colors));
+}
+
+void prism_set_vision(UBYTE vision) BANKED {
+    if (vision < PRISM_VISION_COUNT)
+        store_modes((vision << 2) | (modes[prism_active_profile] & 3u));
+}
+
+void prism_set_insane(UBYTE insane) BANKED {
+    insane = !!insane;
+    if (prism_insane == insane) return;
+    prism_insane = insane;
+    save_blocks();
+}
+
+void prism_record_block_clear(UWORD run_clears) BANKED {
+    if (!prism_insane || !run_clears) return;
+    if (run_clears > prism_blocks_best) prism_blocks_best = run_clears;
+    if (prism_blocks_total != UINT32_MAX) ++prism_blocks_total;
+    save_blocks();
+}
+
+void prism_remember_level(UBYTE level) BANKED {
+    if (level >= LEVELS || last_level[prism_active_profile] == level) return;
+    last_level[prism_active_profile] = level;
+    ENABLE_RAM;
+    save_profile(prism_active_profile);
+    close_ram();
+}
+
+void prism_restore(UBYTE level, UBYTE *cells, UBYTE *cursor, UBYTE *choice) BANKED {
+    if (prism_insane || level >= LEVELS || !(prism_status[level] & PRISM_STARTED)) return;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    volatile UBYTE *rec = level_record(level);
+    if (valid_level(rec, prism_active_profile, level)) {
+        *cursor = rec[3];
+        *choice = rec[4];
+        for (UBYTE i = 0; i < 81; i++) {
+            UBYTE pair = rec[ENTRIES + (i >> 1)];
+            UBYTE digit = (i & 1) ? (pair & 15) : (pair >> 4);
+            if (!cells[i] && digit <= 9) cells[i] = digit;
+        }
+    }
+    close_ram();
+}
+
+void prism_store(UBYTE level, const UBYTE *cells, const UBYTE *givens, UBYTE cursor, UBYTE choice, UBYTE won) BANKED {
+    if (level >= LEVELS || cursor >= 81 || choice == 0 || choice > 9) return;
+    /* An Insane attempt has its own transient grid. Credit its first win
+       while preserving any partially solved Sane board for the same level. */
+    if (prism_insane && (!won || (prism_status[level] & PRISM_CLEARED))) return;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    load_record(level);
+    UBYTE flags = scratch[2] & PRISM_CLEARED;
+    if (won && !flags) {
+        flags = PRISM_CLEARED;
+        prism_total++;
+        prism_classic_score += clear_points(level);
+    }
+    if (prism_insane) {
+        scratch[2] |= PRISM_CLEARED;
+        save_level(level);
+        prism_status[level] = scratch[2];
+        close_ram();
+        return;
+    }
+    scratch[3] = cursor;
+    scratch[4] = choice;
+    for (UBYTE i = 0; i < 81; i += 2) {
+        UBYTE pair = 0;
+        if (!won) {
+            if (!givens[i]) pair = cells[i] << 4;
+            if (i < 80 && !givens[i+1]) pair |= cells[i+1];
+            if (pair) flags |= PRISM_STARTED;
+        }
+        scratch[ENTRIES + (i >> 1)] = pair;
+    }
+    scratch[2] = flags;
+    save_level(level);
+    prism_status[level] = flags;
+    close_ram();
+}
+
+UWORD prism_best(UBYTE level, UBYTE colors) BANKED {
+    if (level >= LEVELS) return 0;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    volatile UBYTE *rec = level_record(level);
+    UWORD seconds = valid_level(rec, prism_active_profile, level) ? read_word(rec + (colors ? TIME_COLORS : TIME_NUMBERED)) : 0;
+    close_ram();
+    return seconds;
+}
+
+static UWORD run_score(UBYTE level, UWORD seconds) {
+    return clear_points(level) + (seconds > 60000u ? 0 : 60000u / (60u + seconds));
+}
+
+UWORD prism_run_score(UBYTE level, UWORD seconds) BANKED {
+    return level < LEVELS && seconds ? run_score(level, seconds) : 0;
+}
+
+UBYTE prism_submit_time(UBYTE level, UBYTE colors, UWORD seconds) BANKED {
+    if (level >= LEVELS || !seconds) return 0;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    load_record(level);
+    UBYTE at = colors ? TIME_COLORS : TIME_NUMBERED;
+    UWORD old = read_word(scratch + at);
+    UBYTE improved = !old || seconds < old;
+    if (improved) {
+        UWORD points = run_score(level, seconds);
+        write_word(scratch + at, seconds);
+        if (points > read_word(scratch + RUN_POINTS)) write_word(scratch + RUN_POINTS, points);
+        save_level(level);
+        if (points > prism_high_score) prism_high_score = points;
+    }
+    close_ram();
+    return improved;
+}

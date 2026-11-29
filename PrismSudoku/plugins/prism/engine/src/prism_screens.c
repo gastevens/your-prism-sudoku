@@ -1,0 +1,330 @@
+#pragma bank 255
+
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include <string.h>
+#include "palette.h"
+#include "prism_save.h"
+#include "prism_screens.h"
+#include "prism_transition.h"
+#include "prism_face.h"
+
+/* Generated artwork lives in separate auto-banked translation units. */
+void prism_load_title(void) BANKED;
+void prism_load_library_0(void) BANKED;
+void prism_load_library_1(void) BANKED;
+void prism_load_library_2(void) BANKED;
+void prism_load_library_3(void) BANKED;
+void prism_load_guide(void) BANKED;
+void prism_load_pause(void) BANKED;
+void prism_load_win(void) BANKED;
+void prism_load_profiles(void) BANKED;
+void prism_load_editor(void) BANKED;
+void prism_load_setup(void) BANKED;
+void prism_load_timed_pause(void) BANKED;
+void prism_load_timed_win(void) BANKED;
+void prism_load_insane_guide(void) BANKED;
+void prism_load_block_notice(void) BANKED;
+void prism_load_block_end(void) BANKED;
+void prism_load_block_records(void) BANKED;
+
+enum {
+    PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA,
+    PAGE_GUIDE, PAGE_PAUSE, PAGE_WIN, PAGE_PROFILES, PAGE_EDITOR, PAGE_SETUP,
+    PAGE_TIMED_PAUSE, PAGE_TIMED_WIN, PAGE_INSANE_GUIDE, PAGE_BLOCK_NOTICE,
+    PAGE_BLOCK_END, PAGE_BLOCK_RECORDS
+};
+
+enum { SMALL_FIRST = 170, LARGE_FIRST = 214 };
+static uint8_t active_page, menu_gray;
+static uint8_t menu_line[20];
+
+static void show_page(uint8_t page) {
+    static const UWORD neutral_ramp[4] = { RGB(2,2,2), RGB(10,10,10), RGB(22,22,22), RGB(31,31,31) };
+    UBYTE gray = prism_vision == PRISM_VISION_GRAYSCALE;
+    if (active_page == page && menu_gray == gray) return;
+    prism_cover();
+    if (gray) {
+        for (UBYTE i = 0; i < 8; ++i)
+            memcpy(&((UWORD *)BkgPalette)[i * 4], neutral_ramp, sizeof(neutral_ramp));
+    } else memcpy(BkgPalette, menu_palettes, sizeof(menu_palettes));
+    menu_gray = gray;
+    if (active_page == page) return;
+    switch (page) {
+        case PAGE_TITLE: prism_load_title(); break;
+        case PAGE_DAWN: prism_load_library_0(); break;
+        case PAGE_TIDE: prism_load_library_1(); break;
+        case PAGE_EMBER: prism_load_library_2(); break;
+        case PAGE_NOVA: prism_load_library_3(); break;
+        case PAGE_GUIDE: prism_load_guide(); break;
+        case PAGE_PAUSE: prism_load_pause(); break;
+        case PAGE_WIN: prism_load_win(); break;
+        case PAGE_PROFILES: prism_load_profiles(); break;
+        case PAGE_EDITOR: prism_load_editor(); break;
+        case PAGE_SETUP: prism_load_setup(); break;
+        case PAGE_TIMED_PAUSE: prism_load_timed_pause(); break;
+        case PAGE_TIMED_WIN: prism_load_timed_win(); break;
+        case PAGE_INSANE_GUIDE: prism_load_insane_guide(); break;
+        case PAGE_BLOCK_NOTICE: prism_load_block_notice(); break;
+        case PAGE_BLOCK_END: prism_load_block_end(); break;
+        case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
+    }
+    if (page != PAGE_TITLE && (active_page == PAGE_BOARD || active_page == PAGE_TITLE)) {
+        set_bkg_data(SMALL_FIRST, sizeof(small_glyphs) / 16, small_glyphs);
+        set_bkg_data(LARGE_FIRST, sizeof(large_digits) / 16, large_digits);
+        VBK_REG = 1;
+        set_bkg_data(0, sizeof(profile_icons) / 16, profile_icons);
+        VBK_REG = 0;
+    }
+    active_page = page;
+}
+
+static uint8_t glyph(char ch) {
+    if (ch >= '0' && ch <= '9') return SMALL_FIRST + 1 + ch - '0';
+    if (ch >= 'A' && ch <= 'Z') return SMALL_FIRST + 11 + ch - 'A';
+    if (ch == '/') return SMALL_FIRST + 37;
+    if (ch == '<') return SMALL_FIRST + 38;
+    if (ch == '>') return SMALL_FIRST + 39;
+    if (ch == '-') return SMALL_FIRST + 40;
+    if (ch == ':') return SMALL_FIRST + 42;
+    if (ch == '^') return SMALL_FIRST + 43;
+    return SMALL_FIRST;
+}
+
+/* All dynamic regions are on a flat ink background. Setting attributes here
+   also clears any flipped-map bits from the deduplicated base illustration. */
+static void label(uint8_t x, uint8_t y, const char *str, uint8_t width, uint8_t palette) {
+    uint8_t i;
+    memset(menu_line, palette, width);
+    VBK_REG = 1;
+    set_bkg_tiles(x, y, width, 1, menu_line);
+    VBK_REG = 0;
+    for (i = 0; i < width; ++i) {
+        menu_line[i] = glyph(*str);
+        if (*str) ++str;
+    }
+    set_bkg_tiles(x, y, width, 1, menu_line);
+}
+
+static void three_digits(uint8_t value, char *out) {
+    out[0] = '0' + value / 100;
+    out[1] = '0' + (value / 10) % 10;
+    out[2] = '0' + value % 10;
+    out[3] = 0;
+}
+
+static void large_number(uint8_t x, uint8_t y, uint8_t value, uint8_t palette) {
+    uint8_t i, digit, row;
+    char text[4];
+    three_digits(value, text);
+    memset(menu_line, palette, 12);
+    VBK_REG = 1;
+    set_bkg_tiles(x, y, 6, 2, menu_line);
+    VBK_REG = 0;
+    for (i = 0; i < 3; ++i) {
+        digit = LARGE_FIRST + 4 * (text[i] - '0');
+        for (row = 0; row < 2; ++row) {
+            menu_line[row * 6 + i * 2] = digit++;
+            menu_line[row * 6 + i * 2 + 1] = digit++;
+        }
+    }
+    set_bkg_tiles(x, y, 6, 2, menu_line);
+}
+
+static void completion_count(uint8_t x, uint8_t y, uint8_t count, uint8_t compact) {
+    char text[12];
+    three_digits(count, text);
+    strcpy(text + 3, compact ? "/128" : "/128 WON");
+    label(x, y, text, compact ? 7 : 11, 0);
+}
+
+static void avatar(UBYTE x, UBYTE y, UBYTE icon) {
+    static const UBYTE icon_palette[] = {5, 7, 4, 3, 1, 2, 6, 3, 0};
+    UBYTE i;
+    memset(menu_line, 0x08 | icon_palette[icon], 4);
+    VBK_REG = 1;
+    set_bkg_tiles(x, y, 2, 2, menu_line);
+    VBK_REG = 0;
+    for (i = 0; i < 4; ++i) menu_line[i] = icon * 4 + i;
+    set_bkg_tiles(x, y, 2, 2, menu_line);
+}
+
+static void draw_number(UBYTE x, UBYTE y, uint32_t value, UBYTE width) {
+    char digits[11];
+    UBYTE i = 10;
+    digits[i] = 0;
+    do {
+        digits[--i] = '0' + value % 10u;
+        value /= 10u;
+    } while (value);
+    label(x, y, digits + i, width, 3);
+}
+
+static void clock_label(UBYTE x, UBYTE y, UWORD seconds, UBYTE best) {
+    char clock[9];
+    UBYTE i = 0;
+    UBYTE hours = seconds / 3600u;
+    UBYTE minutes = (seconds / 60u) % 60u;
+    if (best && !seconds) {
+        label(x, y, "--:--", 8, 2);
+        return;
+    }
+    if (hours) {
+        if (hours >= 10u) clock[i++] = '0' + hours / 10u;
+        clock[i++] = '0' + hours % 10u;
+        clock[i++] = ':';
+    }
+    clock[i++] = '0' + minutes / 10u;
+    clock[i++] = '0' + minutes % 10u;
+    clock[i++] = ':';
+    seconds %= 60u;
+    clock[i++] = '0' + seconds / 10u;
+    clock[i++] = '0' + seconds % 10u;
+    clock[i] = 0;
+    label(x, y, clock, 8, best ? 2 : 0);
+}
+
+void prism_title(void) BANKED {
+    show_page(PAGE_TITLE);
+}
+
+void prism_profiles(UBYTE slot) BANKED {
+    UBYTE i, y;
+    show_page(PAGE_PROFILES);
+    for (i = 0; i < 4; ++i) {
+        y = 4 + i * 3;
+        label(1, y + 1, i == slot ? ">" : "", 1, 2);
+        avatar(3, y, prism_profile_used[i] ? prism_icons[i] : 8);
+        label(6, y + 1, prism_profile_used[i] ? (const char *)prism_names[i] : "NEW PROFILE",
+              11, i == slot ? 2 : 0);
+    }
+}
+
+void prism_editor(const char *name, UBYTE icon, UBYTE field) BANKED {
+    UBYTE i, x;
+    show_page(PAGE_EDITOR);
+    for (i = 0; i < 6; ++i) {
+        x = 3 + i * 2;
+        label(x, 7, name + i, 1, i == field ? 2 : 0);
+        label(x, 9, i == field ? "^" : "", 1, 2);
+    }
+    avatar(16, 6, icon);
+    label(16, 9, field == 6 ? "^" : "", 1, 2);
+}
+
+static const char *tile_style(UBYTE unnumbered) {
+    if (prism_vision == PRISM_VISION_GRAYSCALE) return "SYMBOLS";
+    if (prism_vision == PRISM_VISION_ORIGINAL) return unnumbered ? "COLORS" : "NUMBERED";
+    return unnumbered ? "WORDS" : "NUMBERS";
+}
+
+void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
+    static const char * const displays[] = {
+        "ORIGINAL", "DEUTERANOPIA", "PROTANOPIA", "TRITANOPIA", "GRAYSCALE"
+    };
+    UBYTE i;
+    show_page(PAGE_SETUP);
+    avatar(2, 3, prism_icons[prism_active_profile]);
+    label(5, 3, prism_names[prism_active_profile], 6, 0);
+    label(1, 5, timed ? "HIGH SCORE" : "CLASSIC SCORE", 13, 0);
+    draw_number(14, 5, timed ? prism_high_score : prism_classic_score, 5);
+    for (i = 0; i < 5; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
+    label(8, 9, prism_vision == PRISM_VISION_GRAYSCALE ? "SYMBOLS ONLY" : tile_style(unnumbered), 12, 2);
+    label(8, 11, timed ? "TIME ATTACK" : "CLASSIC", 11, 2);
+    label(8, 13, displays[prism_vision], 12, 2);
+    label(11, 15, prism_insane ? "INSANE" : "SANE", 6, 2);
+}
+
+void prism_block_records(void) BANKED {
+    show_page(PAGE_BLOCK_RECORDS);
+    avatar(2, 3, prism_icons[prism_active_profile]);
+    label(5, 3, prism_names[prism_active_profile], 6, 0);
+    draw_number(2, 9, prism_blocks_best, 5);
+    draw_number(2, 13, prism_blocks_total, 10);
+}
+
+void prism_block_notice(UBYTE reason, UWORD clears) BANKED {
+    if (reason == PRISM_BLOCK_TOP_OUT) {
+        show_page(PAGE_BLOCK_END);
+        draw_number(14, 10, clears, 5);
+        draw_number(14, 12, prism_blocks_best, 5);
+    } else {
+        show_page(PAGE_BLOCK_NOTICE);
+        label(1, 3, reason == PRISM_BLOCK_TIMEOUT ? "TIME RAN OUT" : "GRID HAS ERRORS", 18, 3);
+    }
+}
+
+void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
+                   UBYTE unnumbered, UBYTE timed, UWORD best) BANKED {
+    uint8_t book = level >> 5;
+    const char *status = "UNPLAYED";
+    show_page(PAGE_DAWN + book);
+    if (cleared) status = "SOLVED";
+    if (progress && !prism_insane) status = cleared ? "REPLAY" : "IN PROGRESS";
+    large_number(1, 12, level + 1, book + 1);
+    const char *heading = timed ? "BEST TIME" : "STATUS";
+    if (!timed && prism_vision != PRISM_VISION_ORIGINAL) heading = tile_style(unnumbered);
+    if (!timed && prism_insane) heading = "INSANE";
+    label(9, 10, heading, 10, 0);
+    label(1, 16, timed || prism_insane ? "A NEW RUN  B SETUP" : "A PLAY     B SETUP", 18, 0);
+    if (prism_insane) label(1, 17, "GRID: SELECT SUBMIT", 19, 2);
+    if (timed) {
+        clock_label(9, 12, best, 1);
+        label(9, 13, tile_style(unnumbered), 10, book + 1);
+    } else {
+        label(9, 12, status, 11, book + 1);
+        completion_count(9, 13, total, 0);
+    }
+}
+
+void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED {
+    show_page(prism_insane ? PAGE_INSANE_GUIDE : PAGE_GUIDE);
+    const char *rule = "PLACE DIGITS 1-9";
+    if (prism_vision == PRISM_VISION_GRAYSCALE) rule = "USE NINE SYMBOLS";
+    else if (unnumbered) rule = prism_vision == PRISM_VISION_ORIGINAL ? "PLACE NINE COLORS" : "USE NINE WORDS";
+    label(1, 3, rule, 18, 2);
+    if (!prism_insane) label(1, 15, timed ? "RACE YOUR BEST TIME" : "PROGRESS AUTOSAVED", 19, 2);
+}
+
+void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best) BANKED {
+    uint8_t i;
+    char number[4];
+    show_page(timed ? PAGE_TIMED_PAUSE : PAGE_PAUSE);
+    three_digits(level + 1, number);
+    if (timed) {
+        label(14, 3, number, 3, 2);
+        clock_label(9, 5, elapsed, 0);
+        clock_label(9, 6, best, 1);
+    } else {
+        label(7, 4, number, 3, 2);
+        if (prism_insane) label(1, 14, "LEAVING ENDS RUN", 18, 3);
+    }
+    for (i = 0; i < 3; ++i) label(2, 8 + i * 2, i == item ? ">" : " ", 1, 2);
+}
+
+void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,
+               UWORD best, UBYTE record) BANKED {
+    char number[4];
+    show_page(timed ? PAGE_TIMED_WIN : PAGE_WIN);
+    if (timed) {
+        label(2, 3, record ? "NEW BEST TIME" : "TIME ATTACK", 15, record ? 3 : 2);
+        avatar(2, 5, prism_icons[prism_active_profile]);
+        label(5, 5, prism_names[prism_active_profile], 6, 0);
+        three_digits(level + 1, number);
+        label(15, 5, number, 3, 0);
+        clock_label(9, 8, elapsed, 0);
+        clock_label(9, 10, best, 1);
+        draw_number(9, 12, prism_run_score(level, elapsed), 5);
+    } else {
+        large_number(2, 12, level + 1, (level >> 5) + 1);
+        completion_count(10, 12, total, 1);
+        label(2, 14, "SCORE", 5, 0);
+        draw_number(10, 14, prism_classic_score, 5);
+    }
+    label(2, 15, level == 127 ? "A LEVEL SELECT" : "A NEXT LEVEL", 14, 2);
+    label(2, 17, "B LEVEL SELECT", 14, 0);
+}
+
+void prism_screens_leave(void) BANKED {
+    active_page = PAGE_BOARD;
+}

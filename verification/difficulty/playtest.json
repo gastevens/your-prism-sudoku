@@ -1,0 +1,44 @@
+{
+  "sane_rejected_duplicate": true,
+  "insane_accepted_wrong_full_grid": true,
+  "correct_grid_won_only_on_submit": true,
+  "stage_goals_seen": [
+    100,
+    200,
+    300
+  ],
+  "measured_gravity_frames_per_row": [
+    52,
+    47
+  ],
+  "timed_grid_retained_after_each_challenge": true,
+  "countdowns_seconds": [
+    120,
+    105
+  ],
+  "dim_pulse_elapsed_seconds": [
+    [
+      60
+    ],
+    [
+      35,
+      70
+    ]
+  ],
+  "timeout_triggered_third_challenge": true,
+  "top_out_ended_attempt": true,
+  "clears_in_two_attempts": [
+    2,
+    1
+  ],
+  "best_single_attempt": 2,
+  "lifetime_clears": 3,
+  "second_profile_best_and_lifetime": [
+    0,
+    0
+  ],
+  "sane_partial_preserved_after_insane_win": true,
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "adce12b6755b8edb6e42f589db5790a3a4201dd7901eeec58108ddf8bfa3cc5a",
+  "result": "passed"
+}

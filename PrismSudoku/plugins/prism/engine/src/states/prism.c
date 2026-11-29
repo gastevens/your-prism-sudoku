@@ -1,0 +1,471 @@
+#pragma bank 255
+#include <gb/gb.h>
+#include <string.h>
+#include "states/prism.h"
+#include "prism_board.h"
+#include "prism_blocks.h"
+#include "prism_screens.h"
+#include "prism_save.h"
+#include "prism_transition.h"
+#include "actor.h"
+#include "camera.h"
+#include "input.h"
+#include "math.h"
+
+void prism_load_givens(UBYTE level, UBYTE *out) BANKED;
+
+enum { TITLE, PROFILES, EDITOR, SETUP, LIBRARY, GUIDE, BOARD, PAUSE, SOLVED,
+       BLOCK_NOTICE, BLOCK_GAME, BLOCK_RECORDS };
+static UBYTE screen, guide_return, level, cells[81], givens[81];
+static UBYTE cursor, choice, picking, flash, pause_item, initialized;
+static UBYTE held_direction, repeat_wait, victory_ticks;
+
+static UBYTE slot, setup_row, edit_field, edit_icon, clock_arm;
+static char edit_name[7];
+static UWORD elapsed, last_tick, run_clears;
+static uint32_t subsecond, countdown_fraction;
+static UBYTE seconds_left, seconds_to_dim, dim_interval, dim_frames, block_reason;
+
+/* The interrupt increments a 16-bit counter on an 8-bit CPU. */
+static UWORD clock_sample(void) {
+    UWORD now;
+    __critical { now = sys_time; }
+    return now;
+}
+
+/* A Game Boy frame lasts 70,224 dots at 4,194,304 Hz. Divide both
+   constants by 16 to keep fractional seconds exact across redraws. */
+static UWORD frame_delta(void) {
+    UWORD now = clock_sample();
+    UWORD ticks = now - last_tick;
+    last_tick = now;
+    return ticks;
+}
+
+static UBYTE advance_board_clocks(void) {
+    UWORD ticks = frame_delta();
+    uint32_t fraction = (uint32_t)ticks * 4389ul;
+    if (prism_time_attack) {
+        subsecond += fraction;
+        while (subsecond >= 262144ul) {
+            subsecond -= 262144ul;
+            if (elapsed < 65535u) ++elapsed;
+        }
+        if (!seconds_left) prism_board_clock(elapsed);
+    }
+    if (seconds_left) {
+        dim_frames = ticks < dim_frames ? dim_frames - ticks : 0;
+        countdown_fraction += fraction;
+        while (countdown_fraction >= 262144ul) {
+            countdown_fraction -= 262144ul;
+            if (!--seconds_left) return 1;
+            if (!--seconds_to_dim) {
+                dim_frames = 48;
+                seconds_to_dim = dim_interval;
+            }
+        }
+        /* A single gradual dip and recovery, with long bright intervals. */
+        UBYTE shade = dim_frames > 40 ? 1 : dim_frames > 32 ? 2 :
+                      dim_frames > 16 ? 3 : dim_frames > 8 ? 2 : !!dim_frames;
+        prism_board_shade(shade);
+        prism_board_clock(seconds_left);
+    }
+    return 0;
+}
+
+/* Short square-wave notes provide feedback even when the player is looking
+   at the grid, rather than at the color rail. */
+static void tone(UWORD frequency, UBYTE envelope) {
+    NR52_REG = 0x80;
+    NR50_REG = 0x77;
+    NR51_REG |= 0x22;
+    NR21_REG = 0x80;
+    NR22_REG = envelope;
+    NR23_REG = (UBYTE)frequency;
+    NR24_REG = 0x80 | (frequency >> 8);
+}
+
+static UBYTE direction_event(void) {
+    UBYTE dir = joy & INPUT_DPAD;
+    if (dir != held_direction) {
+        held_direction = dir;
+        repeat_wait = 17;
+        return dir;
+    }
+    if (!dir || --repeat_wait) return 0;
+    repeat_wait = 6;
+    return dir;
+}
+
+/* Symbols always use the non-numbered record. Keep the player's saved choice
+   for when they return from grayscale to a display with two tile styles. */
+static UBYTE unnumbered_tiles(void) {
+    return prism_colors_only || prism_vision == PRISM_VISION_GRAYSCALE;
+}
+
+static void library(void) {
+    UBYTE unnumbered = unnumbered_tiles();
+    screen = LIBRARY;
+    prism_library(level, prism_status[level] & PRISM_CLEARED,
+                  !prism_insane && (prism_status[level] & PRISM_STARTED), prism_total,
+                  unnumbered, prism_time_attack, prism_best(level, unnumbered));
+}
+
+static void guide(UBYTE previous) {
+    screen = GUIDE;
+    guide_return = previous;
+    prism_guide(unnumbered_tiles(), prism_time_attack);
+}
+
+static void draw_board(void) {
+    prism_board_draw(cells, givens, cursor, choice, picking, flash != 0);
+}
+
+static void board(void) {
+    screen = BOARD;
+    prism_screens_leave();
+    prism_board_open(unnumbered_tiles(), prism_time_attack || seconds_left, prism_vision);
+    if (seconds_left || prism_time_attack) prism_board_clock(seconds_left ? seconds_left : elapsed);
+    draw_board();
+    clock_arm = 1;
+}
+
+static void play_level(void) {
+    prism_load_givens(level, givens);
+    memcpy(cells, givens, sizeof(cells));
+    for (cursor = 0; cursor < 80 && cells[cursor]; cursor++) { }
+    picking = flash = 0;
+    choice = 1;
+    elapsed = 0;
+    subsecond = 0;
+    run_clears = seconds_left = dim_frames = 0;
+    if (!prism_time_attack && !prism_insane) prism_restore(level, cells, &cursor, &choice);
+    prism_remember_level(level);
+    board();
+}
+
+static void pause_menu(void) {
+    screen = PAUSE;
+    prism_pause(level, pause_item, prism_time_attack, elapsed, prism_best(level, unnumbered_tiles()));
+}
+
+static void move_cursor(UBYTE dir) {
+    UBYTE column = cursor % 9;
+    if (dir & J_LEFT) cursor = column ? cursor - 1 : cursor + 8;
+    else if (dir & J_RIGHT) cursor = column < 8 ? cursor + 1 : cursor - 8;
+    else if (dir & J_UP) cursor = cursor < 9 ? cursor + 72 : cursor - 9;
+    else if (dir & J_DOWN) cursor = cursor >= 72 ? cursor - 72 : cursor + 9;
+}
+
+static UBYTE legal_move(void) {
+    UBYTE row = cursor / 9, col = cursor % 9;
+    UBYTE box = (row / 3) * 27 + (col / 3) * 3;
+    for (UBYTE i = 0; i < 9; i++) {
+        UBYTE r = row * 9 + i, c = i * 9 + col, b = box + (i / 3) * 9 + i % 3;
+        if ((r != cursor && cells[r] == choice) ||
+            (c != cursor && cells[c] == choice) ||
+            (b != cursor && cells[b] == choice)) return 0;
+    }
+    return 1;
+}
+
+static void reject(void) {
+    flash = 15;
+    tone(1120, 0x62);
+    draw_board();
+}
+
+static void finish_puzzle(void) {
+    UBYTE unnumbered = unnumbered_tiles(), record = 0;
+    screen = SOLVED;
+    victory_ticks = 1;
+    tone(1798, 0x83);
+    if (prism_time_attack) {
+        if (!elapsed) elapsed = 1;
+        record = prism_submit_time(level, unnumbered, elapsed);
+    } else prism_store(level, cells, givens, cursor, choice, 1);
+    prism_win(level, prism_total, prism_time_attack, elapsed, prism_best(level, unnumbered), record);
+}
+
+static void block_notice(UBYTE reason) {
+    block_reason = reason;
+    picking = flash = dim_frames = seconds_left = 0;
+    screen = BLOCK_NOTICE;
+    prism_block_notice(reason, run_clears);
+}
+
+/* Nine distinct nonzero pieces in each unit. Clues are immutable in both modes. */
+static UBYTE solved_grid(void) {
+    for (UBYTE unit = 0; unit < 9; ++unit) {
+        UWORD row = 0, col = 0, box = 0;
+        UBYTE corner = (unit / 3) * 27 + (unit % 3) * 3;
+        for (UBYTE i = 0; i < 9; ++i) {
+            row |= 1u << cells[unit * 9 + i];
+            col |= 1u << cells[i * 9 + unit];
+            box |= 1u << cells[corner + (i / 3) * 9 + i % 3];
+        }
+        if (row != 0x3feu || col != 0x3feu || box != 0x3feu) return 0;
+    }
+    return 1;
+}
+
+static void place(void) {
+    if (!prism_insane && !legal_move()) { reject(); return; }
+    picking = flash = 0;
+    cells[cursor] = choice;
+    if (!prism_insane) {
+        UBYTE i = 0;
+        while (i < 81 && cells[i]) ++i;
+        if (i == 81) { finish_puzzle(); return; }
+        if (!prism_time_attack) prism_store(level, cells, givens, cursor, choice, 0);
+    }
+    tone(1862, 0x61);
+    draw_board();
+}
+
+static void update_board(UBYTE dir) {
+    if (INPUT_START_PRESSED) {
+        picking = flash = pause_item = 0;
+        pause_menu();
+        return;
+    }
+    if (INPUT_SELECT_PRESSED && prism_insane && !picking) {
+        if (solved_grid()) finish_puzzle();
+        else block_notice(PRISM_BLOCK_GRID_ERROR);
+        return;
+    }
+    if (INPUT_B_PRESSED) {
+        if (picking) picking = 0;
+        else if (givens[cursor]) { reject(); return; }
+        else if (cells[cursor]) {
+            cells[cursor] = 0;
+            if (!prism_time_attack && !prism_insane) prism_store(level, cells, givens, cursor, choice, 0);
+            tone(1518, 0x51);
+        }
+        flash = 0;
+        draw_board();
+        return;
+    }
+    if (INPUT_A_PRESSED) {
+        if (givens[cursor]) reject();
+        else if (picking) place();
+        else {
+            if (cells[cursor]) choice = cells[cursor];
+            flash = 0;
+            picking = 1;
+            draw_board();
+        }
+        return;
+    }
+    if (dir) {
+        if (!picking) move_cursor(dir);
+        else if (dir & (J_LEFT | J_UP)) choice = choice > 1 ? choice - 1 : 9;
+        else choice = choice < 9 ? choice + 1 : 1;
+        flash = 0;
+        draw_board();
+    } else if (flash && !--flash) draw_board();
+}
+
+static void profiles(void) {
+    screen = PROFILES;
+    prism_profiles(slot);
+}
+
+static void setup(void) {
+    screen = SETUP;
+    prism_setup(setup_row, unnumbered_tiles(), prism_time_attack);
+}
+
+static void open_profile(void) {
+    level = prism_select_profile(slot);
+    setup_row = 0;
+    setup();
+}
+
+static void start_editor(void) {
+    const char *name = prism_profile_used[slot] ? (const char *)prism_names[slot] : "PLAYER";
+    memset(edit_name, ' ', 6);
+    for (UBYTE i = 0; i < 6 && name[i]; ++i) edit_name[i] = name[i];
+    edit_name[6] = 0;
+    edit_icon = prism_profile_used[slot] ? prism_icons[slot] : slot;
+    edit_field = 0;
+    screen = EDITOR;
+    prism_editor(edit_name, edit_icon, edit_field);
+}
+
+static void update_profiles(UBYTE dir) {
+    if (INPUT_B_PRESSED) { screen = TITLE; prism_title(); }
+    else if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
+        if (prism_profile_used[slot]) open_profile();
+        else start_editor();
+    } else if (INPUT_SELECT_PRESSED) start_editor();
+    else if (dir & (J_UP | J_DOWN)) {
+        slot = (slot + ((dir & J_UP) ? 3u : 1u)) & 3u;
+        profiles();
+    }
+}
+
+static void update_editor(UBYTE dir) {
+    if (INPUT_B_PRESSED) { profiles(); return; }
+    if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
+        UBYTE end = 6;
+        while (end && edit_name[end - 1] == ' ') --end;
+        if (!end) { tone(1120, 0x62); return; }
+        edit_name[end] = 0;
+        prism_set_identity(slot, edit_name, edit_icon);
+        open_profile();
+        return;
+    }
+    if (dir & J_LEFT) edit_field = edit_field ? edit_field - 1 : 6;
+    else if (dir & J_RIGHT) edit_field = edit_field == 6 ? 0 : edit_field + 1;
+    else if (dir & (J_UP | J_DOWN)) {
+        if (edit_field == 6) edit_icon = (edit_icon + ((dir & J_UP) ? 1u : 7u)) & 7u;
+        else {
+            char ch = edit_name[edit_field];
+            if (dir & J_UP) ch = ch == ' ' ? 'A' : ch == 'Z' ? ' ' : ch + 1;
+            else ch = ch == ' ' ? 'Z' : ch == 'A' ? ' ' : ch - 1;
+            edit_name[edit_field] = ch;
+        }
+    } else return;
+    prism_editor(edit_name, edit_icon, edit_field);
+}
+
+static void update_setup(UBYTE dir) {
+    if (INPUT_B_PRESSED) { profiles(); return; }
+    if (INPUT_SELECT_PRESSED) { screen = BLOCK_RECORDS; prism_block_records(); return; }
+    if (INPUT_START_PRESSED || (INPUT_A_PRESSED && !setup_row)) { library(); return; }
+    if (dir & J_UP) setup_row = setup_row ? setup_row - 1 : 4;
+    else if (dir & J_DOWN) setup_row = setup_row == 4 ? 0 : setup_row + 1;
+    else if (INPUT_A_PRESSED || (dir & (J_LEFT | J_RIGHT))) {
+        if (setup_row == 1) {
+            if (prism_vision == PRISM_VISION_GRAYSCALE) return;
+            prism_set_modes(!prism_colors_only, prism_time_attack);
+        } else if (setup_row == 2) prism_set_modes(prism_colors_only, !prism_time_attack);
+        else if (setup_row == 3) {
+            UBYTE next = prism_vision;
+            if (dir & J_LEFT) next = next ? next - 1 : PRISM_VISION_COUNT - 1;
+            else next = next + 1 == PRISM_VISION_COUNT ? 0 : next + 1;
+            prism_set_vision(next);
+        } else if (setup_row == 4) prism_set_insane(!prism_insane);
+        else return;
+    } else return;
+    setup();
+}
+
+static void update_library(UBYTE dir) {
+    if (INPUT_A_PRESSED || INPUT_START_PRESSED) play_level();
+    else if (INPUT_SELECT_PRESSED) guide(LIBRARY);
+    else if (INPUT_B_PRESSED) { setup_row = 0; setup(); }
+    else if (dir) {
+        if (dir & J_LEFT) level = (level - 1) & 127;
+        else if (dir & J_RIGHT) level = (level + 1) & 127;
+        else if (dir & J_UP) level = (level - 32) & 127;
+        else level = (level + 32) & 127;
+        library();
+    }
+}
+
+static void update_pause(UBYTE dir) {
+    if (INPUT_B_PRESSED || INPUT_START_PRESSED) board();
+    else if (INPUT_A_PRESSED) {
+        if (pause_item == 0) board();
+        else if (pause_item == 1) library();
+        else guide(PAUSE);
+    } else if (dir & (J_UP | J_DOWN)) {
+        if (dir & J_UP) pause_item = pause_item ? pause_item - 1 : 2;
+        else pause_item = pause_item < 2 ? pause_item + 1 : 0;
+        pause_menu();
+    }
+}
+
+static void clear_block_round(void) {
+    if (run_clears < 65535u) ++run_clears;
+    prism_record_block_clear(run_clears);
+    UBYTE tier = run_clears > 6 ? 6 : (UBYTE)run_clears;
+    seconds_left = 120 - (tier - 1) * 15;
+    /* Round 1 dims halfway through. Round 2 dims at 35 and 70 seconds. */
+    dim_interval = (seconds_left + tier) / (tier + 1);
+    seconds_to_dim = dim_interval;
+    dim_frames = 0;
+    countdown_fraction = 0;
+    tone(1881, 0x83);
+    board();
+}
+
+void prism_init(void) BANKED {
+    PLAYER.flags |= ACTOR_FLAG_HIDDEN;
+    camera_settings = CAMERA_UNLOCKED;
+    camera_x = PX_TO_SUBPX(80);
+    camera_y = PX_TO_SUBPX(72);
+    initialized = held_direction = repeat_wait = clock_arm = 0;
+    screen = TITLE;
+}
+
+void prism_update(void) BANKED {
+    if (!initialized) {
+        initialized = 1;
+        level = prism_save_init();
+        slot = prism_active_profile;
+        /* The startup scene uses the original title palette. Apply the
+           returning player's grayscale display before accepting input. */
+        prism_screens_leave();
+        if (prism_vision == PRISM_VISION_GRAYSCALE) {
+            prism_title();
+            prism_present();
+        }
+        return;
+    }
+    UBYTE dir = direction_event();
+    switch (screen) {
+        case TITLE:
+            if (INPUT_A_PRESSED || INPUT_START_PRESSED) profiles();
+            break;
+        case PROFILES: update_profiles(dir); break;
+        case EDITOR: update_editor(dir); break;
+        case SETUP: update_setup(dir); break;
+        case LIBRARY: update_library(dir); break;
+        case BOARD:
+            if ((prism_time_attack || seconds_left) && advance_board_clocks())
+                block_notice(PRISM_BLOCK_TIMEOUT);
+            else update_board(dir);
+            break;
+        case BLOCK_NOTICE:
+            if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
+                if (block_reason == PRISM_BLOCK_TOP_OUT) library();
+                else {
+                    prism_screens_leave();
+                    prism_blocks_open(run_clears, prism_vision);
+                    screen = BLOCK_GAME;
+                    clock_arm = 1;
+                }
+            }
+            break;
+        case BLOCK_GAME: {
+            UBYTE result = prism_blocks_tick(joy, joy_pressed, dir, frame_delta());
+            if (result == PRISM_BLOCKS_CLEARED) clear_block_round();
+            else if (result == PRISM_BLOCKS_TOPPED_OUT) block_notice(PRISM_BLOCK_TOP_OUT);
+            break;
+        }
+        case BLOCK_RECORDS:
+            if (INPUT_B_PRESSED || INPUT_A_PRESSED || INPUT_SELECT_PRESSED || INPUT_START_PRESSED) setup();
+            break;
+        case PAUSE: update_pause(dir); break;
+        case GUIDE:
+            if (INPUT_A_PRESSED || INPUT_B_PRESSED || INPUT_START_PRESSED || INPUT_SELECT_PRESSED) {
+                if (guide_return == PAUSE) pause_menu();
+                else library();
+            }
+            break;
+        case SOLVED:
+            if (victory_ticks && ++victory_ticks == 9) tone(1881, 0x83);
+            if (victory_ticks == 18) { tone(1949, 0x84); victory_ticks = 0; }
+            if (INPUT_B_PRESSED) library();
+            else if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
+                if (level == 127) library();
+                else { level++; play_level(); }
+            }
+            break;
+    }
+    prism_present();
+    if (clock_arm) { last_tick = clock_sample(); clock_arm = 0; }
+}

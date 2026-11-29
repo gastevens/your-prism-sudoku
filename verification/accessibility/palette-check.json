@@ -1,0 +1,54 @@
+{
+  "source": "https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html",
+  "simulation_severity": 1.0,
+  "closest_pair_per_display": {
+    "deuteranopia": {
+      "original": {
+        "pieces": [
+          2,
+          4
+        ],
+        "delta_e76": 4.2
+      },
+      "preset": {
+        "pieces": [
+          5,
+          9
+        ],
+        "delta_e76": 29.1
+      }
+    },
+    "protanopia": {
+      "original": {
+        "pieces": [
+          3,
+          4
+        ],
+        "delta_e76": 2.5
+      },
+      "preset": {
+        "pieces": [
+          8,
+          9
+        ],
+        "delta_e76": 26.9
+      }
+    },
+    "tritanopia": {
+      "original": {
+        "pieces": [
+          5,
+          6
+        ],
+        "delta_e76": 10.6
+      },
+      "preset": {
+        "pieces": [
+          2,
+          3
+        ],
+        "delta_e76": 28.8
+      }
+    }
+  }
+}

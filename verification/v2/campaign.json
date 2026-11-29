@@ -1,0 +1,13 @@
+{
+  "rom": "Prism-Sudoku-v2.gbc",
+  "sha256": "ca9e0c2345d0b4c22f79b24388f47d2cb923fafd5cb4aaa9f884f36054ba0f88",
+  "emulator": "PyBoy 2.7.0",
+  "board": "Numbered",
+  "mode": "Classic",
+  "distinct_opening_boards_verified": 128,
+  "levels_solved_through_handheld_buttons": 128,
+  "sram_clear_records_verified": 128,
+  "profile_score_after_cold_boot": 32000,
+  "replay_verified_at_128_clears_and_32000_points": true,
+  "button_presses_including_replay": 37345
+}

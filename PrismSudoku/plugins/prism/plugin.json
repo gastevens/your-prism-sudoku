@@ -1,0 +1,5 @@
+{
+  "id": "prism-sudoku", "type": "enginePlugin", "version": "1.0.0",
+  "gbsVersion": "4.3.2", "name": "Prism Sudoku", "author": "Prism Sudoku",
+  "description": "Color-block Sudoku board, library and cartridge saves.", "filename": "prism", "order": 0
+}

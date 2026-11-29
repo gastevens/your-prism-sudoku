@@ -1,0 +1,23 @@
+{
+  "profiles": [
+    "ASTRA",
+    "IRIS",
+    "MOSS",
+    "NOVA"
+  ],
+  "isolated_duplicate_rejections": [
+    "row",
+    "column",
+    "box"
+  ],
+  "clock_advance_in_180_vblanks": 3,
+  "paused_vblanks_ignored": 600,
+  "level_1_best_seconds": {
+    "numbered": 36,
+    "colors": 30
+  },
+  "time_attack_high_score": 766,
+  "legacy_migration": "Original release cleared puzzle 1, saved a move on puzzle 2, then resumed puzzle 2 on v2",
+  "sha256": "ca9e0c2345d0b4c22f79b24388f47d2cb923fafd5cb4aaa9f884f36054ba0f88",
+  "result": "passed"
+}

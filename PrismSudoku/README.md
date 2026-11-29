@@ -1,0 +1,76 @@
+# Prism Sudoku
+
+See the [main README](../README.md) for release downloads, gameplay GIFs and instructions for Chromatic, Analogue Pocket and Game Boy Color emulators. See the [license](../LICENSE) for sharing and remixing terms.
+
+Prism Sudoku is a native puzzle game for ModRetro Chromatic, Analogue Pocket and Game Boy Color emulators. Play with colors, color names, numbers or grayscale symbols. Each of the nine pieces must appear once in every row, column and outlined 3×3 box.
+
+## Play
+
+The current cartridge image is [Prism Sudoku v3](build/Prism-Sudoku-v3.gbc). On a Chromatic, load the ROM using a compatible Game Boy Color flash cartridge that supports MBC5 and battery-backed save RAM. Follow the cartridge maker’s loading instructions, then insert the cartridge and power on. [Chromatic hardware guide](https://support.modretro.com/en_us/welcome-to-chromatic-know-your-chromatic-SJS5feAZg)
+
+For Analogue Pocket, copy the [Pocket build](build/Prism-Sudoku-v3.pocket) into `GB Studio/` at the root of the microSD card and open **Tools → GB Studio → Play Creations**. For a Game Boy Color emulator, open the `.gbc` file directly.
+
+Press **Start** and choose one of four profiles. Pick an empty slot to create a player, or highlight an existing player and press **Select** to edit. Choose a name of up to six letters and one of eight icons. In the editor, **Left / Right** picks a letter or the icon, **Up / Down** changes it, **A** saves and **B** cancels. The first slot starts as PLAYER. When v2 opens an existing v1 battery save, its clears, unfinished puzzles and bookmark carry over to PLAYER.
+
+In **Game Setup**, use **Up / Down** to highlight a setting. In **Original**, set **Tiles** to **Colors** for a plain, number-free puzzle and picker. Set **Game** to **Classic** or **Time Attack** with **Left / Right**, then highlight **Play** and press **A**. Both tile styles work in both games. Each player keeps their own settings and scores.
+
+**Difficulty** defaults to **Sane**, which blocks illegal moves. **Insane** allows them and requires **Select** to submit your grid. A bad submission or an expired countdown sends you to a falling-block challenge. Clear the target to resume the same grid under a timer. Topping out or leaving for the library ends the attempt. In Game Setup, **Select** shows the active profile’s best number of challenges cleared in one attempt and lifetime total. [Difficulty rules and controls](../README.md#sane-and-insane)
+
+**Display** chooses how the pieces look. Highlight it, choose a setting with **Left / Right**, then press **Start**. **Original** uses the glass tiles. For **Deuteranopia**, **Protanopia** and **Tritanopia**, the **Tiles** row lets you choose **Words** (color names) or **Numbers** (1–9). Each piece carries the same label on the board and in the picker. **Grayscale** always uses nine distinct symbols. Switching back restores the label choice you used before.
+
+In the library, use **Left / Right** to browse levels and **Up / Down** to switch books. All 128 levels are available immediately. **A** opens the puzzle, **Select** opens the guide and **B** returns to setup.
+
+| On the board | Action |
+| --- | --- |
+| D-pad | Move the cursor. Hold to repeat. |
+| A | Open the color rail for an editable cell. |
+| Up / Left or Down / Right | Select the previous or next piece while the rail is open. |
+| A with the rail open | Place the piece. In Sane, an X flags a duplicate. Choose another piece or press B. |
+| Select | Submit your Insane grid while the rail is closed. |
+| B | Cancel the picker, or erase your entry when the picker is closed. |
+| Start | Pause, return to the library or open the guide. |
+
+The starting clues stay fixed. A pearl in the corner marks pieces you add. After a win, **A** advances and **B** returns to the library.
+
+**Classic** saves Sane placements and erasures for the active profile. You can switch tile styles mid-puzzle. An Insane attempt starts from the clues and keeps its board through each Block Run. In either difficulty, the first clear of each puzzle earns 100 points in Dawn, 200 in Tide, 300 in Ember or 400 in Nova.
+
+**Time Attack** starts from the original clues each time. The stopwatch appears beside the grid and keeps counting while you pick a tile. **Start** pauses the clock. Returning to level select ends that run. Finishing saves the fastest time for that puzzle and tile style. A run earns the book’s point value plus a speed bonus of 60,000 divided by (60 + elapsed seconds), rounded down. The profile keeps its highest single-run score, shown in Game Setup. Your Classic puzzle stays available to resume.
+
+## The four books
+
+| Book | Levels | Solving techniques |
+| --- | --- | --- |
+| Dawn | 001–032 | Naked singles |
+| Tide | 033–064 | Hidden singles |
+| Ember | 065–096 | Locked candidates |
+| Nova | 097–128 | Naked pairs or triples, or wing patterns |
+
+Each puzzle has exactly one solution and a verified logical solve. A locally legal choice can still lead to a dead end. Use B to erase entries as needed.
+
+## Build and verify
+
+Open [`project.gbsproj`](project.gbsproj) in GB Studio 4.3.2, or use the official CLI from this directory.
+
+```sh
+gb-studio-cli make:rom project.gbsproj build/Prism-Sudoku-v3.gbc
+gb-studio-cli make:pocket project.gbsproj build/Prism-Sudoku-v3.pocket
+```
+
+The game lives in [`plugins/prism/engine`](plugins/prism/engine). The artwork and puzzle data are checked in, so rebuilding the ROM needs no puzzle generation. From the parent directory, use `python3 tools/generate_puzzles.py --check` with Python 3.10 or newer to verify the packed puzzles, solutions and difficulty tiers.
+
+The [v2 playtest](../verification/v2/playtest.json) covers creating and reopening four profiles, three duplicate checks in color mode, races, clock behavior and migration from the [original ROM](build/Prism-Sudoku.gbc). The [v2.2 campaign verification](../verification/accessibility/campaign.json) covers all 128 puzzles and the 32,000-point Classic score after a cold boot. Run the following commands from the parent directory with PyBoy 2.7, Pillow and a C compiler installed.
+
+```sh
+python3 tools/playtest_v2.py PrismSudoku/build/Prism-Sudoku-v2.2.gbc --output /tmp/prism-gameplay
+python3 tools/test_v2_campaign.py PrismSudoku/build/Prism-Sudoku-v2.2.gbc --output verification/accessibility/campaign.json
+python3 tools/test_prism_save.py -v
+python3 tools/test_difficulty.py PrismSudoku/build/Prism-Sudoku-v3.gbc
+python3 tools/test_accessibility.py PrismSudoku/build/Prism-Sudoku-v2.2.gbc
+python3 tools/check_display_palettes.py
+```
+
+The [v2.2 display test](../verification/accessibility/playtest.json) checks the words, digits and symbols on the board and in the picker, grayscale menus, the timer and per-profile settings. The [palette comparison](../verification/accessibility/palette-check.json) measures how closely the nearest pair of swatches matches under each [Machado et al. color-vision simulation](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html).
+
+The [v3 difficulty playtest](../verification/difficulty/playtest.json) measures Block Run gravity, countdowns and light dips from the emulator screen. It follows a player through a top-out, a corrected submission and a cold boot to verify both profile records. The [v3 Sane campaign check](../verification/difficulty/campaign.json) plays all 128 puzzles.
+
+The [Pocket playtest](../verification/difficulty/pocket.json) covers both difficulties, Block Run, countdowns and profile records using the native `.pocket` image in a Pocket-aware SameBoy emulator.

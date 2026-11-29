@@ -1,0 +1,259 @@
+#!/usr/bin/env python3
+"""Play the Sane/Insane loop on a fresh copy of the supplied Game Boy Color ROM."""
+import argparse
+import json
+import shutil
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+from make_board_art import DIGITS
+from playtest import Console, ROOT, require, shipped_boards, to_library, unique_solution, verify_rom_header
+from playtest_v2 import Player, stopwatch
+
+
+def expect_grid(p, grid):
+    # The clock replaces the picker rail on timed boards. Read ink from one
+    # known clue so this comparison also works during a lighting change.
+    first = next(i for i, digit in enumerate(grid) if digit)
+    rows = DIGITS[grid[first]]
+    dy, dx = next((y, row.index("#")) for y, row in enumerate(rows) if "#" in row)
+    pixels = p.image().load()
+    ink = pixels[first % 9 * 16 + 5 + dx, first // 9 * 16 + 4 + dy]
+    actual = [p.cell_digit(i, pixels, ink) for i in range(81)]
+    require(actual == grid, "Sudoku grid differed at cells "
+            + str([(i, a, b) for i, (a, b) in enumerate(zip(actual, grid)) if a != b]))
+
+
+def records(p, best, lifetime):
+    p.menu("select")
+    p.label(2, 9, str(best))
+    p.label(2, 13, str(lifetime))
+    p.menu("b")
+
+
+def challenge(p, reason, stage):
+    p.label(1, 3, reason)
+    p.menu("a")
+    p.label(12, 0, "ROUND")
+    p.label(12, 1, str(stage))
+    p.label(12, 7, str(stage * 100))
+
+
+def fall_interval(p):
+    # After a cell move, rendering the 16-row well may span several frames.
+    # Sample only the top rows and wait for two full, resting row positions.
+    def upper_well():
+        return p.image().crop((8, 8, 88, 72)).tobytes()
+    previous = upper_well()
+    changes = []
+    for frame in range(1, 160):
+        p.wait(1)
+        current = upper_well()
+        if current != previous:
+            if not changes or frame - changes[-1] > 8:
+                changes.append(frame)
+                if len(changes) == 2:
+                    return changes[1] - changes[0]
+            previous = current
+    raise AssertionError("Falling piece did not advance two rows")
+
+
+def timer_and_lights(p, grid, duration, seconds_to_watch, expected_pulses):
+    start = stopwatch(p)
+    require(duration - 1 <= start <= duration, f"Expected {duration}s, saw {start}")
+    expect_grid(p, grid)
+    pixels = p.image().load()
+    # Use a bright filled piece, sampling away from its glyph and the cursor.
+    swatches = [(16 * (i % 9) + 6, 16 * (i // 9) + 2) for i, value in enumerate(grid) if value]
+    point = max(swatches, key=lambda pos: sum(pixels[pos]))
+    normal = sum(pixels[point])
+    darkest = normal
+    pulses = []
+    dim = False
+    for frame in range(0, seconds_to_watch * 60, 6):
+        p.wait(6)
+        level = sum(p.image().getpixel(point))
+        if level < normal - 4:
+            if not dim:
+                pulses.append(round((frame + 6) / 59.73))
+            if len(pulses) == 1 and level < darkest:
+                darkest = level
+                p.picture(f"timed-{duration}-dim")
+            dim = True
+        else:
+            dim = False
+    require(len(pulses) == expected_pulses and not dim, f"Unexpected dim pulses at {pulses}s")
+    require(abs((start - stopwatch(p)) - seconds_to_watch) <= 1, "Sudoku countdown drifted")
+    expect_grid(p, grid)
+    return pulses
+
+
+def fill(p, puzzle, entries):
+    for cell, given in enumerate(puzzle):
+        if not given:
+            # Decode digits while the picker is open, independently of the
+            # board rail that shows the countdown during timed periods.
+            p.move(cell)
+            p.press("a")
+            Console.select_digit(p, entries[cell])
+            p.press("a")
+    expect_grid(p, entries)
+
+
+def exercise(p):
+    board = shipped_boards()[0]
+    first = board.index(0)
+    answer = list(unique_solution(board))
+    wrong = answer.copy()
+    wrong[first] = next(digit for digit in board[first//9*9:first//9*9+9]
+                        if digit and digit != answer[first])
+    sane = board.copy()
+    sane[first] = answer[first]
+
+    p.menu("start")
+    p.menu("a")
+    p.label(11, 15, "SANE")
+    records(p, 0, 0)
+    p.menu("start")
+    p.open_level(board)
+    p.read_rail(False)
+    p.enter(first, wrong[first])
+    p.wait()
+    p.press("b")
+    expect_grid(p, board)
+    p.enter(first, sane[first])
+    expect_grid(p, sane)
+    to_library(p)
+    p.menu("b")
+    p.menu("up")
+    p.menu("right")
+    p.label(11, 15, "INSANE")
+    p.picture("insane-setup")
+    p.menu("start")
+    p.open_level(board)
+    expect_grid(p, board)
+    fill(p, board, wrong)
+    p.menu("select")
+    challenge(p, "GRID HAS ERRORS", 1)
+    p.picture("block-round-one")
+    first_interval = fall_interval(p)
+    field = (8, 8, 88, 136)
+    horizontal = p.image().crop(field).tobytes()
+    p.press("a")
+    require(p.image().crop(field).tobytes() != horizontal, "A did not rotate the piece")
+    p.press("b")
+    p.menu("up")
+    p.picture("insane-countdown")
+    pulses_first = timer_and_lights(p, wrong, 120, 65, 1)
+    p.menu("select")
+    challenge(p, "GRID HAS ERRORS", 2)
+    second_interval = fall_interval(p)
+    require(second_interval < first_interval, "Second round gravity did not speed up")
+    p.menu("up")
+    p.label(12, 4, "105")
+    p.menu("up")
+    pulses_second = timer_and_lights(p, wrong, 105, 101, 2)
+    p.wait(6 * 60)
+    challenge(p, "TIME RAN OUT", 3)
+    # Deliberately miss the gap, then stack pieces at their spawn column.
+    p.press("right")
+    p.press("up")
+    for _ in range(28):
+        p.press("up")
+    p.wait()
+    p.label(14, 10, "2")
+    p.label(14, 12, "2")
+    p.picture("block-top-out")
+    p.menu("a")
+    p.menu("b")
+    records(p, 2, 2)
+    p.returning()
+    p.menu("a")
+    p.label(11, 15, "INSANE")
+    records(p, 2, 2)
+
+    # End a separate attempt with a correct manual submission after one
+    # penalty. Its lifetime count grows, its one-attempt best stays at two.
+    p.menu("start")
+    p.open_level(board)
+    expect_grid(p, board)
+    fill(p, board, wrong)
+    p.menu("select")
+    challenge(p, "GRID HAS ERRORS", 1)
+    p.menu("up")
+    p.move(first)
+    p.press("a")
+    Console.select_digit(p, answer[first])
+    p.press("a")
+    expect_grid(p, answer)
+    p.menu("select")
+    p.label(10, 12, "001/128")
+    p.label(10, 14, "100")
+    p.menu("b")
+    p.menu("b")
+    p.menu("select")
+    p.label(2, 9, "2")
+    p.label(2, 13, "3")
+    p.picture("block-records")
+    p.menu("b")
+    p.menu("up")
+    p.menu("left")
+    p.label(11, 15, "SANE")
+    p.menu("start")
+    p.open_level(board)
+    expect_grid(p, sane)
+
+    # A new profile starts fresh, even after a cold boot on the other slot.
+    p.returning()
+    p.menu("down")
+    p.menu("a")
+    p.menu("start")
+    p.label(11, 15, "SANE")
+    records(p, 0, 0)
+    p.menu("b")
+    p.menu("up")
+    p.menu("a")
+    records(p, 2, 3)
+    return {
+        "sane_rejected_duplicate": True,
+        "insane_accepted_wrong_full_grid": True,
+        "correct_grid_won_only_on_submit": True,
+        "stage_goals_seen": [100, 200, 300],
+        "measured_gravity_frames_per_row": [first_interval, second_interval],
+        "timed_grid_retained_after_each_challenge": True,
+        "countdowns_seconds": [120, 105],
+        "dim_pulse_elapsed_seconds": [pulses_first, pulses_second],
+        "timeout_triggered_third_challenge": True,
+        "top_out_ended_attempt": True,
+        "clears_in_two_attempts": [2, 1],
+        "best_single_attempt": 2,
+        "lifetime_clears": 3,
+        "second_profile_best_and_lifetime": [0, 0],
+        "sane_partial_preserved_after_insane_win": True,
+    }
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("rom", type=Path)
+    parser.add_argument("--output", type=Path, default=ROOT / "verification/difficulty")
+    args = parser.parse_args()
+    args.output.mkdir(parents=True, exist_ok=True)
+    with TemporaryDirectory(prefix="prism-difficulty-") as temp:
+        rom = Path(temp) / args.rom.name
+        shutil.copyfile(args.rom, rom)
+        player = Player(rom, args.output)
+        try:
+            report = exercise(player)
+        except AssertionError:
+            player.picture("failure")
+            raise
+        finally:
+            player.stop()
+    report.update(rom=args.rom.name, sha256=verify_rom_header(args.rom), result="passed")
+    (args.output / "playtest.json").write_text(json.dumps(report, indent=2) + "\n")
+    print(json.dumps(report, indent=2))
+
+
+if __name__ == "__main__":
+    main()

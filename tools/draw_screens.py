@@ -1,0 +1,546 @@
+"""Draw the native menu pages and encode flipped tiles and CGB attributes.
+
+Run with Python 3 and Pillow. Optional --preview DIR writes reference PNGs.
+The generated cartridge data is checked in, so a normal build needs no Python.
+"""
+from argparse import ArgumentParser
+import json
+from itertools import groupby
+from pathlib import Path
+from PIL import Image, ImageDraw
+
+ROOT = Path(__file__).resolve().parents[1] / 'PrismSudoku/plugins/prism/engine'
+
+# Each ramp shares the night ink. Other entries are glass shadow, face, and light.
+PALETTES = [
+    ('12162e', '364367', '7f99b3', 'f9f0d3'),
+    ('12162e', '823752', 'ed705d', 'ffd795'),  # dawn
+    ('12162e', '124d67', '20afa7', 'a5f1cf'),  # tide
+    ('12162e', '924331', 'f0873c', 'ffe66f'),  # ember
+    ('12162e', '4e386e', 'a86bdd', 'f5c1eb'),  # nova
+    ('12162e', '254896', '408ad8', 'a5e5ff'),
+    ('12162e', '803465', 'e65e92', 'ffcbdd'),
+    ('12162e', '3c5856', 'a4b971', 'f3ecaa'),
+]
+# A compact hand-drawn five-column face. Rows are bitmasks with bit 4 at left.
+GLYPHS = {
+    'A':(14,17,17,31,17,17,17), 'B':(30,17,17,30,17,17,30),
+    'C':(15,16,16,16,16,16,15), 'D':(30,17,17,17,17,17,30),
+    'E':(31,16,16,30,16,16,31), 'F':(31,16,16,30,16,16,16),
+    'G':(15,16,16,23,17,17,15), 'H':(17,17,17,31,17,17,17),
+    'I':(14,4,4,4,4,4,14), 'J':(7,2,2,2,2,18,12),
+    'K':(17,18,20,24,20,18,17), 'L':(16,16,16,16,16,16,31),
+    'M':(17,27,21,21,17,17,17), 'N':(17,25,25,21,19,19,17),
+    'O':(14,17,17,17,17,17,14), 'P':(30,17,17,30,16,16,16),
+    'Q':(14,17,17,17,21,18,13), 'R':(30,17,17,30,20,18,17),
+    'S':(15,16,16,14,1,1,30), 'T':(31,4,4,4,4,4,4),
+    'U':(17,17,17,17,17,17,14), 'V':(17,17,17,17,17,10,4),
+    'W':(17,17,17,21,21,27,17), 'X':(17,17,10,4,10,17,17),
+    'Y':(17,17,10,4,4,4,4), 'Z':(31,1,2,4,8,16,31),
+    '0':(14,17,19,21,25,17,14), '1':(4,12,4,4,4,4,14),
+    '2':(14,17,1,2,4,8,31), '3':(30,1,1,14,1,1,30),
+    '4':(2,6,10,18,31,2,2), '5':(31,16,16,30,1,1,30),
+    '6':(14,16,16,30,17,17,14), '7':(31,1,2,4,8,8,8),
+    '8':(14,17,17,14,17,17,14), '9':(14,17,17,15,1,1,14),
+    '/':(1,2,2,4,8,8,16), '-':(0,0,0,31,0,0,0),
+    '.':(0,0,0,0,0,0,4), ',':(0,0,0,0,0,4,8), ':':(0,4,0,0,4,0,0), ' ': (0,)*7,
+    '<':(0,2,4,8,4,2,0), '>':(0,8,4,2,4,8,0),
+    '^':(4,14,21,4,4,0,0), 'v':(0,0,4,4,21,14,4),
+}
+BOOKS = ('DAWN', 'TIDE', 'EMBER', 'NOVA')
+DIFFICULTY = ('EASY', 'MEDIUM', 'HARD', 'EXPERT')
+
+
+def lettering(image, xy, value, color=3, scale=1, track=None):
+    pen = ImageDraw.Draw(image)
+    x,y = xy
+    for ch in value:
+        for row, bits in enumerate(GLYPHS[ch]):
+            for col in range(5):
+                if bits & (16 >> col):
+                    left, top = x+col*scale, y+row*scale
+                    pen.rectangle((left,top,left+scale-1,top+scale-1),fill=color)
+        x += track if track is not None else 6*scale
+
+
+class Page:
+    def __init__(self, name):
+        self.name = name
+        self.pixels = Image.new('L',(160,144))
+        self.attrs = Image.new('L',(20,18))
+        self.pen = ImageDraw.Draw(self.pixels)
+
+    def tint(self, box, slot):
+        l,t,r,b = box
+        ImageDraw.Draw(self.attrs).rectangle((l//8,t//8,r//8,b//8),fill=slot)
+
+    def text(self, x, y, msg, color=3, scale=1, track=None):
+        lettering(self.pixels,(x,y),msg,color,scale,track)
+
+    def star(self, x, y, r=3):
+        self.pen.polygon([(x,y-r),(x+1,y-1),(x+r,y),(x+1,y+1),
+                          (x,y+r),(x-1,y+1),(x-r,y),(x-1,y-1)],fill=3)
+
+    def rgb(self):
+        out = Image.new('RGB',self.pixels.size)
+        ramps=[[tuple(bytes.fromhex(v)) for v in ramp] for ramp in PALETTES]
+        for y in range(144):
+            for x in range(160):
+                out.putpixel((x,y),ramps[self.attrs.getpixel((x//8,y//8))][self.pixels.getpixel((x,y))])
+        return out
+
+
+def gem(page, x, y, size):
+    """Six kite-shaped faces meet along the central ridge of a cut crystal."""
+    p=page.pen
+    a=(x,y-size); b=(x+size//2,y-size//2); c=(x+size//2,y+size//3)
+    d=(x,y+size); e=(x-size//2,y+size//3); f=(x-size//2,y-size//2)
+    ridge=(x,y+size//5)
+    for verts,col in [((a,b,ridge),3),((b,c,ridge),2),((c,d,ridge),1),
+                      ((d,e,ridge),2),((e,f,ridge),1),((f,a,ridge),2)]:
+        p.polygon(verts,fill=col,outline=0)
+    p.line((a,f,e),fill=3)
+
+
+def window(page):
+    pen=page.pen
+    # Art Deco fanlight, drawn in mirrored panes with hand-set lead lines.
+    # Each oblique edge follows a scaffold shared by neighboring panes.
+    apex=(80,60)
+    border=[(0,57),(0,34),(10,23),(28,12),(52,5),(80,2),
+            (107,5),(131,12),(149,23),(159,34),(159,57)]
+    for n in range(len(border)-1):
+        left,right=border[n:n+2]
+        pen.polygon((left,right,apex),fill=(n%3)+1,outline=0)
+        mx,my=(left[0]+right[0])//2,(left[1]+right[1])//2
+        knee=((2*mx+apex[0])//3,(2*my+apex[1])//3)
+        pen.polygon((left,knee,apex),fill=1,outline=0)
+        pen.polygon((left,(mx,my),knee),fill=2,outline=0)
+        pen.line((left,right),fill=3)
+    for x in range(20):
+        pal=(5,2,5,2,4,6,1,3,3,7,7,3,3,1,6,4,2,5,2,5)[x]
+        page.tint((x*8,0,x*8+7,63),pal)
+    # The front wings overlap the fanlight and support the crystal bezel.
+    for flip in (False,True):
+        def polygon(points, fill, outline=0):
+            pen.polygon([(159-x if flip else x,y) for x,y in points],fill=fill,outline=outline)
+        polygon([(0,35),(12,45),(27,39),(46,53),(64,46),(80,61),(0,67)],2)
+        polygon([(0,48),(16,58),(28,52),(50,63),(64,56),(80,64),(0,70)],1)
+        polygon([(0,57),(15,66),(33,61),(54,68),(64,64),(80,68),(0,72)],0)
+        for x,y in [(8,63),(19,65),(37,64),(48,66)]:
+            pen.point((159-x if flip else x,y),fill=3)
+    # Faceted halo and floating jewel use a single high-contrast color family
+    # per tile but span both warm and cool palettes across the centerline.
+    pen.polygon([(80,3),(106,31),(80,64),(53,31)],fill=0)
+    pen.line([(80,4),(104,31),(80,61),(55,31),(80,4)],fill=3)
+    pen.line([(80,8),(101,31),(80,57),(58,31),(80,8)],fill=1)
+    gem(page,80,32,20)
+    page.tint((64,16,79,55),2)
+    page.tint((80,8,95,55),5)
+    for x,y in [(42,5),(117,5),(25,9),(134,9)]:
+        page.star(x,y,2)
+
+
+# Original geometric display lettering. Counters are cut into the silicon outline.
+LETTERS = {
+    'P':([[(0,0),(18,0),(23,5),(23,12),(18,17),(6,17),(6,25),(0,25)]], [[(6,5),(16,5),(18,7),(18,10),(16,12),(6,12)]]),
+    'R':([[(0,0),(18,0),(23,5),(23,12),(18,17),(24,25),(17,25),(11,17),(6,17),(6,25),(0,25)]], [[(6,5),(16,5),(18,7),(18,10),(16,12),(6,12)]]),
+    'I':([[(0,0),(14,0),(14,4),(10,4),(10,21),(14,21),(14,25),(0,25),(0,21),(4,21),(4,4),(0,4)]],[]),
+    'S':([[(5,0),(23,0),(23,5),(8,5),(6,7),(6,9),(8,11),(18,11),(23,16),(23,20),(18,25),(0,25),(0,20),(15,20),(17,18),(15,16),(5,16),(0,11),(0,5)]],[]),
+    'M':([[(0,0),(5,0),(13,10),(21,0),(26,0),(26,25),(20,25),(20,10),(13,18),(6,10),(6,25),(0,25)]],[]),
+}
+
+
+def title():
+    page=Page('title'); window(page); p=page.pen
+    word=Image.new('L',(160,144)); mask=ImageDraw.Draw(word)
+    for ch,offset in zip('PRISM',(17,44,72,90,117)):
+        faces,holes=LETTERS[ch]
+        for shape in faces+holes:
+            mask.polygon([(x+offset,y+74) for x,y in shape],fill=0 if shape in holes else 255)
+    p.bitmap((1,2),word,fill=1)
+    for y in range(74,100):
+        for x in range(160):
+            if word.getpixel((x,y)):
+                col=3 if y<92 else 2
+                if y>=96+(x%22)//6: col=1
+                p.point((x,y),fill=col)
+    for x,pal in enumerate((0,0,2,2,2,5,5,5,5,4,4,4,4,6,6,1,1,3,3,0)):
+        page.tint((x*8,72,x*8+7,103),pal)
+    page.text(52,108,'SUDOKU',track=10)
+    p.line((13,111,44,111),fill=1); p.line((112,111,146,111),fill=1)
+    for v in (18,141): page.star(v,111,2)
+    page.text(51,128,'A / START',track=7)
+    for v in (39,120): page.star(v,131,3)
+    page.tint((32,124,47,135),2); page.tint((112,124,127,135),1)
+    return page
+
+
+def header(page,text):
+    p=page.pen
+    p.polygon([(8,7),(12,3),(16,7),(12,11)],fill=2)
+    p.line([(8,7),(12,3),(14,5)],fill=3)
+    page.text(21,4,text)
+    page.tint((8,0,15,15),2)
+    p.line((8,16,151,16),fill=1)
+    for n,slot in enumerate((1,2,3,4)):
+        x=120+8*n
+        p.polygon([(x,8),(x+3,5),(x+6,8),(x+3,11)],fill=2)
+        page.tint((x,4,x+6,13),slot)
+
+
+def emblem(page,x,y,book):
+    p=page.pen
+    pts=[(x,y-24),(x+24,y),(x,y+24),(x-24,y)]
+    p.polygon(pts,fill=0,outline=2)
+    p.line([(x-20,y),(x,y-20),(x+20,y)],fill=1)
+    p.line([(x-20,y),(x,y+20),(x+20,y)],fill=1)
+    if book==0:
+        p.pieslice((x-9,y-8,x+9,y+10),180,360,fill=3)
+        p.line((x-13,y+2,x+13,y+2),fill=2)
+        p.line((x-8,y+5,x+8,y+5),fill=2)
+        for dx,dy in [(-9,-8),(-5,-12),(0,-14),(6,-11),(10,-8)]: p.point((x+dx,y+dy),fill=3)
+    elif book==1:
+        p.polygon([(x-13,y+4),(x-7,y+1),(x-3,y-6),(x+3,y-11),(x+9,y-11),
+                   (x+13,y-7),(x+7,y-8),(x+4,y-5),(x+3,y),(x+7,y+4),(x+12,y+3),
+                   (x+9,y+7),(x+3,y+8),(x-3,y+6),(x-8,y+7)],fill=2)
+        p.line([(x-12,y+3),(x-7,y),(x-3,y-7),(x+3,y-12),(x+9,y-12)],fill=3)
+    elif book==2:
+        p.polygon([(x-6,y+8),(x-10,y+3),(x-9,y-4),(x-5,y-2),(x-3,y-8),
+                   (x+1,y-14),(x+2,y-5),(x+5,y-2),(x+8,y-5),(x+9,y+2),(x+6,y+8),(x,y+11)],fill=2)
+        p.polygon([(x-3,y+7),(x-4,y+3),(x,y-4),(x+1,y+1),(x+4,y+3),(x+2,y+7),(x,y+8)],fill=3)
+    else:
+        page.star(x,y,13)
+        for dx,dy in [(-8,-8),(8,-8),(-8,8),(8,8)]:
+            p.line((x+dx,y+dy,x+dx//2,y+dy//2),fill=2)
+
+
+def profiles():
+    page = Page('profiles')
+    header(page, 'PROFILES')
+    page.text(8, 21, 'CHOOSE YOUR PROFILE', 2)
+    for row in range(4):
+        y = 32 + 24 * row
+        page.pen.line((8, y + 19, 151, y + 19), fill=1)
+    page.text(8, 132, 'A OPEN   SELECT EDIT', 3)
+    return page
+
+
+def editor():
+    page = Page('editor')
+    header(page, 'EDIT PROFILE')
+    page.text(18, 38, 'NAME', 2)
+    page.text(124, 38, 'ICON', 2)
+    for x in (24, 40, 56, 72, 88, 104):
+        page.pen.line((x - 1, 66, x + 7, 66), fill=1)
+    page.pen.line((8, 86, 151, 86), fill=1)
+    page.text(9, 94, '< > FIELD     ^ v CHANGE')
+    page.text(9, 112, 'A / START SAVE', 3)
+    page.text(9, 130, 'B CANCEL', 2)
+    return page
+
+
+def setup():
+    page = Page('setup')
+    header(page, 'GAME SETUP')
+    page.pen.line((8, 51, 151, 51), fill=1)
+    for i, title in enumerate(('PLAY', 'TILES', 'GAME', 'DISPLAY', 'DIFFICULTY')):
+        page.text(18, 56 + i * 16, title, 3 if i == 0 else 2)
+    page.text(65, 56, 'A / START', 2)
+    page.pen.line((8, 130, 151, 130), fill=1)
+    page.text(8, 135, '<> CHANGE  SELECT RECORDS', 3)
+    return page
+
+
+def library(book):
+    page=Page('library_'+str(book)); header(page,'LEVEL SELECT'); p=page.pen
+    slot=1+book
+    # The faceted binding and the chapter illustrations give each volume a cover.
+    for line in [((8,23),(145,23),(151,29),(151,73),(14,73),(8,67),(8,23)),
+                 ((11,27),(11,65),(16,70),(146,70))]: p.line(line,fill=1)
+    page.tint((8,18,151,79),slot)
+    page.text(18,29,'BOOK '+('I','II','III','IV')[book],2)
+    page.text(17,41,BOOKS[book],3,2)
+    page.text(18,60,DIFFICULTY[book],2)
+    emblem(page,121,48,book)
+    page.text(9,81,'LEVEL',2)
+    page.text(9,115,'< > LEVEL    ^ v BOOK',2)
+    page.text(9,137,'SELECT GUIDE',2)
+    return page
+
+
+def guide():
+    page=Page('guide'); header(page,'HOW TO PLAY'); p=page.pen
+    page.text(8,35,'ONCE IN EVERY ROW, COLUMN',3)
+    page.text(8,46,'AND THREE BY THREE BOX.',3)
+    p.line((8,58,151,58),fill=1)
+    for i,(key,action) in enumerate([('D-PAD','MOVE / PICK'),('A','PICK / PLACE'),('B','CANCEL / ERASE'),('START','PAUSE')]):
+        y=64+i*12
+        page.text(8,y,key,3); page.text(50,y,action,3)
+        page.tint((8,y,39,y+6),2)
+    p.line((8,114,151,114),fill=1)
+    page.text(8,131,'B BACK',2)
+    return page
+
+
+def insane_guide():
+    page = Page('insane_guide')
+    header(page, 'INSANE RULES')
+    page.text(8, 35, 'ONCE IN EVERY ROW, COLUMN', 3)
+    page.text(8, 44, 'AND THREE BY THREE BOX.', 3)
+    page.pen.line((8, 53, 151, 53), fill=1)
+    for row, text in ((7, 'A PLACE   B ERASE'), (8, 'START PAUSE'),
+                      (9, 'SELECT SUBMIT'), (11, 'GRID ERRORS START'),
+                      (12, 'A BLOCK RUN.'), (13, 'CLEAR IT FOR TIME.'),
+                      (14, 'THE LIGHTS DIM.'), (15, 'TOP OUT ENDS RUN.')):
+        page.text(8, 8 * row, text, 3, track=8)
+    page.tint((8, 72, 55, 79), 2)
+    page.pen.line((8, 83, 151, 83), fill=1)
+    page.text(8, 133, 'B BACK', 3)
+    return page
+
+
+def block_notice():
+    page = Page('block_notice')
+    header(page, 'BLOCK RUN')
+    page.text(8, 43, 'SCORE POINTS BY CLEARING', 3)
+    page.text(8, 54, 'ROWS. HIT THE GOAL TO', 3)
+    page.text(8, 65, 'RETURN TO YOUR PUZZLE.', 3)
+    page.pen.line((8, 77, 151, 77), fill=1)
+    for y, key, action in ((83, '< / >', 'MOVE'), (94, 'A', 'ROTATE'),
+                           (105, 'DOWN', 'SOFT DROP'), (116, 'UP', 'HARD DROP')):
+        page.text(8, y, key, 3)
+        page.tint((8, y, 47, y + 6), 2)
+        page.text(52, y, action, 3)
+    page.text(8, 133, 'A START BLOCK RUN', 3)
+    return page
+
+
+def block_end():
+    page = Page('block_end')
+    header(page, 'RUN OVER')
+    page.text(16, 29, 'THE STACK HIT THE TOP.', 3)
+    page.text(16, 41, 'THIS PUZZLE RUN ENDED.', 2)
+    page.pen.line((8, 56, 151, 56), fill=1)
+    page.text(16, 67, 'BLOCK SCREENS CLEARED', 2)
+    page.text(16, 80, 'THIS PUZZLE', 3)
+    page.text(16, 96, 'PROFILE BEST', 3)
+    page.pen.line((8, 119, 151, 119), fill=1)
+    page.text(16, 132, 'A LEVEL SELECT', 3)
+    return page
+
+
+def block_records():
+    page = Page('block_records')
+    header(page, 'BLOCK RECORDS')
+    page.pen.line((8, 49, 151, 49), fill=1)
+    page.text(16, 57, 'BEST IN ONE PUZZLE', 2)
+    page.text(16, 90, 'TOTAL SCREENS CLEARED', 2)
+    page.pen.line((8, 119, 151, 119), fill=1)
+    page.text(16, 132, 'B BACK TO SETUP', 3)
+    return page
+
+
+def pause():
+    page=Page('pause'); header(page,'PAUSED'); p=page.pen
+    page.text(16,31,'LEVEL',2)
+    gem(page,126,42,17); page.tint((108,24,146,63),2)
+    p.line((16,59,143,59),fill=1)
+    for n,title in enumerate(('RESUME','LEVEL SELECT','HOW TO PLAY')):
+        page.text(35,66+n*16,title)
+    p.line((16,119,143,119),fill=1)
+    page.text(16,130,'A CHOOSE      B BACK',2)
+    return page
+
+
+def timed_pause():
+    page = Page('timed_pause')
+    header(page, 'PAUSED')
+    page.text(16, 24, 'TIME ATTACK', 3)
+    page.text(16, 40, 'TIME', 2)
+    page.text(16, 49, 'BEST', 2)
+    page.pen.line((16, 60, 143, 60), fill=1)
+    for i, title in enumerate(('RESUME', 'LEVEL SELECT', 'HOW TO PLAY')):
+        page.text(35, 66 + 16 * i, title)
+    page.text(8, 115, 'LEVEL SELECT ENDS RUN', 2)
+    page.text(8, 131, 'A CHOOSE      B BACK', 3)
+    return page
+
+
+def win():
+    page=Page('win'); header(page,'LEVEL CLEARED'); p=page.pen
+    # Radiating lozenges repeat the fanlight silhouette from the title.
+    for i in range(3):
+        width=47-i*9; h=24-i*4
+        p.line([(80,49-h),(80+width,49),(80,49+h),(80-width,49),(80,49-h)],fill=(1,2,1)[i])
+    gem(page,80,49,16)
+    for x,y in [(25,34),(135,34),(21,58),(139,58),(47,25),(113,25)]:page.star(x,y,3)
+    for a,slot in [(0,4),(32,6),(56,1),(72,3),(80,7),(96,2),(120,5)]:
+        page.tint((a,18,min(159,a+31),79),slot)
+    page.text(16,84,'LEVEL',2); page.text(85,84,'CLEARED',2)
+    return page
+
+
+def timed_win():
+    page = Page('timed_win')
+    header(page, 'LEVEL CLEARED')
+    page.text(91, 40, 'LV', 2)
+    page.pen.line((16, 61, 143, 61), fill=1)
+    for i, title in enumerate(('TIME', 'BEST', 'POINTS')):
+        page.text(16, 66 + 16 * i, title, 2)
+    page.pen.line((16, 113, 143, 113), fill=1)
+    return page
+
+
+def bitplanes(tile):
+    out=bytearray()
+    for y in range(8):
+        row=[tile.getpixel((x,y)) for x in range(8)]
+        for bit in (0,1): out.append(sum(((c>>bit)&1)<<(7-x) for x,c in enumerate(row)))
+    return bytes(out)
+
+
+def pack(page):
+    bank=[]; seen={}; tilemap=[]; attrs=[]
+    for row in range(18):
+        for col in range(20):
+            tile=page.pixels.crop((8*col,8*row,8*col+8,8*row+8))
+            bits=bitplanes(tile)
+            if bits not in seen:
+                idx=len(bank); bank.append(bits)
+                for flags,flip in [(0,None),(32,Image.Transpose.FLIP_LEFT_RIGHT),(64,Image.Transpose.FLIP_TOP_BOTTOM),(96,Image.Transpose.ROTATE_180)]:
+                    seen.setdefault(bitplanes(tile.transpose(flip) if flip is not None else tile),(idx,flags))
+            idx,flags=seen[bits]
+            tilemap.append(idx); attrs.append(page.attrs.getpixel((col,row))|flags)
+    return b''.join(bank),tilemap,attrs
+
+
+def c_array(name,data):
+    lines=[', '.join(f'0x{v:02x}' for v in data[i:i+16])+',' for i in range(0,len(data),16)]
+    return 'static const unsigned char '+name+'[] = {\n    '+'\n    '.join(lines)+'\n};\n'
+
+
+def write_art(pages, bundle):
+    output=['/* Generated by tools/draw_screens.py. */', '#pragma bank 255', '#include "prism_page.h"','']
+    for page in pages:
+        tiles,tilemap,attrs=pack(page); count=len(tiles)//16
+        print(f'{page.name:<15} {count:3} tiles')
+        if count> (250 if page.name=='title' else 170): raise ValueError('Page exceeds tile budget')
+        for suffix,data in [('tiles',tiles),('map',tilemap),('attrs',attrs)]:
+            output.append(c_array(page.name+'_'+suffix,data))
+        output.append(f'void prism_load_{page.name}(void) BANKED {{\n    prism_load_page({count}, {page.name}_tiles, {page.name}_map, {page.name}_attrs);\n}}\n')
+    (ROOT/'src'/('prism_art_'+bundle+'.c')).write_text('\n'.join(output))
+
+
+def avatar_tiles():
+    """Sixteen-pixel glass badges, with one empty setting for an unused slot."""
+    icons = [Image.new('L', (16, 16)) for _ in range(9)]
+    diamond, leaf, moon, flame, star, wave, flower, bolt, empty = map(ImageDraw.Draw, icons)
+    diamond.polygon([(4,2),(11,2),(15,6),(8,14),(0,6)], fill=2)
+    diamond.polygon([(4,2),(7,2),(5,6),(1,6)], fill=3)
+    diamond.polygon([(9,2),(11,2),(15,6),(10,6)], fill=1)
+    diamond.line([(5,6),(8,13),(10,6),(5,6)], fill=3)
+    leaf.polygon([(1,13),(1,8),(4,4),(9,2),(14,1),(14,6),(12,10),(7,13)], fill=2)
+    leaf.line([(1,14),(5,10),(9,7),(12,4)], fill=3)
+    leaf.line([(6,8),(6,6)], fill=1)
+    moon.ellipse((1,1,14,14), fill=2)
+    moon.arc((1,1,14,14), 75, 265, fill=3)
+    moon.ellipse((6,-2,17,10), fill=0)
+    moon.point((12,3), fill=3)
+    flame.polygon([(2,9),(4,5),(5,7),(8,1),(9,6),(12,4),(13,8),(14,11),
+                   (11,14),(5,14),(2,12)], fill=2)
+    flame.polygon([(5,11),(8,6),(8,9),(10,9),(11,12),(8,14)], fill=3)
+    star.polygon([(8,0),(10,5),(15,6),(11,10),(12,15),(8,12),(3,15),
+                  (4,10),(0,6),(6,5)], fill=2)
+    star.polygon([(8,1),(8,8),(1,6),(6,6)], fill=3)
+    star.line([(8,8),(11,14)], fill=1)
+    wave.polygon([(0,12),(3,8),(5,4),(8,2),(12,2),(15,5),(11,5),(9,7),(9,9),
+                  (12,11),(15,9),(14,13),(10,14),(5,12),(1,14)], fill=2)
+    wave.line([(1,11),(3,8),(5,4),(8,2),(12,2)], fill=3)
+    wave.line([(9,7),(9,9),(12,11)], fill=1)
+    for bounds in [(5,0,10,7),(9,4,15,10),(7,9,12,15),(2,9,7,15),(0,4,6,10)]:
+        flower.ellipse(bounds, fill=2, outline=1)
+    flower.ellipse((5,5,10,10), fill=3)
+    bolt.polygon([(8,1),(14,1),(9,6),(14,6),(3,15),(6,9),(1,9)], fill=2)
+    bolt.line([(1,9),(8,1),(14,1)], fill=3)
+    bolt.line([(3,15),(11,8)], fill=1)
+    empty.polygon([(8,1),(14,7),(8,14),(1,7)], outline=1)
+    empty.line((5,7,10,7), fill=2)
+    empty.line((8,5,8,10), fill=2)
+    return b''.join(bitplanes(icon.crop((x,y,x+8,y+8)))
+                    for icon in icons for y in (0,8) for x in (0,8))
+
+
+def write_font():
+    # Bank 0 holds the text face, and portraits occupy tiles 0..35 in bank 1.
+    chars=' 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ/<>-.:^'
+    singles=bytearray(); big=bytearray()
+    for ch in chars:
+        im=Image.new('L',(8,8)); lettering(im,(1,0),ch); singles.extend(bitplanes(im))
+    for ch in '0123456789':
+        im=Image.new('L',(16,16)); lettering(im,(2,1),ch,scale=2)
+        for y in (0,8):
+            for x in (0,8): big.extend(bitplanes(im.crop((x,y,x+8,y+8))))
+    packed=[]
+    for ramp in PALETTES:
+        for entry in ramp:
+            r,g,b=bytes.fromhex(entry); packed.append((r>>3)|((g>>3)<<5)|((b>>3)<<10))
+    palette=',\n    '.join(', '.join(f'0x{n:04x}' for n in packed[i:i+4]) for i in range(0,len(packed),4))
+    data='/* Generated by tools/draw_screens.py. */\nstatic const uint16_t menu_palettes[] = {\n    '+palette+'\n};\n'
+    data += c_array('small_glyphs',singles)+c_array('large_digits',big)+c_array('profile_icons',avatar_tiles())
+    (ROOT/'include/prism_face.h').write_text(data)
+
+
+def write_launch_background(page):
+    """Give GB Studio's pre-game scene the same pixels and RGB555 ramps as the title."""
+    project = ROOT.parents[2]
+    backgrounds = project / 'assets/backgrounds'
+    # tileDataIndexFn in GB Studio maps green >=205 to 0, >=130 to 1,
+    # >=65 to 2, and below 65 to 3. The engine palette puts ink at index 0.
+    engine_shades = ['e0f8cf', '86c06c', '306850', '071821']
+    source = page.pixels.convert('P')
+    source.putpalette(b''.join(bytes.fromhex(color) for color in engine_shades))
+    source.convert('RGB').save(backgrounds / 'prism_title.png')
+
+    def write_json(path, data):
+        path.write_text(json.dumps(data, indent=2) + '\n')
+
+    def encoded_run(value, run):
+        count = sum(1 for _ in run)
+        suffix = '!' if count == 1 else f'{count:x}+'
+        return f'{value:02x}' + suffix
+
+    descriptor = backgrounds / 'prism_title.png.gbsres'
+    resource = json.loads(descriptor.read_text())
+    resource['autoColor'] = False
+    resource['tileColors'] = ''.join(encoded_run(n, run) for n, run in groupby(page.attrs.tobytes()))
+    write_json(descriptor, resource)
+
+    palette_ids = []
+    for name, ramp in zip(('Ink', 'Dawn', 'Tide', 'Ember', 'Nova', 'Azure', 'Rose', 'Gold'), PALETTES):
+        palette_id = 'prism-glass-' + name.lower()
+        palette_ids.append(palette_id)
+        palette = {'_resourceType': 'palette', 'id': palette_id, 'name': 'Prism ' + name,
+                   'colors': [color.upper() for color in ramp]}
+        write_json(project / 'project/palettes' / (palette_id + '.gbsres'), palette)
+
+    descriptor = project / 'project/scenes/start/scene.gbsres'
+    scene = json.loads(descriptor.read_text())
+    scene['paletteIds'] = palette_ids
+    write_json(descriptor, scene)
+
+
+if __name__=='__main__':
+    parser=ArgumentParser(__doc__); parser.add_argument('--preview',type=Path)
+    options=parser.parse_args()
+    groups={'title':[title()],'books_a':[library(0),library(1)],'books_b':[library(2),library(3)],
+            'menus':[guide(),pause(),win(),insane_guide()],
+            'profiles':[profiles(),editor(),setup(),block_records()],
+            'trials':[timed_pause(),timed_win(),block_notice(),block_end()]}
+    for bundle,pages in groups.items():
+        write_art(pages,bundle)
+        if options.preview:
+            options.preview.mkdir(parents=True,exist_ok=True)
+            for page in pages:page.rgb().resize((480,432),Image.Resampling.NEAREST).save(options.preview/(page.name+'.png'))
+    write_font()
+    write_launch_background(groups['title'][0])

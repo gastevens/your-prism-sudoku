@@ -1,0 +1,230 @@
+#pragma bank 255
+
+#include <gb/gb.h>
+#include <gb/cgb.h>
+#include <string.h>
+#include "palette.h"
+#include "prism_board.h"
+#include "prism_render.h"
+#include "prism_save.h"
+#include "prism_transition.h"
+#include "prism_board_art.h"
+
+void prism_load_word_tiles(UBYTE palette) BANKED;
+
+#define HAS_CURSOR      0x40u
+#define FACE_MASK       0x3fu
+#define RAIL_FACE       20u
+#define ERROR_FACE      38u
+#define CLOCK_FACE      39u
+
+/* The last eight tile slots hold two independent cursor composites. */
+#define GRID_CURSOR_TILE 248u
+#define RAIL_CURSOR_TILE 252u
+
+prism_render_t prism_render;
+#define board prism_render.board
+
+void prism_board_open(UBYTE colors_only, UBYTE timed, UBYTE vision) BANKED {
+    UBYTE count;
+    if (vision >= PRISM_VISION_COUNT) vision = PRISM_VISION_ORIGINAL;
+    prism_cover();
+    VBK_REG = 0;
+    set_bkg_data(0, COMMON_TILE_COUNT, &common_tiles[0][0]);
+    if (vision == PRISM_VISION_GRAYSCALE) {
+        board.active_tiles = marked_color_tiles;
+        count = MARKED_COLOR_TILE_COUNT;
+        board.active_faces = marked_color_board_faces;
+        board.active_rail = marked_color_rail_faces;
+    } else if (vision != PRISM_VISION_ORIGINAL && colors_only) {
+        /* Three sets of lettering share the same tile numbers but live in a
+           separate ROM bank. Cursor copies read their active tiles from VRAM. */
+        board.active_tiles = NULL;
+        count = 0;
+        board.active_faces = word_board_faces;
+        board.active_rail = word_rail_faces;
+        prism_load_word_tiles(vision - PRISM_VISION_DEUTERANOPIA);
+    } else {
+        board.active_tiles = original_tiles;
+        count = ORIGINAL_TILE_COUNT;
+        board.active_faces = colors_only ? color_board_faces : number_board_faces;
+        board.active_rail = colors_only ? color_rail_faces : number_rail_faces;
+    }
+    if (board.active_tiles) set_bkg_data(COMMON_TILE_COUNT, count, &board.active_tiles[0][0]);
+    /* GB Studio fades use the WRAM palette shadow. Slot 7 stays available
+       for the engine's window and dialogue palette. */
+    memcpy(BkgPalette, board_palettes[vision], sizeof(board_palettes[0]));
+    board.current_shade = 0;
+    board.timed_mode = timed;
+    board.clock_visible = 0;
+    board.elapsed = 0;
+    if (timed) memcpy(board.clock_map, clock_rail, sizeof(board.clock_map));
+    board.fresh = 1;
+}
+
+void prism_board_shade(UBYTE shade) BANKED {
+    if (shade == board.current_shade) return;
+    board.current_shade = shade;
+    const UWORD *base = (const UWORD *)BkgPalette;
+    if (!shade) {
+        set_bkg_palette(0, 7, base);
+        return;
+    }
+    UBYTE scale = 8u - shade;
+    for (UBYTE i = 0; i < 28; ++i) {
+        UWORD color = base[i];
+        UBYTE r = ((color & 31u) * scale) >> 3;
+        UBYTE g = (((color >> 5) & 31u) * scale) >> 3;
+        UBYTE b = ((color >> 10) * scale) >> 3;
+        board.work.shaded_palettes[i] = RGB(r, g, b);
+    }
+    set_bkg_palette(0, 7, board.work.shaded_palettes);
+}
+
+static void clock_pair(UINT8 row, UINT8 left, UINT8 right) {
+    UINT8 *pair = board.clock_map + (row << 1);
+    if (pair[0] == left && pair[1] == right) return;
+    pair[0] = left;
+    pair[1] = right;
+    if (board.clock_visible) {
+        VBK_REG = 0;
+        set_bkg_tiles(18, row, 2, 1, pair);
+    }
+}
+
+static void clock_number(UINT8 row, UINT8 value) {
+    clock_pair(row, clock_digits[value / 10u], clock_digits[value % 10u]);
+}
+
+void prism_board_clock(UWORD seconds) BANKED {
+    UBYTE hours;
+    if (!board.timed_mode || seconds == board.elapsed) return;
+    board.elapsed = seconds;
+    hours = seconds / 3600u;
+    if (hours) {
+        clock_pair(CLOCK_HR_LABEL_ROW, clock_hr[0], clock_hr[1]);
+        clock_number(CLOCK_HOURS_ROW, hours);
+    } else {
+        clock_pair(CLOCK_HR_LABEL_ROW, clock_rail[CLOCK_HR_LABEL_ROW * 2u],
+                   clock_rail[CLOCK_HR_LABEL_ROW * 2u + 1u]);
+        clock_pair(CLOCK_HOURS_ROW, clock_rail[CLOCK_HOURS_ROW * 2u],
+                   clock_rail[CLOCK_HOURS_ROW * 2u + 1u]);
+    }
+    clock_number(CLOCK_MINUTES_ROW, (seconds / 60u) % 60u);
+    clock_number(CLOCK_SECONDS_ROW, seconds % 60u);
+}
+
+static void make_cursor(const UINT8 *tile_ids, UINT8 first) {
+    const UINT8 (*keep)[16] = board.active_tiles ? cursor_keep : word_cursor_keep;
+    const UINT8 (*draw)[16] = board.active_tiles ? cursor_draw : word_cursor_draw;
+    VBK_REG = 0;
+    UBYTE *pixels = board.work.draw.cursor_tile;
+    for (UINT8 tile = 0; tile < 4u; ++tile) {
+        UINT8 id = tile_ids[tile];
+        const UINT8 *base;
+        if (id < COMMON_TILE_COUNT) base = common_tiles[id];
+        else if (board.active_tiles) base = board.active_tiles[id - COMMON_TILE_COUNT];
+        else {
+            get_bkg_data(id, 1, pixels);
+            base = pixels;
+        }
+        for (UINT8 byte = 0; byte < 16u; ++byte) {
+            pixels[byte] = (base[byte] & keep[tile][byte]) | draw[tile][byte];
+        }
+        board.prepared_ids[tile] = first + tile;
+        set_bkg_data(first + tile, 1, pixels);
+    }
+}
+
+/* The 16x16 glass pieces each map to four reusable 8x8 hardware tiles.
+   Box dividers are part of their tile faces, so they cost no extra space. */
+static void prepare(UINT8 state, UINT8 gutters) {
+    UINT8 face = state & FACE_MASK;
+    UINT8 first_tile = GRID_CURSOR_TILE;
+    const UINT8 *ids;
+
+    if (face == ERROR_FACE) {
+        ids = error_faces[gutters];
+        board.prepared_palette = digit_palette[1];
+    } else if (face >= RAIL_FACE) {
+        UINT8 rail = face - RAIL_FACE;
+        UINT8 digit = rail < 9u ? rail + 1u : rail - 8u;
+        ids = board.active_rail[rail];
+        board.prepared_palette = digit_palette[digit];
+        first_tile = RAIL_CURSOR_TILE;
+    } else {
+        ids = board.active_faces[face][gutters];
+        board.prepared_palette = digit_palette[face < 10u ? face : face - 10u];
+    }
+    if (state & HAS_CURSOR) make_cursor(ids, first_tile);
+    else memcpy(board.prepared_ids, ids, sizeof(board.prepared_ids));
+}
+
+static void write_cell(UINT8 x, UINT8 y) {
+    UINT8 attrs[4];
+    memset(attrs, board.prepared_palette, sizeof(attrs));
+    VBK_REG = 1;
+    set_bkg_tiles(x, y, 2, 2, attrs);
+    VBK_REG = 0;
+    set_bkg_tiles(x, y, 2, 2, board.prepared_ids);
+}
+
+void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
+                      UINT8 cursor, UINT8 choice, UINT8 picking, UINT8 conflict) BANKED {
+    UINT8 x, y, cache = 0, cell = 0;
+    board.clock_visible = board.timed_mode && !picking;
+    for (y = 0; y < 9u; ++y) {
+        UINT8 lower = (y == 2u || y == 5u || y == 8u) ? 2u : 0u;
+        for (x = 0; x < 10u; ++x, ++cache) {
+            UINT8 state;
+            UINT8 right = x == 2u || x == 5u || x == 8u;
+            if (x == 9u && board.clock_visible) {
+                state = CLOCK_FACE;
+            } else if (x == 9u) {
+                state = RAIL_FACE + y;
+                if (y + 1u == choice) {
+                    if (picking) state |= HAS_CURSOR;
+                    else state += 9u; /* Small rail pip in movement mode. */
+                }
+            } else {
+                UINT8 value = cells[cell];
+                UINT8 chosen = cell == cursor;
+                if (picking && chosen && !givens[cell]) value = choice;
+                state = value;
+                if (value && !givens[cell]) state += 10u;
+                if (!value && ((x >= 3u && x < 6u) != (y >= 3u && y < 6u))) state = 10u;
+                if (chosen) {
+                    if (conflict) state = ERROR_FACE;
+                    state |= HAS_CURSOR;
+                }
+                ++cell;
+            }
+            if (!board.fresh && board.drawn[cache] == state) continue;
+            board.drawn[cache] = state;
+            if (state == CLOCK_FACE) {
+                memcpy(board.prepared_ids, board.clock_map + (y << 2), sizeof(board.prepared_ids));
+                board.prepared_palette = 0;
+            } else {
+                prepare(state, right | lower);
+            }
+            if (board.fresh) {
+                UINT8 position = x << 1;
+                board.work.draw.row_ids[position] = board.prepared_ids[0];
+                board.work.draw.row_ids[position + 1u] = board.prepared_ids[1];
+                board.work.draw.row_ids[position + 20u] = board.prepared_ids[2];
+                board.work.draw.row_ids[position + 21u] = board.prepared_ids[3];
+                board.work.draw.row_palettes[position] = board.work.draw.row_palettes[position + 1u] = board.prepared_palette;
+            } else {
+                write_cell(x << 1, y << 1);
+            }
+        }
+        if (board.fresh) {
+            VBK_REG = 1;
+            set_bkg_tiles(0, y << 1, 20, 1, board.work.draw.row_palettes);
+            set_bkg_tiles(0, (y << 1) + 1u, 20, 1, board.work.draw.row_palettes);
+            VBK_REG = 0;
+            set_bkg_tiles(0, y << 1, 20, 2, board.work.draw.row_ids);
+        }
+    }
+    board.fresh = 0;
+}

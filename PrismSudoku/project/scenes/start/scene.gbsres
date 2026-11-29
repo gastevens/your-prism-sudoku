@@ -1,0 +1,32 @@
+{
+  "_resourceType": "scene",
+  "id": "12f07015-0a42-504a-8d39-3f689e13ad3a",
+  "_index": 0,
+  "type": "PRISM",
+  "name": "Prism Sudoku",
+  "symbol": "scene_start",
+  "x": 0,
+  "y": 0,
+  "width": 20,
+  "height": 18,
+  "backgroundId": "a1a94b13-41b2-5c68-8228-72ab5df5e9dd",
+  "tilesetId": "",
+  "colorModeOverride": "none",
+  "paletteIds": [
+    "prism-glass-ink",
+    "prism-glass-dawn",
+    "prism-glass-tide",
+    "prism-glass-ember",
+    "prism-glass-nova",
+    "prism-glass-azure",
+    "prism-glass-rose",
+    "prism-glass-gold"
+  ],
+  "spritePaletteIds": [],
+  "autoFadeSpeed": 1,
+  "script": [],
+  "playerHit1Script": [],
+  "playerHit2Script": [],
+  "playerHit3Script": [],
+  "collisions": "0f51+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f2+0012+0f15+"
+}
