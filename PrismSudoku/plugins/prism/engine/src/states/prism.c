@@ -379,12 +379,10 @@ static void update_pause(UBYTE dir) {
 }
 
 static void clear_block_round(void) {
-    if (run_clears < 65535u) ++run_clears;
-    prism_record_block_clear(run_clears);
+    static const UBYTE dim_intervals[] = {20, 15, 12, 10, 8, 6};
     UBYTE tier = run_clears > 6 ? 6 : (UBYTE)run_clears;
     seconds_left = 120 - (tier - 1) * 15;
-    /* Round 1 dims halfway through. Round 2 dims at 35 and 70 seconds. */
-    dim_interval = (seconds_left + tier) / (tier + 1);
+    dim_interval = dim_intervals[tier - 1];
     seconds_to_dim = dim_interval;
     dim_frames = 0;
     countdown_fraction = 0;
@@ -442,7 +440,10 @@ void prism_update(void) BANKED {
             break;
         case BLOCK_GAME: {
             UBYTE result = prism_blocks_tick(joy, joy_pressed, dir, frame_delta());
-            if (result == PRISM_BLOCKS_CLEARED) clear_block_round();
+            if (result == PRISM_BLOCKS_GOAL_MET) {
+                if (run_clears < 65535u) ++run_clears;
+                prism_record_block_clear(run_clears);
+            } else if (result == PRISM_BLOCKS_CLEARED) clear_block_round();
             else if (result == PRISM_BLOCKS_TOPPED_OUT) block_notice(PRISM_BLOCK_TOP_OUT);
             break;
         }

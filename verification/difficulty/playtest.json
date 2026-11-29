@@ -7,6 +7,10 @@
     200,
     300
   ],
+  "winning_scores_displayed_before_sudoku": [
+    105,
+    210
+  ],
   "measured_gravity_frames_per_row": [
     52,
     47
@@ -18,11 +22,19 @@
   ],
   "dim_pulse_elapsed_seconds": [
     [
-      60
+      20,
+      40,
+      60,
+      80,
+      100
     ],
     [
-      35,
-      70
+      15,
+      30,
+      45,
+      60,
+      75,
+      90
     ]
   ],
   "timeout_triggered_third_challenge": true,
@@ -39,6 +51,6 @@
   ],
   "sane_partial_preserved_after_insane_win": true,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "adce12b6755b8edb6e42f589db5790a3a4201dd7901eeec58108ddf8bfa3cc5a",
+  "sha256": "5ffea1a9a185f8041c104e37fde1af0e62b62bc722a20d2353342a8530daec28",
   "result": "passed"
 }

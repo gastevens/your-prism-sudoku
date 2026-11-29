@@ -82,10 +82,25 @@ def timer_and_lights(p, grid, duration, seconds_to_watch, expected_pulses):
             dim = True
         else:
             dim = False
-    require(len(pulses) == expected_pulses and not dim, f"Unexpected dim pulses at {pulses}s")
+    require(len(pulses) == len(expected_pulses) and not dim and
+            all(abs(actual - expected) <= 1 for actual, expected in zip(pulses, expected_pulses)),
+            f"Expected light dips at {expected_pulses}s, saw {pulses}s")
     require(abs((start - stopwatch(p)) - seconds_to_watch) <= 1, "Sudoku countdown drifted")
     expect_grid(p, grid)
     return pulses
+
+
+def winning_drop(p, score, target):
+    p.press("up")
+    p.label(12, 4, str(score))
+    p.label(12, 7, str(target))
+    # The target score remains readable after the full line clears.
+    p.wait(35)
+    p.label(12, 4, str(score))
+    p.label(12, 7, str(target))
+    if target == 100:
+        p.picture("block-score")
+    p.wait(55)
 
 
 def fill(p, puzzle, entries):
@@ -142,17 +157,17 @@ def exercise(p):
     p.press("a")
     require(p.image().crop(field).tobytes() != horizontal, "A did not rotate the piece")
     p.press("b")
-    p.menu("up")
+    winning_drop(p, 105, 100)
     p.picture("insane-countdown")
-    pulses_first = timer_and_lights(p, wrong, 120, 65, 1)
+    pulses_first = timer_and_lights(p, wrong, 120, 112, [20, 40, 60, 80, 100])
     p.menu("select")
     challenge(p, "GRID HAS ERRORS", 2)
     second_interval = fall_interval(p)
     require(second_interval < first_interval, "Second round gravity did not speed up")
     p.menu("up")
     p.label(12, 4, "105")
-    p.menu("up")
-    pulses_second = timer_and_lights(p, wrong, 105, 101, 2)
+    winning_drop(p, 210, 200)
+    pulses_second = timer_and_lights(p, wrong, 105, 101, [15, 30, 45, 60, 75, 90])
     p.wait(6 * 60)
     challenge(p, "TIME RAN OUT", 3)
     # Deliberately miss the gap, then stack pieces at their spawn column.
@@ -180,7 +195,7 @@ def exercise(p):
     fill(p, board, wrong)
     p.menu("select")
     challenge(p, "GRID HAS ERRORS", 1)
-    p.menu("up")
+    winning_drop(p, 105, 100)
     p.move(first)
     p.press("a")
     Console.select_digit(p, answer[first])
@@ -219,6 +234,7 @@ def exercise(p):
         "insane_accepted_wrong_full_grid": True,
         "correct_grid_won_only_on_submit": True,
         "stage_goals_seen": [100, 200, 300],
+        "winning_scores_displayed_before_sudoku": [105, 210],
         "measured_gravity_frames_per_row": [first_interval, second_interval],
         "timed_grid_retained_after_each_challenge": True,
         "countdowns_seconds": [120, 105],

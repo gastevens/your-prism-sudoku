@@ -30,7 +30,7 @@ typedef union {
         UBYTE piece, next_piece, offsets[PRISM_MINOS], bag[PRISM_SHAPES], bag_index, seed;
         int8_t px, py, landing;
         UWORD score, target, fall_ticks;
-        UBYTE speed;
+        UBYTE speed, clear_hold;
     } blocks;
 } prism_render_t;
 

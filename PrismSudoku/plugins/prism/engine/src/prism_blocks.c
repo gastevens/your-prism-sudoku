@@ -15,6 +15,7 @@
 
 enum { I_BAR, O_BOX, T_FORK, J_HOOK, L_HOOK, S_BEND, Z_BEND, SHAPES };
 enum { BLANK, GRID, GHOST, FIXED, FALLING, LEFT_WALL, RIGHT_WALL, SILL, FONT };
+enum { LOCKED_ROW_FRAMES = 20, CLEARED_WELL_FRAMES = 55 };
 
 static const UBYTE shapes[SHAPES][PRISM_MINOS] = {
     { MINO_AT(0,1), MINO_AT(1,1), MINO_AT(2,1), MINO_AT(3,1) },
@@ -88,20 +89,24 @@ static void overlay(UBYTE row, UBYTE *tiles, UBYTE *colors, int8_t y, UBYTE tile
     }
 }
 
-static void draw_well(void) {
+static void draw_well(UBYTE live_piece) {
     UBYTE tiles[PRISM_WELL_W], colors[PRISM_WELL_W];
-    blocks.landing = blocks.py;
-    while (fits(blocks.offsets, blocks.px, blocks.landing + 1)) ++blocks.landing;
-    mark_rows(blocks.py);
-    mark_rows(blocks.landing);
+    if (live_piece) {
+        blocks.landing = blocks.py;
+        while (fits(blocks.offsets, blocks.px, blocks.landing + 1)) ++blocks.landing;
+        mark_rows(blocks.py);
+        mark_rows(blocks.landing);
+    }
     for (UBYTE y = 0; y < PRISM_WELL_H; ++y) {
         if (!blocks.dirty[y]) continue;
         for (UBYTE x = 0; x < PRISM_WELL_W; ++x) {
             colors[x] = blocks.well[y][x];
             tiles[x] = colors[x] ? FIXED : GRID;
         }
-        overlay(y, tiles, colors, blocks.landing, GHOST, 0);
-        overlay(y, tiles, colors, blocks.py, FALLING, blocks.piece + 1u);
+        if (live_piece) {
+            overlay(y, tiles, colors, blocks.landing, GHOST, 0);
+            overlay(y, tiles, colors, blocks.py, FALLING, blocks.piece + 1u);
+        }
         VBK_REG = 1;
         set_bkg_tiles(1, y + 1u, PRISM_WELL_W, 1, colors);
         VBK_REG = 0;
@@ -173,14 +178,22 @@ static UBYTE lock_piece(void) {
     static const UWORD bonus[] = { 0, 100, 250, 450, 700 };
     for (UBYTE i = 0; i < PRISM_MINOS; ++i)
         blocks.well[blocks.py + (blocks.offsets[i] >> 2)][blocks.px + (blocks.offsets[i] & 3u)] = blocks.piece + 1u;
+    mark_rows(blocks.py);
+    draw_well(0);
     UWORD earned = 5u + bonus[clear_lines()];
-    if (earned >= blocks.target - blocks.score) return PRISM_BLOCKS_CLEARED;
-    blocks.score += earned;
-    if (!spawn()) return PRISM_BLOCKS_TOPPED_OUT;
+    if (earned > 65535u - blocks.score) blocks.score = 65535u;
+    else blocks.score += earned;
     write_number(4, blocks.score);
+    if (blocks.score >= blocks.target) {
+        blocks.clear_hold = LOCKED_ROW_FRAMES + CLEARED_WELL_FRAMES;
+        fill_bkg_rect(12, 9, 8, 8, BLANK);
+        write_text(12, 9, "CLEARED");
+        return PRISM_BLOCKS_GOAL_MET;
+    }
+    if (!spawn()) return PRISM_BLOCKS_TOPPED_OUT;
     draw_next();
     memset(blocks.dirty, 1, sizeof(blocks.dirty));
-    draw_well();
+    draw_well(1);
     return PRISM_BLOCKS_PLAYING;
 }
 
@@ -219,6 +232,7 @@ void prism_blocks_open(UWORD cleared, UBYTE vision) BANKED {
     blocks.target = cleared >= 655u ? 65535u : (cleared + 1u) * 100u;
     blocks.speed = 52u - 5u * tier;
     blocks.score = 0;
+    blocks.clear_hold = 0;
     blocks.seed = DIV_REG ^ (UBYTE)cleared;
     shuffle(2); /* Two opening pieces match the teaching rows. */
     blocks.next_piece = take_piece();
@@ -255,10 +269,22 @@ void prism_blocks_open(UWORD cleared, UBYTE vision) BANKED {
     write_number(7, blocks.target);
     draw_next();
     memset(blocks.dirty, 1, sizeof(blocks.dirty));
-    draw_well();
+    draw_well(1);
 }
 
 UBYTE prism_blocks_tick(UBYTE held, UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
+    if (blocks.clear_hold) {
+        UBYTE remaining = ticks >= blocks.clear_hold ? 0 : blocks.clear_hold - ticks;
+        if (!remaining) return PRISM_BLOCKS_CLEARED;
+        /* The LCD still shows the locked row. The well in RAM already holds
+           the compacted rows; reveal them while the earned score stays up. */
+        if (blocks.clear_hold > CLEARED_WELL_FRAMES && remaining <= CLEARED_WELL_FRAMES) {
+            memset(blocks.dirty, 1, sizeof(blocks.dirty));
+            draw_well(0);
+        }
+        blocks.clear_hold = remaining;
+        return PRISM_BLOCKS_PLAYING;
+    }
     UBYTE period = (held & J_DOWN) ? 3u : blocks.speed;
     /* Once the piece touches down this update is consumed. A long frame must
        not fast-forward through multiple unplayed pieces. */
@@ -283,6 +309,6 @@ UBYTE prism_blocks_tick(UBYTE held, UBYTE pressed, UBYTE dir, UWORD ticks) BANKE
         if (!fits(blocks.offsets, blocks.px, blocks.py + 1)) return lock_piece();
         ++blocks.py;
     }
-    draw_well();
+    draw_well(1);
     return PRISM_BLOCKS_PLAYING;
 }

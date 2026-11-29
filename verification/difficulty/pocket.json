@@ -1,6 +1,6 @@
 {
   "rom": "Prism-Sudoku-v3.pocket",
-  "sha256": "6762aaf9845abe55f872ece5c2bace02fb2a2255769fc3d5658dc53efc60f0c8",
+  "sha256": "434b05f018a68619e7d0f2178b9c87c7f0fae41804f5ae68b22cf2a109683711",
   "emulator": "SameBoy (Pocket-aware fork, 6f8c35c)",
   "result": "passed",
   "sane_rejected_duplicate": true,
@@ -10,6 +10,10 @@
     100,
     200,
     300
+  ],
+  "winning_scores_displayed_before_sudoku": [
+    105,
+    210
   ],
   "measured_gravity_frames_per_row": [
     52,
@@ -22,11 +26,19 @@
   ],
   "dim_pulse_elapsed_seconds": [
     [
-      60
+      20,
+      40,
+      60,
+      80,
+      100
     ],
     [
-      35,
-      70
+      15,
+      30,
+      45,
+      60,
+      75,
+      90
     ]
   ],
   "timeout_triggered_third_challenge": true,
