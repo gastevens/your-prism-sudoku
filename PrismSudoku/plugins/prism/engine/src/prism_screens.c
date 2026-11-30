@@ -37,7 +37,8 @@ enum {
     PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA,
     PAGE_GUIDE, PAGE_PAUSE, PAGE_WIN, PAGE_PROFILES, PAGE_EDITOR, PAGE_SETUP,
     PAGE_TIMED_PAUSE, PAGE_TIMED_WIN, PAGE_INSANE_GUIDE, PAGE_BLOCK_NOTICE,
-    PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS
+    PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS,
+    PAGE_LINK_ROLE, PAGE_LINK_WAIT, PAGE_LINK_LOST, PAGE_LINK_SETTLING, PAGE_LINK_RESULT
 };
 
 enum { SMALL_FIRST = 170, LARGE_FIRST = 214 };
@@ -75,6 +76,12 @@ static void show_page(uint8_t page) {
         case PAGE_SKI_NOTICE: prism_load_ski_notice(); break;
         case PAGE_BLOCK_END: prism_load_block_end(); break;
         case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
+        default:
+            VBK_REG = 1;
+            fill_bkg_rect(0, 0, 20, 18, 0);
+            VBK_REG = 0;
+            fill_bkg_rect(0, 0, 20, 18, SMALL_FIRST);
+            break;
     }
     if (page != PAGE_TITLE && (active_page == PAGE_BOARD || active_page == PAGE_TITLE)) {
         set_bkg_data(SMALL_FIRST, sizeof(small_glyphs) / 16, small_glyphs);
@@ -236,10 +243,52 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     label(1, 5, timed ? "HIGH SCORE" : "CLASSIC SCORE", 13, 0);
     draw_number(14, 5, timed ? prism_high_score : prism_classic_score, 5);
     for (i = 0; i < 5; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
+    label(2, 7, "A SOLO  RIGHT LINK", 18, 2);
     label(8, 9, prism_vision == PRISM_VISION_GRAYSCALE ? "SYMBOLS ONLY" : tile_style(unnumbered), 12, 2);
     label(8, 11, timed ? "TIME ATTACK" : "CLASSIC", 11, 2);
     label(8, 13, displays[prism_vision], 12, 2);
     label(11, 15, prism_insane ? "INSANE" : "SANE", 6, 2);
+}
+
+void prism_link_menu(UBYTE page, UBYTE selection) BANKED {
+    show_page(PAGE_LINK_ROLE + page);
+    label(1, 1, "LINK TIME ATTACK", 18, 2);
+    if (page == PRISM_MATCH_ROLE) {
+        label(1, 4, "ONE HOST  ONE GUEST", 19, 0);
+        label(2, 7, selection ? "  HOST" : "> HOST", 16, 2);
+        label(2, 9, selection ? "> GUEST" : "  GUEST", 16, 2);
+        label(1, 12, "05:00  MOST SOLVED", 19, 3);
+        label(1, 14, "TIES USE BOX SCORE", 19, 0);
+        label(1, 16, "A CHOOSE   B BACK", 18, 0);
+    } else if (page == PRISM_MATCH_WAIT) {
+        label(1, 5, selection ? "GUEST READY" : "HOST READY", 18, 3);
+        label(1, 8, selection ? "WAITING FOR HOST" : "WAITING FOR GUEST", 18, 0);
+        label(1, 11, "CONNECT LINK CABLE", 18, 0);
+        label(1, 16, "B BACK", 18, 2);
+    } else if (page == PRISM_MATCH_LOST) {
+        label(1, 5, "LINK LOST", 18, 3);
+        label(1, 9, "CHECK THE CABLE", 18, 0);
+        label(1, 16, "B BACK", 18, 2);
+    } else {
+        label(1, 5, "TIME UP", 18, 3);
+        label(1, 9, "COMPARING SCORES", 18, 0);
+    }
+}
+
+void prism_link_result(UBYTE mine, UWORD my_score, UBYTE theirs, UWORD their_score) BANKED {
+    UBYTE win = mine > theirs || (mine == theirs && my_score > their_score);
+    UBYTE tie = mine == theirs && my_score == their_score;
+    show_page(PAGE_LINK_RESULT);
+    label(1, 1, "LINK TIME ATTACK", 18, 2);
+    label(1, 4, tie ? "DRAW" : win ? "YOU WIN" : "YOU LOSE", 18, 3);
+    label(1, 7, "       YOU   RIVAL", 18, 0);
+    label(1, 9, "SOLVED", 6, 0);
+    draw_number(8, 9, mine, 5);
+    draw_number(14, 9, theirs, 5);
+    label(1, 11, "SCORE", 6, 0);
+    draw_number(8, 11, my_score, 5);
+    draw_number(14, 11, their_score, 5);
+    label(1, 16, "B BACK", 18, 2);
 }
 
 void prism_block_records(void) BANKED {

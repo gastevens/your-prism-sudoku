@@ -32,3 +32,9 @@ verification/accessibility/*
 verification/difficulty/*
 !verification/difficulty/*.png
 !verification/difficulty/*.json
+!verification/link/
+verification/link/*
+!verification/link/*.png
+!verification/link/*.gif
+!verification/link/*.json
+!verification/link/README.md

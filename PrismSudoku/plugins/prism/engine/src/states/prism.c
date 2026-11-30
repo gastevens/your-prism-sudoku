@@ -4,6 +4,8 @@
 #include "states/prism.h"
 #include "prism_board.h"
 #include "prism_blocks.h"
+#include "prism_link.h"
+#include "prism_match.h"
 #include "prism_mines.h"
 #include "prism_ski.h"
 #include "prism_pack.h"
@@ -16,7 +18,8 @@
 #include "math.h"
 
 enum { TITLE, PROFILES, EDITOR, SETUP, LIBRARY, GUIDE, BOARD, PAUSE, SOLVED,
-       CHALLENGE_NOTICE, CHALLENGE_GAME, CHALLENGE_END, BLOCK_RECORDS };
+       CHALLENGE_NOTICE, CHALLENGE_GAME, CHALLENGE_END, BLOCK_RECORDS,
+       LINK_ROLE, LINK_WAITING, LINK_BOARD, LINK_SETTLING, LINK_SCORE, LINK_LOST };
 static UBYTE screen, guide_return, level, cells[81], givens[81];
 static UBYTE cursor, choice, picking, flash, pause_item, initialized;
 static UBYTE held_direction, repeat_wait, victory_ticks;
@@ -28,6 +31,7 @@ static UWORD challenge_rng, challenge_seed;
 static UBYTE challenge_kind;
 static uint32_t subsecond, countdown_fraction;
 static UBYTE seconds_left, seconds_to_dim, dim_interval, dim_frames, challenge_boxes;
+static UBYTE link_role, solo_level, next_puzzle_delay;
 
 /* The interrupt increments a 16-bit counter on an 8-bit CPU. */
 static UWORD clock_sample(void) {
@@ -133,12 +137,16 @@ static void board(void) {
     clock_arm = 1;
 }
 
-static void play_level(void) {
+static void fresh_grid(void) {
     prism_load_givens(level, givens);
     memcpy(cells, givens, sizeof(cells));
     for (cursor = 0; cursor < 80 && cells[cursor]; cursor++) { }
     picking = flash = 0;
     choice = 1;
+}
+
+static void play_level(void) {
+    fresh_grid();
     elapsed = 0;
     subsecond = 0;
     challenge_clears = block_clears = seconds_left = dim_frames = 0;
@@ -216,10 +224,17 @@ static void check_grid(UBYTE reason) {
 }
 
 static void place(void) {
-    if (!prism_insane && !legal_move()) { reject(); return; }
+    if ((prism_match_active || !prism_insane) && !legal_move()) { reject(); return; }
     picking = flash = 0;
     cells[cursor] = choice;
-    if (!prism_insane) {
+    if (prism_match_active) {
+        if (prism_match_placed(level, cells, cursor)) {
+            next_puzzle_delay = PRISM_MATCH_SWEEP;
+            tone(1798, 0x83);
+            draw_board();
+            return;
+        }
+    } else if (!prism_insane) {
         UBYTE i = 0;
         while (i < 81 && cells[i]) ++i;
         if (i == 81) { finish_puzzle(); return; }
@@ -230,21 +245,22 @@ static void place(void) {
 }
 
 static void update_board(UBYTE dir) {
-    if (INPUT_START_PRESSED) {
+    if (!prism_match_active && INPUT_START_PRESSED) {
         picking = flash = pause_item = 0;
         pause_menu();
         return;
     }
-    if (INPUT_SELECT_PRESSED && prism_insane && !picking) {
+    if (!prism_match_active && INPUT_SELECT_PRESSED && prism_insane && !picking) {
         check_grid(PRISM_GRID_ERROR);
         return;
     }
     if (INPUT_B_PRESSED) {
         if (picking) picking = 0;
-        else if (givens[cursor]) { reject(); return; }
+        else if (givens[cursor] || (prism_match_active && prism_match_locked(cursor))) { reject(); return; }
         else if (cells[cursor]) {
             cells[cursor] = 0;
-            if (!prism_time_attack && !prism_insane) prism_store(level, cells, givens, cursor, choice, 0);
+            if (!prism_match_active && !prism_time_attack && !prism_insane)
+                prism_store(level, cells, givens, cursor, choice, 0);
             tone(1518, 0x51);
         }
         flash = 0;
@@ -252,7 +268,7 @@ static void update_board(UBYTE dir) {
         return;
     }
     if (INPUT_A_PRESSED) {
-        if (givens[cursor]) reject();
+        if (givens[cursor] || (prism_match_active && prism_match_locked(cursor))) reject();
         else if (picking) place();
         else {
             if (cells[cursor]) choice = cells[cursor];
@@ -279,6 +295,104 @@ static void profiles(void) {
 static void setup(void) {
     screen = SETUP;
     prism_setup(setup_row, unnumbered_tiles(), prism_time_attack);
+}
+
+static void link_roles(void) {
+    screen = LINK_ROLE;
+    prism_link_menu(PRISM_MATCH_ROLE, link_role);
+}
+
+static void update_link_roles(UBYTE dir) {
+    if (INPUT_B_PRESSED) { setup(); return; }
+    if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
+        screen = LINK_WAITING;
+        prism_link_menu(PRISM_MATCH_WAIT, link_role);
+        prism_link_open(link_role == 0, PRISM_MATCH_SECONDS);
+    } else if (dir & (J_UP | J_DOWN)) {
+        link_role ^= 1;
+        link_roles();
+    }
+}
+
+static void start_link_board(void) {
+    level = 0;
+    next_puzzle_delay = 0;
+    fresh_grid();
+    screen = LINK_BOARD;
+    prism_match_begin();
+    prism_screens_leave();
+    prism_board_open(unnumbered_tiles(), 1, prism_vision);
+    prism_board_clock(prism_link_seconds);
+    draw_board();
+    clock_arm = 1;
+}
+
+static void update_link_board(UBYTE dir) {
+    UWORD ticks = frame_delta();
+    UBYTE redraw = prism_match_tick(ticks);
+    if (picking && prism_match_locked(cursor)) {
+        picking = 0;
+        redraw = 1;
+    }
+    prism_board_clock(prism_link_seconds);
+    if (next_puzzle_delay) {
+        if (ticks >= next_puzzle_delay) {
+            next_puzzle_delay = 0;
+            level = (level + 1) & 127;
+            fresh_grid();
+            prism_match_new_board();
+            redraw = 1;
+        } else next_puzzle_delay -= (UBYTE)ticks;
+        if (redraw) draw_board();
+        return;
+    }
+    if (redraw) draw_board();
+    update_board(dir);
+}
+
+static void leave_link(void) {
+    prism_link_close();
+    prism_match_active = 0;
+    level = solo_level;
+    setup();
+}
+
+static void update_link(UBYTE dir) {
+    prism_link_poll();
+    switch (prism_link_state) {
+        case PRISM_LINK_WAIT:
+            if (INPUT_B_PRESSED) {
+                prism_link_close();
+                link_roles();
+            }
+            break;
+        case PRISM_LINK_PLAY:
+            if (screen == LINK_WAITING) start_link_board();
+            else update_link_board(dir);
+            break;
+        case PRISM_LINK_SETTLING:
+            if (screen != LINK_SETTLING) {
+                prism_match_active = 0;
+                screen = LINK_SETTLING;
+                prism_link_menu(PRISM_MATCH_SETTLING, link_role);
+            }
+            break;
+        case PRISM_LINK_RESULT:
+            if (screen != LINK_SCORE) {
+                prism_match_active = 0;
+                screen = LINK_SCORE;
+                prism_link_result(prism_link_local_solved, prism_link_local_score,
+                                  prism_link_peer_solved, prism_link_peer_score);
+            } else if (INPUT_A_PRESSED || INPUT_B_PRESSED || INPUT_START_PRESSED) leave_link();
+            break;
+        case PRISM_LINK_LOST:
+            if (screen != LINK_LOST) {
+                prism_match_active = 0;
+                screen = LINK_LOST;
+                prism_link_menu(PRISM_MATCH_LOST, link_role);
+            } else if (INPUT_A_PRESSED || INPUT_B_PRESSED || INPUT_START_PRESSED) leave_link();
+            break;
+    }
 }
 
 static void open_profile(void) {
@@ -339,6 +453,12 @@ static void update_setup(UBYTE dir) {
     if (INPUT_B_PRESSED) { profiles(); return; }
     if (INPUT_SELECT_PRESSED) { screen = BLOCK_RECORDS; prism_block_records(); return; }
     if (INPUT_START_PRESSED || (INPUT_A_PRESSED && !setup_row)) { library(); return; }
+    if (!setup_row && (dir & J_RIGHT)) {
+        link_role = 0;
+        solo_level = level;
+        link_roles();
+        return;
+    }
     if (dir & J_UP) setup_row = setup_row ? setup_row - 1 : 4;
     else if (dir & J_DOWN) setup_row = setup_row == 4 ? 0 : setup_row + 1;
     else if (INPUT_A_PRESSED || (dir & (J_LEFT | J_RIGHT))) {
@@ -402,6 +522,7 @@ void prism_init(void) BANKED {
     camera_y = PX_TO_SUBPX(72);
     challenge_rng = 0;
     initialized = held_direction = repeat_wait = clock_arm = 0;
+    prism_match_active = 0;
     screen = TITLE;
 }
 
@@ -434,6 +555,9 @@ void prism_update(void) BANKED {
         case PROFILES: update_profiles(dir); break;
         case EDITOR: update_editor(dir); break;
         case SETUP: update_setup(dir); break;
+        case LINK_ROLE: update_link_roles(dir); break;
+        case LINK_WAITING: case LINK_BOARD: case LINK_SETTLING: case LINK_SCORE: case LINK_LOST:
+            update_link(dir); break;
         case LIBRARY: update_library(dir); break;
         case BOARD:
             if ((prism_time_attack || seconds_left) && advance_board_clocks())

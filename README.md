@@ -1,12 +1,12 @@
 # Prism Sudoku
 
-Play Sudoku with nine colors, nine numbers or nine symbols. **Sane** catches duplicates as you place them. In **Insane**, a bad submission sends you to Block Run, Minesweeper or Prism Ski to earn another chance. All 128 puzzles are available from the start.
+Play Sudoku with nine colors, nine numbers or nine symbols. **Sane** catches duplicates as you place them. In **Insane**, a bad submission sends you to Block Run, Minesweeper or Prism Ski to earn another chance. All 128 puzzles are available from the start. Connect two copies for [Link Time Attack](#link-time-attack).
 
 **[Play Prism Sudoku in your browser](https://gastevens.github.io/your-prism-sudoku/)**
 
 Press **Enter** or tap **Start** to play. Use the arrow keys to move, **Z** to choose, and **X** to go back. Profiles and progress save in this browser when local storage is available.
 
-| Play on | Current build with all three Insane challenges | v3.0.1 release with point goals |
+| Play on | Current build with Link Time Attack | v3.0.1 release with point goals |
 | --- | --- | --- |
 | ModRetro Chromatic or a Game Boy Color emulator | [Download .gbc](PrismSudoku/build/Prism-Sudoku-v3.gbc?raw=true) | [Download v3.0.1 .gbc](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) |
 | Analogue Pocket, from a microSD card | [Download .pocket](PrismSudoku/build/Prism-Sudoku-v3.pocket?raw=true) | [Download v3.0.1 .pocket](../../releases/download/v3.0.1/Prism-Sudoku-v3.pocket) |
@@ -34,7 +34,7 @@ Fill each row, column and outlined 3×3 box with all nine pieces exactly once. S
 
 1. Press **Start** and choose one of four profiles. Each has a name, an icon and its own scores.
 2. In **Game Setup**, choose a display, tile style, difficulty and game mode. **Classic** tracks puzzle clears and saves Sane moves as you play. **Time Attack** starts from the clues and records your fastest Sudoku time for each puzzle and tile style.
-3. Choose **Play**. Use **Left / Right** to browse puzzles or **Up / Down** to jump between Dawn, Tide, Ember and Nova. Press **A** to open a puzzle.
+3. Highlight **A Solo** and press **A**. Use **Left / Right** to browse puzzles or **Up / Down** to jump between Dawn, Tide, Ember and Nova. Press **A** to open a puzzle.
 
 | On the Sudoku board | Control |
 | --- | --- |
@@ -43,6 +43,16 @@ Fill each row, column and outlined 3×3 box with all nine pieces exactly once. S
 | Erase your entry or close the picker | **B** |
 | Submit an Insane grid | **Select**, with the picker closed |
 | Pause or open the guide | **Start** |
+
+### Link Time Attack
+
+Connect two handhelds with a compatible Game Boy Color link cable, or pair two instances of a link-capable emulator. Load this build on both and choose a profile on each. In **Game Setup**, highlight the first row and press **Right** for **Link**. Choose **Host** on one and **Guest** on the other, then press **A** on each.
+
+Both players start at puzzle 001 and race through the same sequence for **five minutes**. Each player can use their preferred colors, words, numbers or grayscale symbols. Duplicate placements are blocked. A solved puzzle advances you to the next one. When time runs out, the player with **more solved puzzles** wins. A tie goes to the higher box score. Equal scores and puzzle counts give a draw.
+
+Correctly finish a 3×3 box to earn **10 points**. A highlight circles the box **twice clockwise**, and one bomb appears on your opponent’s board at the position of your final piece. After **two seconds**, the blast travels to both ends of that row and column. The locked tiles turn ash gray with cracked edges for **five seconds**. Their clues and entries stay in place, and you can keep playing elsewhere. When their usual appearance returns, you can edit them again. Each box awards points and sends a bomb only once per puzzle. Match scores appear on the results screen. Your solo save and records stay available after the race.
+
+[Watch a box completion and bomb on both screens](verification/link/box-attack.gif)
 
 ### Sane and Insane
 

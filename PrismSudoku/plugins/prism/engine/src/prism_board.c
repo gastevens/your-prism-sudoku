@@ -9,10 +9,11 @@
 #include "prism_save.h"
 #include "prism_transition.h"
 #include "prism_board_art.h"
+#include "prism_effects.h"
+#include "prism_match.h"
 
 void prism_load_word_tiles(UBYTE palette) BANKED;
 
-#define HAS_CURSOR      0x40u
 #define FACE_MASK       0x3fu
 #define RAIL_FACE       20u
 #define ERROR_FACE      38u
@@ -24,6 +25,18 @@ void prism_load_word_tiles(UBYTE palette) BANKED;
 
 prism_render_t prism_render;
 #define board prism_render.board
+
+static void open_link_effects(void) {
+    UBYTE corners[5];
+    prism_effects_open();
+    for (UBYTE face = 0; face < 20; ++face) {
+        /* Box dividers only change the bottom and right edges. */
+        corners[0] = board.active_faces[face][0][0];
+        for (UBYTE gutters = 0; gutters < 4; ++gutters)
+            corners[1 + gutters] = board.active_faces[face][gutters][3];
+        prism_effects_cache_face(face, corners);
+    }
+}
 
 void prism_board_open(UBYTE colors_only, UBYTE timed, UBYTE vision) BANKED {
     UBYTE count;
@@ -51,9 +64,10 @@ void prism_board_open(UBYTE colors_only, UBYTE timed, UBYTE vision) BANKED {
         board.active_rail = colors_only ? color_rail_faces : number_rail_faces;
     }
     if (board.active_tiles) set_bkg_data(COMMON_TILE_COUNT, count, &board.active_tiles[0][0]);
-    /* GB Studio fades use the WRAM palette shadow. Slot 7 stays available
-       for the engine's window and dialogue palette. */
+    /* GB Studio fades use the WRAM palette shadow. Link play uses the
+       eighth background palette for scorched cells. */
     memcpy(BkgPalette, board_palettes[vision], sizeof(board_palettes[0]));
+    if (prism_match_active) open_link_effects();
     board.current_shade = 0;
     board.timed_mode = timed;
     board.clock_visible = 0;
@@ -156,7 +170,7 @@ static void prepare(UINT8 state, UINT8 gutters) {
         ids = board.active_faces[face][gutters];
         board.prepared_palette = digit_palette[face < 10u ? face : face - 10u];
     }
-    if (state & HAS_CURSOR) make_cursor(ids, first_tile);
+    if (state & PRISM_BOARD_CURSOR) make_cursor(ids, first_tile);
     else memcpy(board.prepared_ids, ids, sizeof(board.prepared_ids));
 }
 
@@ -172,21 +186,29 @@ static void write_cell(UINT8 x, UINT8 y) {
 void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
                       UINT8 cursor, UINT8 choice, UINT8 picking, UINT8 conflict) BANKED {
     UINT8 x, y, cache = 0, cell = 0;
+    UBYTE effects = prism_match_active && prism_effects_plan();
+    UBYTE batch = board.fresh && !effects;
     board.clock_visible = board.timed_mode && !picking;
     for (y = 0; y < 9u; ++y) {
         UINT8 lower = (y == 2u || y == 5u || y == 8u) ? 2u : 0u;
         for (x = 0; x < 10u; ++x, ++cache) {
             UINT8 state;
+            UBYTE effect = 0, changed_effect = 0;
             UINT8 right = x == 2u || x == 5u || x == 8u;
             if (x == 9u && board.clock_visible) {
                 state = CLOCK_FACE;
             } else if (x == 9u) {
                 state = RAIL_FACE + y;
                 if (y + 1u == choice) {
-                    if (picking) state |= HAS_CURSOR;
+                    if (picking) state |= PRISM_BOARD_CURSOR;
                     else state += 9u; /* Small rail pip in movement mode. */
                 }
             } else {
+                if (prism_match_active) {
+                    effect = prism_match_desired[cell];
+                    changed_effect = prism_match_appearance[cell] != effect;
+                    prism_match_appearance[cell] = effect;
+                }
                 UINT8 value = cells[cell];
                 UINT8 chosen = cell == cursor;
                 if (picking && chosen && !givens[cell]) value = choice;
@@ -195,11 +217,11 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
                 if (!value && ((x >= 3u && x < 6u) != (y >= 3u && y < 6u))) state = 10u;
                 if (chosen) {
                     if (conflict) state = ERROR_FACE;
-                    state |= HAS_CURSOR;
+                    state |= PRISM_BOARD_CURSOR;
                 }
                 ++cell;
             }
-            if (!board.fresh && board.drawn[cache] == state) continue;
+            if (!board.fresh && !changed_effect && board.drawn[cache] == state) continue;
             board.drawn[cache] = state;
             if (state == CLOCK_FACE) {
                 memcpy(board.prepared_ids, board.clock_map + (y << 2), sizeof(board.prepared_ids));
@@ -207,7 +229,9 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
             } else {
                 prepare(state, right | lower);
             }
-            if (board.fresh) {
+            if (effect) {
+                prism_effects_write(x, y, state, right | lower, effect);
+            } else if (batch) {
                 UINT8 position = x << 1;
                 board.work.draw.row_ids[position] = board.prepared_ids[0];
                 board.work.draw.row_ids[position + 1u] = board.prepared_ids[1];
@@ -218,7 +242,7 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
                 write_cell(x << 1, y << 1);
             }
         }
-        if (board.fresh) {
+        if (batch) {
             VBK_REG = 1;
             set_bkg_tiles(0, y << 1, 20, 1, board.work.draw.row_palettes);
             set_bkg_tiles(0, (y << 1) + 1u, 20, 1, board.work.draw.row_palettes);

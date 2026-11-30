@@ -1,0 +1,71 @@
+{
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "ee984a7433863bcef612c7d31f2ba07085990dd56a1f92d53bf088df89152b9e",
+  "styles": [
+    "Grayscale symbols",
+    "Deuteranopia color words"
+  ],
+  "separate_sram_preserved_byte_for_byte": true,
+  "solo_high_score_after_reboot": [
+    100,
+    100
+  ],
+  "solo_bookmarks_after_reboot": [
+    2,
+    2
+  ],
+  "saved_distinct_cells": [
+    0,
+    3
+  ],
+  "detonation_cancels_open_picker": true,
+  "locked_square_rejects_picker": true,
+  "expiry_allows_correct_placement": true,
+  "cable_unplug_in_both_pickers": true,
+  "min_sp": [
+    "0xde85",
+    "0xde8c"
+  ],
+  "untouched_bytes_above_wram": [
+    201,
+    208
+  ],
+  "simultaneous_locked_displays": {
+    "SYMBOLS": {
+      "locked_cells_with_visible_damage": 17,
+      "intact_neighbors": 64,
+      "maximum_ash_RGB_channel_spread": 0,
+      "minimum_new_texture_pixels_per_non_cursor_tile": 17,
+      "new_texture_pixels_on_selected_tile": 3,
+      "maximum_new_texture_pixels_per_cell": 27,
+      "minimum_changed_pixels_per_locked_cell": 256,
+      "maximum_changed_pixels_per_locked_cell": 256,
+      "locked_glyphs_checked": 12,
+      "minimum_glyph_strokes_retained": 1.0,
+      "minimum_glyph_background_distinction": 0.978,
+      "minimum_foreground_background_RGB_difference": 91.0,
+      "entire_board_pixel_identical_after_unlock": true
+    },
+    "WORDS": {
+      "locked_cells_with_visible_damage": 17,
+      "intact_neighbors": 64,
+      "maximum_ash_RGB_channel_spread": 0,
+      "minimum_new_texture_pixels_per_non_cursor_tile": 7,
+      "new_texture_pixels_on_selected_tile": 4,
+      "maximum_new_texture_pixels_per_cell": 17,
+      "minimum_changed_pixels_per_locked_cell": 256,
+      "maximum_changed_pixels_per_locked_cell": 256,
+      "locked_glyphs_checked": 12,
+      "minimum_glyph_strokes_retained": 1.0,
+      "minimum_glyph_background_distinction": 1.0,
+      "minimum_foreground_background_RGB_difference": 91.0,
+      "entire_board_pixel_identical_after_unlock": true
+    }
+  },
+  "sameboy_revision": "ea667ad79aa28409f034b1fd6da7304e1844750d",
+  "battery_bytes_per_console": 32768,
+  "battery_sha256_before_and_after": {
+    "host": "a3487ffe9cbb34b808306a133ce865f60861ce0d560a1ba056ee3c3a5f37d06d",
+    "guest": "12f5cb0448c9570a334fceb6693fb3a8156fccc900c1340f09bf3233be897fcf"
+  }
+}

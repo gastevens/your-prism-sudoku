@@ -1,0 +1,104 @@
+[
+  {
+    "host": "gbc",
+    "guest": "pocket",
+    "roms": [
+      "ee984a7433863bcef612c7d31f2ba07085990dd56a1f92d53bf088df89152b9e",
+      "76d02de7e8fae9b151e44e07eae5818672853873b812d198e9f8bc0009803097"
+    ],
+    "sameboy_revisions": [
+      "ea667ad79aa28409f034b1fd6da7304e1844750d",
+      "6f8c35c09cb9aaa48f4cb0a16e569f20402cfeb5"
+    ],
+    "clocks": [
+      300,
+      300
+    ],
+    "bomb_row": 6,
+    "bomb_column": 4,
+    "serial_edges": [
+      5584,
+      0
+    ],
+    "fuse_frames": 121,
+    "blast_frames": 301,
+    "flame_end_frames": {
+      "3": 8,
+      "45": 5,
+      "53": 10,
+      "75": 5
+    },
+    "clockwise_box_cells": [
+      30,
+      31,
+      32,
+      41,
+      50,
+      49,
+      48,
+      39,
+      30,
+      31,
+      32,
+      41,
+      50,
+      49,
+      48,
+      39
+    ],
+    "two_lap_frames": 95,
+    "scorched_cells": 17,
+    "restored_cells": 17
+  },
+  {
+    "host": "pocket",
+    "guest": "gbc",
+    "roms": [
+      "76d02de7e8fae9b151e44e07eae5818672853873b812d198e9f8bc0009803097",
+      "ee984a7433863bcef612c7d31f2ba07085990dd56a1f92d53bf088df89152b9e"
+    ],
+    "sameboy_revisions": [
+      "6f8c35c09cb9aaa48f4cb0a16e569f20402cfeb5",
+      "ea667ad79aa28409f034b1fd6da7304e1844750d"
+    ],
+    "clocks": [
+      300,
+      300
+    ],
+    "bomb_row": 6,
+    "bomb_column": 4,
+    "serial_edges": [
+      5584,
+      0
+    ],
+    "fuse_frames": 121,
+    "blast_frames": 301,
+    "flame_end_frames": {
+      "3": 8,
+      "45": 5,
+      "53": 10,
+      "75": 5
+    },
+    "clockwise_box_cells": [
+      30,
+      31,
+      32,
+      41,
+      50,
+      49,
+      48,
+      39,
+      30,
+      31,
+      32,
+      41,
+      50,
+      49,
+      48,
+      39
+    ],
+    "two_lap_frames": 95,
+    "scorched_cells": 17,
+    "restored_cells": 17
+  }
+]

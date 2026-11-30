@@ -16,18 +16,23 @@ void prism_load_givens(UBYTE level, UBYTE *out) BANKED {
     }
 }
 
+static UBYTE box_ready(const UBYTE *packed, const UBYTE *cells, UBYTE box) {
+    UBYTE corner = (box / 3) * 27 + (box % 3) * 3;
+    for (UBYTE i = 0; i < 9; ++i) {
+        UBYTE cell = corner + (i / 3) * 9 + i % 3;
+        if (cells[cell] != solution_digit(packed, cell)) return 0;
+    }
+    return 1;
+}
+
+UBYTE prism_box_ready(UBYTE level, const UBYTE *cells, UBYTE box) BANKED {
+    return box_ready(prism_levels[level], cells, box);
+}
+
 UBYTE prism_unready_boxes(UBYTE level, const UBYTE *cells) BANKED {
     const UBYTE *packed = prism_levels[level];
     UBYTE count = 0;
-    for (UBYTE box = 0; box < 9; ++box) {
-        UBYTE corner = (box / 3) * 27 + (box % 3) * 3;
-        for (UBYTE i = 0; i < 9; ++i) {
-            UBYTE cell = corner + (i / 3) * 9 + i % 3;
-            if (cells[cell] != solution_digit(packed, cell)) {
-                ++count;
-                break;
-            }
-        }
-    }
+    for (UBYTE box = 0; box < 9; ++box)
+        if (!box_ready(packed, cells, box)) ++count;
     return count;
 }

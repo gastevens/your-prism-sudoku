@@ -3,6 +3,8 @@
 
 #include <gb/gb.h>
 
+#define PRISM_BOARD_CURSOR 0x40u
+
 /* Open again when returning from a screen that uses its own tiles/palettes.
    Cells and givens are 81 unpacked values in row-major order (0 = empty).
    The caller keeps the camera at the origin and the engine window hidden. */
