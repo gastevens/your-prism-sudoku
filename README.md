@@ -2,6 +2,10 @@
 
 Play Sudoku with nine colors, nine numbers or nine symbols. **Sane** catches duplicates as you place them. In **Insane**, a bad submission sends you to Block Run, Minesweeper or Prism Ski to earn another chance. All 128 puzzles are available from the start.
 
+**[Play Prism Sudoku in your browser](https://gastevens.github.io/your-prism-sudoku/)**
+
+Press **Enter** or tap **Start** to play. Use the arrow keys to move, **Z** to choose, and **X** to go back. Profiles and progress save in this browser when local storage is available.
+
 | Play on | Current build with all three Insane challenges | v3.0.1 release with point goals |
 | --- | --- | --- |
 | ModRetro Chromatic or a Game Boy Color emulator | [Download .gbc](PrismSudoku/build/Prism-Sudoku-v3.gbc?raw=true) | [Download v3.0.1 .gbc](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) |

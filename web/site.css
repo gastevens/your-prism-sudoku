@@ -152,6 +152,7 @@ kbd {
   .console { --screen: 320px; }
   .game-layout { justify-content: space-evenly; }
 }
-@media (max-width: 349px) {
-  .system-keys { flex-direction: column; align-self: center; padding-bottom: 0; }
+@media (max-width: 700px) and (orientation: portrait), (max-width: 349px) {
+  .system-keys { flex-direction: column; align-self: center; align-items: center; padding-bottom: 0; }
+  #controller .system-keys button { min-width: 55px; }
 }
