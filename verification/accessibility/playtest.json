@@ -59,6 +59,6 @@
   "settings_survived_cold_boot_and_profile_switch": true,
   "symbols_and_words_share_the_non_numbered_record": true,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "ae710aa7ecbec37125d65f6eae22f7df80a58f4b627ce474e952af6b72d07930",
+  "sha256": "47880c9cb793058e26826cb182b5e691bab8533ece4447a7bb78b17beed7c3c5",
   "result": "passed"
 }

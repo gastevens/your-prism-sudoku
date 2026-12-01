@@ -41,8 +41,13 @@ Fill each row, column and outlined 3×3 box with all nine pieces exactly once. S
 | Move the cursor | D-pad |
 | Place or change a piece | **A** opens the picker. Choose a piece with the D-pad and press **A** again. |
 | Erase your entry or close the picker | **B** |
+| Add or remove a note | Open the picker, choose a piece and press **Select**. Notes show as small pips placed like a phone keypad: 1 top left, 9 bottom right. |
+| Undo (Sane) | **Select** with the picker closed undoes your last 16 placements or erasures |
 | Submit an Insane grid | **Select** with the picker closed, then **A** to confirm or **B** to keep solving |
 | Pause or open the guide | **Start** |
+| Restart the puzzle | **Start**, then **Restart**, then **A** again to confirm |
+
+Placing a piece clears that piece from the notes in its row, column and box. Notes stay through Insane challenges but aren't saved when you leave a puzzle. Link Time Attack has no notes or undo.
 
 ### Link Time Attack
 

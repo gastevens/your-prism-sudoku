@@ -42,3 +42,7 @@ verification/link/*
 verification/review/*
 !verification/review/*.png
 !verification/review/*.json
+!verification/board/
+verification/board/*
+!verification/board/*.png
+!verification/board/*.json

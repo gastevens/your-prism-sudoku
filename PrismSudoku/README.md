@@ -60,19 +60,20 @@ gb-studio-cli make:pocket project.gbsproj build/Prism-Sudoku-v3.pocket
 
 The game lives in [`plugins/prism/engine`](plugins/prism/engine). The artwork and puzzle data are checked in, so rebuilding the ROM needs no puzzle generation. From the parent directory, use `python3 tools/generate_puzzles.py --check` with Python 3.10 or newer to verify the packed puzzles, solutions and difficulty tiers.
 
-The [v2 playtest](../verification/v2/playtest.json) covers creating and reopening four profiles, three duplicate checks in color mode, races, clock behavior and migration from the [original ROM](build/Prism-Sudoku.gbc). The [v2.2 campaign verification](../verification/accessibility/campaign.json) covers all 128 puzzles and the 32,000-point Classic score after a cold boot. Run the following commands from the parent directory with PyBoy 2.7, Pillow and a C compiler installed.
+The [v2 playtest](../verification/v2/playtest.json) covers creating and reopening four profiles, three duplicate checks in color mode, races, clock behavior and migration from the [original ROM](build/Prism-Sudoku.gbc). The [campaign verification](../verification/accessibility/campaign.json) covers all 128 puzzles and the 32,000-point Classic score after a cold boot. Run the following commands from the parent directory with PyBoy 2.7, Pillow and a C compiler installed.
 
 ```sh
 python3 tools/playtest_v2.py PrismSudoku/build/Prism-Sudoku-v2.2.gbc --output /tmp/prism-gameplay
-python3 tools/test_v2_campaign.py PrismSudoku/build/Prism-Sudoku-v2.2.gbc --output verification/accessibility/campaign.json
+python3 tools/test_v2_campaign.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/accessibility/campaign.json
 python3 tools/test_prism_save.py -v
 python3 tools/test_difficulty.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/test_review_fixes.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/review
-python3 tools/test_accessibility.py PrismSudoku/build/Prism-Sudoku-v2.2.gbc
+python3 tools/test_board_features.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/board
+python3 tools/test_accessibility.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/check_display_palettes.py
 ```
 
-The [v2.2 display test](../verification/accessibility/playtest.json) checks the words, digits and symbols on the board and in the picker, grayscale menus, the timer and per-profile settings. The [palette comparison](../verification/accessibility/palette-check.json) measures how closely the nearest pair of swatches matches under each [Machado et al. color-vision simulation](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html).
+The [display test](../verification/accessibility/playtest.json) checks the words, digits and symbols on the board and in the picker, grayscale menus, the timer and per-profile settings. The [palette comparison](../verification/accessibility/palette-check.json) measures how closely the nearest pair of swatches matches under each [Machado et al. color-vision simulation](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html).
 
 The [difficulty playtest](../verification/difficulty/playtest.json) checks one-, two- and nine-line opening goals, repeat-run modifiers and the light dips. It swaps two tiles inside a completed box, lets a countdown expire after changing the grid, and reads the resulting targets off the game screen. It plays a Minesweeper–Block Run–Minesweeper sequence, counts new squares in a cascade, reaches the 36-square cap in grayscale, and checks both challenge records after a cold boot. A correct grid wins when its countdown ends. The ski tests steer using the trees visible on screen, compare gliding with tucking, and check the finished distance, the crash screen and the return to a timed Sudoku board. The Sane campaign test plays all 128 puzzles. [Grayscale minefield](../verification/difficulty/mines-grayscale.png) · [Ski finish](../verification/difficulty/ski-finish.png) · [Sane campaign results](../verification/difficulty/campaign.json)
 

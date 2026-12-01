@@ -23,6 +23,9 @@ enum { TITLE, PROFILES, EDITOR, SETUP, LIBRARY, GUIDE, BOARD, PAUSE, SOLVED,
 static UBYTE screen, guide_return, level, cells[81], givens[81];
 static UBYTE cursor, choice, picking, flash, pause_item, initialized, leave_armed;
 static UBYTE held_direction, repeat_wait, victory_ticks;
+/* Sane undo keeps the last sixteen placements and erasures. */
+#define UNDO_DEPTH 16u
+static UBYTE undo_cell[UNDO_DEPTH], undo_value[UNDO_DEPTH], undo_head, undo_count;
 
 static UBYTE slot, setup_row, edit_field, edit_icon, edit_remove, clock_arm;
 static char edit_name[7];
@@ -145,6 +148,8 @@ static void board(void) {
 static void fresh_grid(void) {
     prism_load_givens(level, givens);
     memcpy(cells, givens, sizeof(cells));
+    prism_notes_clear();
+    undo_head = undo_count = 0;
     for (cursor = 0; cursor < 80 && cells[cursor]; cursor++) { }
     picking = flash = 0;
     choice = 1;
@@ -238,9 +243,57 @@ static void check_grid(UBYTE reason) {
     prism_challenge_notice(reason, challenge_kind, challenge_clears, challenge_boxes);
 }
 
+static void remember(void) {
+    undo_cell[undo_head] = cursor;
+    undo_value[undo_head] = cells[cursor];
+    undo_head = (undo_head + 1u) & (UNDO_DEPTH - 1u);
+    if (undo_count < UNDO_DEPTH) ++undo_count;
+}
+
+static void undo(void) {
+    if (!undo_count) { reject(); return; }
+    undo_head = (undo_head - 1u) & (UNDO_DEPTH - 1u);
+    --undo_count;
+    cursor = undo_cell[undo_head];
+    cells[cursor] = undo_value[undo_head];
+    if (!prism_time_attack) prism_store(level, cells, givens, cursor, choice, 0);
+    tone(1518, 0x51);
+    draw_board();
+}
+
+/* Placing a piece clears its cell's notes and that piece's notes in the
+   same row, column and box. */
+static void clear_notes(void) {
+    UWORD bit = 1u << (choice - 1u);
+    UBYTE row = cursor / 9, col = cursor % 9;
+    UBYTE box = (row / 3) * 27 + (col / 3) * 3;
+    if (prism_note_get(cursor)) prism_note_set(cursor, 0);
+    for (UBYTE i = 0; i < 9; i++) {
+        UBYTE peers[3];
+        peers[0] = row * 9 + i;
+        peers[1] = i * 9 + col;
+        peers[2] = box + (i / 3) * 9 + i % 3;
+        for (UBYTE n = 0; n < 3; n++) {
+            UWORD mask = prism_note_get(peers[n]);
+            if (mask & bit) prism_note_set(peers[n], mask & ~bit);
+        }
+    }
+}
+
+static void toggle_note(void) {
+    if (givens[cursor] || cells[cursor]) { reject(); return; }
+    prism_note_set(cursor, prism_note_get(cursor) ^ (1u << (choice - 1u)));
+    tone(1750, 0x41);
+    draw_board();
+}
+
 static void place(void) {
     if ((prism_match_active || !prism_insane) && !legal_move()) { reject(); return; }
     picking = flash = 0;
+    if (!prism_match_active) {
+        if (!prism_insane) remember();
+        clear_notes();
+    }
     cells[cursor] = choice;
     if (prism_match_active) {
         if (prism_match_placed(level, cells, cursor)) {
@@ -265,6 +318,8 @@ static void update_board(UBYTE dir) {
         pause_menu();
         return;
     }
+    if (!prism_match_active && INPUT_SELECT_PRESSED && picking) { toggle_note(); return; }
+    if (!prism_match_active && INPUT_SELECT_PRESSED && !prism_insane) { undo(); return; }
     if (!prism_match_active && INPUT_SELECT_PRESSED && prism_insane && !picking) {
         UBYTE empty = 0;
         for (UBYTE i = 0; i < 81; ++i) if (!cells[i]) ++empty;
@@ -276,6 +331,7 @@ static void update_board(UBYTE dir) {
         if (picking) picking = 0;
         else if (givens[cursor] || (prism_match_active && prism_match_locked(cursor))) { reject(); return; }
         else if (cells[cursor]) {
+            if (!prism_match_active && !prism_insane) remember();
             cells[cursor] = 0;
             if (!prism_match_active && !prism_time_attack && !prism_insane)
                 prism_store(level, cells, givens, cursor, choice, 0);
@@ -526,22 +582,40 @@ static void update_library(UBYTE dir) {
     }
 }
 
+/* Restart clears the player's pieces and notes and starts a new run. */
+static void restart_level(void) {
+    fresh_grid();
+    elapsed = 0;
+    subsecond = 0;
+    challenge_clears = seconds_left = dim_frames = 0;
+    if (!prism_time_attack && !prism_insane) prism_store(level, cells, givens, cursor, choice, 0);
+    tone(1518, 0x51);
+    board();
+}
+
 static void update_pause(UBYTE dir) {
     if (INPUT_B_PRESSED || INPUT_START_PRESSED) board();
     else if (INPUT_A_PRESSED) {
         if (pause_item == 0) board();
         else if (pause_item == 1) {
+            /* Restart always asks for a second press. */
+            if (leave_armed != PRISM_ARMED_RESTART) {
+                leave_armed = PRISM_ARMED_RESTART;
+                tone(1120, 0x62);
+                pause_menu();
+            } else restart_level();
+        } else if (pause_item == 2) {
             /* A run that would be lost asks for a second press. */
-            if (run_at_risk() && !leave_armed) {
-                leave_armed = 1;
+            if (run_at_risk() && leave_armed != PRISM_ARMED_LEAVE) {
+                leave_armed = PRISM_ARMED_LEAVE;
                 tone(1120, 0x62);
                 pause_menu();
             } else library();
         }
         else guide(PAUSE);
     } else if (dir & (J_UP | J_DOWN)) {
-        if (dir & J_UP) pause_item = pause_item ? pause_item - 1 : 2;
-        else pause_item = pause_item < 2 ? pause_item + 1 : 0;
+        if (dir & J_UP) pause_item = pause_item ? pause_item - 1 : 3;
+        else pause_item = pause_item < 3 ? pause_item + 1 : 0;
         leave_armed = 0;
         pause_menu();
     }

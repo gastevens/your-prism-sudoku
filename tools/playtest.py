@@ -262,8 +262,11 @@ def open_or_resume(console):
 
 
 def to_library(console):
+    # Level select is second from the bottom of the pause menu in every
+    # version: the third of four items, or the second of three.
     console.press("start", 35)
-    console.press("down", 18)
+    console.press("up", 18)
+    console.press("up", 18)
     console.press("a", 35)
 
 

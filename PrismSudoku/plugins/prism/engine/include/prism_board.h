@@ -14,6 +14,14 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
 /* Update the Time Attack rail. While picking, the rail shows swatches and
    remembers the time for the next movement frame. */
 void prism_board_clock(UWORD seconds) BANKED;
+/* Pencil marks: bit d-1 notes digit d in an empty cell. Notes draw as a
+   3x3 grid of pips placed like a phone keypad, so they read the same in
+   every display. Each non-given cell owns four tiles in VRAM bank 1, and
+   the masks live there too, so notes cost almost no work RAM. */
+void prism_notes_clear(void) BANKED;
+UWORD prism_note_get(UINT8 cell) BANKED;
+/* Store a cell's mask and redraw that cell on the next board draw. */
+void prism_note_set(UINT8 cell, UWORD mask) BANKED;
 /* Set the board lighting from full brightness (0) to a gentle low (3). */
 void prism_board_shade(UBYTE shade) BANKED;
 

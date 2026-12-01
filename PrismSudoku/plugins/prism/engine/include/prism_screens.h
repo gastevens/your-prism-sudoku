@@ -19,6 +19,8 @@ void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED;
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
                    UBYTE unnumbered, UBYTE timed, UWORD best) BANKED;
 void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED;
+#define PRISM_ARMED_LEAVE 1u
+#define PRISM_ARMED_RESTART 2u
 void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best, UBYTE leave_armed) BANKED;
 /* Ask before an Insane grid is checked. */
 void prism_submit_confirm(UBYTE empty_cells) BANKED;

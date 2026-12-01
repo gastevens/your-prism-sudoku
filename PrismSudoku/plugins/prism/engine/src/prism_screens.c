@@ -379,12 +379,14 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
         label(14, 3, number, 3, 2);
         clock_label(9, 5, elapsed, 0);
         clock_label(9, 6, best, 1);
-        label(1, 14, leave_armed ? "A AGAIN TO LEAVE" : "LEVEL SELECT ENDS RUN", 19, leave_armed ? 3 : 2);
     } else {
         label(7, 4, number, 3, 2);
-        if (prism_insane) label(1, 14, leave_armed ? "A AGAIN TO LEAVE" : "LEAVING ENDS RUN", 18, 3);
     }
-    for (i = 0; i < 3; ++i) label(2, 8 + i * 2, i == item ? ">" : " ", 1, 2);
+    if (leave_armed == PRISM_ARMED_RESTART) label(1, 17, "A AGAIN TO RESTART", 19, 3);
+    else if (leave_armed) label(1, 17, "A AGAIN TO LEAVE", 19, 3);
+    else if (timed) label(1, 17, "LEVEL SELECT ENDS RUN", 19, 2);
+    else if (prism_insane) label(1, 17, "LEAVING ENDS RUN", 19, 3);
+    for (i = 0; i < 4; ++i) label(2, 8 + i * 2, i == item ? ">" : " ", 1, 2);
 }
 
 void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,

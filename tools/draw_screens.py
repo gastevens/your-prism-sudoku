@@ -274,11 +274,13 @@ def guide():
     page.text(8,35,'ONCE IN EVERY ROW, COLUMN',3)
     page.text(8,46,'AND THREE BY THREE BOX.',3)
     p.line((8,58,151,58),fill=1)
-    for i,(key,action) in enumerate([('D-PAD','MOVE / PICK'),('A','PICK / PLACE'),('B','CANCEL / ERASE'),('START','PAUSE')]):
-        y=64+i*12
+    for i,(key,action) in enumerate([('D-PAD','MOVE / PICK'),('A','PICK / PLACE'),('B','CANCEL / ERASE'),
+                                       ('SELECT','UNDO'),('START','PAUSE')]):
+        y=64+i*8
         page.text(8,y,key,3); page.text(50,y,action,3)
         page.tint((8,y,39,y+6),2)
-    p.line((8,114,151,114),fill=1)
+    p.line((8,108,151,108),fill=1)
+    page.text(8,112,'PICK, THEN SELECT: NOTE.',3)
     page.text(8,131,'B BACK',2)
     return page
 
@@ -296,7 +298,7 @@ def insane_guide():
         page.text(64, 8 * row, action, 3, track=8)
     page.pen.line((8, 110, 151, 110), fill=1)
     page.text(8, 115, 'ERRORS START A CHALLENGE.', 3)
-    page.text(8, 125, 'WIN IT FOR MORE TIME.', 2)
+    page.text(8, 125, 'PICK, THEN SELECT: NOTE.', 2)
     page.text(8, 136, 'B BACK', 3)
     return page
 
@@ -388,10 +390,10 @@ def pause():
     page.text(16,31,'LEVEL',2)
     gem(page,126,42,17); page.tint((108,24,146,63),2)
     p.line((16,59,143,59),fill=1)
-    for n,title in enumerate(('RESUME','LEVEL SELECT','HOW TO PLAY')):
+    for n,title in enumerate(('RESUME','RESTART','LEVEL SELECT','HOW TO PLAY')):
         page.text(35,66+n*16,title)
-    p.line((16,119,143,119),fill=1)
-    page.text(16,130,'A CHOOSE      B BACK',2)
+    p.line((16,124,143,124),fill=1)
+    page.text(16,127,'A CHOOSE      B BACK',2)
     return page
 
 
@@ -402,9 +404,10 @@ def timed_pause():
     page.text(16, 40, 'TIME', 2)
     page.text(16, 49, 'BEST', 2)
     page.pen.line((16, 60, 143, 60), fill=1)
-    for i, title in enumerate(('RESUME', 'LEVEL SELECT', 'HOW TO PLAY')):
+    for i, title in enumerate(('RESUME', 'RESTART', 'LEVEL SELECT', 'HOW TO PLAY')):
         page.text(35, 66 + 16 * i, title)
-    page.text(8, 131, 'A CHOOSE      B BACK', 3)
+    page.pen.line((16, 124, 143, 124), fill=1)
+    page.text(16, 127, 'A CHOOSE      B BACK', 3)
     return page
 
 

@@ -68,11 +68,12 @@ def exercise(p):
     # Level select needs a second A press while a run is at stake.
     p.menu("start")
     p.menu("down")
+    p.menu("down")
     p.menu("a")
-    p.label(1, 14, "A AGAIN TO LEAVE")
+    p.label(1, 17, "A AGAIN TO LEAVE")
     p.picture("leave-confirm")
     p.menu("up")
-    require(not has_label(p, 1, 14, "A AGAIN TO LEAVE"), "Moving the cursor kept the exit armed")
+    require(not has_label(p, 1, 17, "A AGAIN TO LEAVE"), "Moving the cursor kept the exit armed")
     p.menu("b")
     expect_grid(p, board)
 
@@ -128,6 +129,7 @@ def exercise(p):
     p.menu("start")
     p.open_level(board)
     p.menu("start")
+    p.menu("down")
     p.menu("down")
     p.menu("a")
     p.menu("a")
