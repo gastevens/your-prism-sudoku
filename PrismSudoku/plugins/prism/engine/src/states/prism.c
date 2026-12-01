@@ -569,8 +569,26 @@ static void update_setup(UBYTE dir) {
     setup();
 }
 
+/* Start in the library jumps to a random puzzle not yet cleared, or to any
+   other puzzle once all 128 are cleared. The cartridge has no clock, so
+   this stands in for a daily puzzle. */
+static void random_level(void) {
+    UBYTE open = 0, pick;
+    UWORD seed = clock_sample() ^ ((UWORD)DIV_REG << 8);
+    for (UBYTE i = 0; i < 128; ++i)
+        if (i != level && !(prism_status[i] & PRISM_CLEARED)) ++open;
+    pick = (UBYTE)(seed % (open ? open : 127u));
+    for (UBYTE i = 0; i < 128; ++i) {
+        if (i == level || (open && (prism_status[i] & PRISM_CLEARED))) continue;
+        if (!pick--) { level = i; break; }
+    }
+    tone(1750, 0x41);
+    library();
+}
+
 static void update_library(UBYTE dir) {
-    if (INPUT_A_PRESSED || INPUT_START_PRESSED) play_level();
+    if (INPUT_START_PRESSED) random_level();
+    else if (INPUT_A_PRESSED) play_level();
     else if (INPUT_SELECT_PRESSED) guide(LIBRARY);
     else if (INPUT_B_PRESSED) { setup_row = 0; setup(); }
     else if (dir) {

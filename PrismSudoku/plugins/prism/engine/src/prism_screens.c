@@ -302,8 +302,18 @@ void prism_block_records(void) BANKED {
     show_page(PAGE_BLOCK_RECORDS);
     avatar(2, 3, prism_icons[prism_active_profile]);
     label(5, 3, prism_names[prism_active_profile], 6, 0);
-    draw_number(2, 9, prism_blocks_best, 5);
-    draw_number(2, 13, prism_blocks_total, 10);
+    char number[4];
+    UBYTE bests = 0;
+    draw_number(15, 7, prism_blocks_best, 5);
+    draw_number(2, 10, prism_blocks_total, 10);
+    three_digits(prism_total, number);
+    label(13, 12, number, 3, 3);
+    label(16, 12, "/128", 4, 0);
+    /* A puzzle counts once for any Time Attack best: numbers, colors or Insane. */
+    for (UBYTE level = 0; level < 128; ++level)
+        if (prism_best(level, 0, 0) || prism_best(level, 1, 0) || prism_best(level, 0, 1)) ++bests;
+    three_digits(bests, number);
+    label(16, 14, number, 3, 3);
 }
 
 void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE unready_boxes) BANKED {

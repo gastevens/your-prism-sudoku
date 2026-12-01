@@ -34,7 +34,7 @@ Fill each row, column and outlined 3×3 box with all nine pieces exactly once. S
 
 1. Press **Start** and choose one of four profiles. Each has a name, an icon and its own scores. Press **Select** on a profile to rename it or change its icon. In the editor, press **Select** twice to delete a profile when you have more than one.
 2. In **Game Setup**, choose a tile style, game mode, display and rules (**Sane** or **Insane**). A display change applies right away. **Classic** tracks puzzle clears and saves Sane moves as you play. **Time Attack** starts from the clues and records your fastest Sudoku time for each puzzle. Sane keeps a best time for each tile style. Insane keeps its own best for each puzzle, and its clock keeps running through challenges.
-3. Highlight **A Solo** and press **A**. Use **Left / Right** to browse puzzles or **Up / Down** to jump between Dawn, Tide, Ember and Nova. Press **A** to open a puzzle.
+3. Highlight **A Solo** and press **A**. Use **Left / Right** to browse puzzles or **Up / Down** to jump between Dawn, Tide, Ember and Nova. Press **A** to open a puzzle, or **Start** to jump to a random puzzle you haven’t cleared yet.
 
 | On the Sudoku board | Control |
 | --- | --- |
@@ -75,7 +75,7 @@ The target is **3 safe squares per unfinished or incorrect box, plus 2 per earli
 
 **Prism Ski.** After a short **READY**, steer downhill with **Left / Right** to dodge the trees. Hold **Down** to tuck and ski at double speed. The goal is **50 meters per unfinished or incorrect 3×3 box, plus 25 meters per earlier challenge cleared**, up to **600 meters**. With all nine boxes unfinished, the first run is **450 m**. With one box left and one earlier win, it’s **75 m**. Reach the distance on the counter to earn another chance at Sudoku. [Watch a 450 m ski run](media/gameplay/insane-prism-ski.gif)
 
-The first time you win a challenge, your grid returns with **2:00** to make corrections and submit. The lights dip every **20 seconds** during that countdown and every **15 seconds** during the second. Hitting a tree or a mine, topping out in Block Run, or leaving for the puzzle library ends the attempt. Leaving asks for a second press of **A** on **Level select** in the pause menu. Press **Select** in Game Setup to see your profile’s most challenges won in one Sudoku attempt and its lifetime total, counting all three games.
+The first time you win a challenge, your grid returns with **2:00** to make corrections and submit. The lights dip every **20 seconds** during that countdown and every **15 seconds** during the second. Hitting a tree or a mine, topping out in Block Run, or leaving for the puzzle library ends the attempt. Leaving asks for a second press of **A** on **Level select** in the pause menu. Press **Select** in Game Setup to see your profile’s records: most challenges won in one Sudoku attempt and the lifetime total across all three games, puzzles solved, and how many puzzles have a Time Attack best.
 
 ### Choose a display
 

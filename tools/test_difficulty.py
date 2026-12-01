@@ -49,8 +49,8 @@ def expect_grid(p, grid):
 
 def records(p, best, lifetime):
     p.menu("select")
-    p.label(2, 9, str(best))
-    p.label(2, 13, str(lifetime))
+    p.label(15, 7, str(best))
+    p.label(2, 10, str(lifetime))
     p.menu("b")
 
 
@@ -688,8 +688,8 @@ def exercise(p):
     p.menu("b")
     p.menu("b")
     p.menu("select")
-    p.label(2, 9, "2")
-    p.label(2, 13, "3")
+    p.label(15, 7, "2")
+    p.label(2, 10, "3")
     p.picture("block-records")
     p.menu("b")
     p.menu("up")

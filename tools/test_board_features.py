@@ -29,6 +29,14 @@ def notes(p, cell):
     return {digit for digit in (1, 2, 3, 4, 6, 7, 8, 9) if has_note(p, cell, digit)}
 
 
+def shows_level(p, number):
+    try:
+        p.label(1, 12, f"{number:03d}", large=True)
+    except AssertionError:
+        return False
+    return True
+
+
 def toggle(p, cell, digits):
     """Pick on an empty cell without notes, choose the first digit, then
     Select each digit in turn. The picker stays open between notes."""
@@ -61,7 +69,27 @@ def exercise(p):
 
     p.menu("start")
     p.menu("a")
+    # Records list puzzles cleared and Time Attack bests for a new profile.
+    p.menu("select")
+    p.label(15, 7, "0")
+    p.label(13, 12, "000")
+    p.label(16, 12, "/128")
+    p.label(16, 14, "000")
+    p.picture("records")
+    p.menu("b")
     p.menu("start")
+
+    # Start in the library jumps to another, uncleared puzzle.
+    p.label(1, 12, "001", large=True)
+    p.menu("start")
+    random_level = next(n for n in range(2, 129) if shows_level(p, n))
+    level = random_level - 1
+    while level >= 32:
+        p.menu("up")
+        level -= 32
+    for _ in range(level):
+        p.menu("left")
+    p.label(1, 12, "001", large=True)
     p.open_level(board)
 
     # Two notes appear as pips in their keypad positions.
@@ -154,7 +182,7 @@ def exercise(p):
     p.wait(30)
     require(notes(p, target) == kept, f"Notes after a challenge win: {notes(p, target)}")
     p.picture("notes-after-challenge")
-    return {"notes_shown": sorted([digit, other]), "placement_cleared_peer_note": digit,
+    return {"random_puzzle_from_level_1": random_level, "notes_shown": sorted([digit, other]), "placement_cleared_peer_note": digit,
             "undo_restored_empty_cell": True, "erase_kept_notes_cleared": True,
             "restart_cleared_saved_grid": True, "notes_survived_block_run": sorted(kept)}
 

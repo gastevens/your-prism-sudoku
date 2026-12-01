@@ -265,7 +265,7 @@ def library(book):
     emblem(page,121,48,book)
     page.text(9,81,'LEVEL',2)
     page.text(9,115,'< > LEVEL    ^ v BOOK',2)
-    page.text(9,137,'SELECT GUIDE',2)
+    page.text(8,137,'SELECT GUIDE START RANDOM',2)
     return page
 
 
@@ -355,11 +355,14 @@ def block_end():
 def block_records():
     page = Page('block_records')
     header(page, 'RECORDS')
-    page.pen.line((8, 49, 151, 49), fill=1)
-    page.text(16, 57, 'MOST CHALLENGES WON', 2)
-    page.text(16, 66, 'IN ONE PUZZLE', 2)
-    page.text(16, 90, 'TOTAL CHALLENGES WON', 2)
-    page.pen.line((8, 119, 151, 119), fill=1)
+    page.pen.line((8, 44, 151, 44), fill=1)
+    page.text(16, 49, 'MOST CHALLENGES WON', 2)
+    page.text(16, 57, 'IN ONE PUZZLE', 2)
+    page.text(16, 73, 'TOTAL CHALLENGES WON', 2)
+    page.pen.line((8, 92, 151, 92), fill=1)
+    page.text(16, 97, 'PUZZLES SOLVED', 2)
+    page.text(16, 113, 'TIME ATTACK BESTS', 2)
+    page.pen.line((8, 124, 151, 124), fill=1)
     page.text(16, 132, 'B BACK TO SETUP', 3)
     return page
 
