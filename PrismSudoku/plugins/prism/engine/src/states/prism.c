@@ -18,15 +18,15 @@
 #include "math.h"
 
 enum { TITLE, PROFILES, EDITOR, SETUP, LIBRARY, GUIDE, BOARD, PAUSE, SOLVED,
-       CHALLENGE_NOTICE, CHALLENGE_GAME, CHALLENGE_END, BLOCK_RECORDS,
+       CHALLENGE_NOTICE, CHALLENGE_GAME, CHALLENGE_END, BLOCK_RECORDS, SUBMIT_CONFIRM,
        LINK_ROLE, LINK_WAITING, LINK_BOARD, LINK_SETTLING, LINK_SCORE, LINK_LOST };
 static UBYTE screen, guide_return, level, cells[81], givens[81];
-static UBYTE cursor, choice, picking, flash, pause_item, initialized;
+static UBYTE cursor, choice, picking, flash, pause_item, initialized, leave_armed;
 static UBYTE held_direction, repeat_wait, victory_ticks;
 
 static UBYTE slot, setup_row, edit_field, edit_icon, clock_arm;
 static char edit_name[7];
-static UWORD elapsed, last_tick, challenge_clears, block_clears;
+static UWORD elapsed, last_tick, challenge_clears;
 static UWORD challenge_rng, challenge_seed;
 static UBYTE challenge_kind;
 static uint32_t subsecond, countdown_fraction;
@@ -49,17 +49,22 @@ static UWORD frame_delta(void) {
     return ticks;
 }
 
+/* Time Attack counts every second of an attempt, including Insane
+   challenges, so a run's time is the time it took to solve the puzzle. */
+static void add_elapsed(UWORD ticks) {
+    if (!prism_time_attack) return;
+    subsecond += (uint32_t)ticks * 4389ul;
+    while (subsecond >= 262144ul) {
+        subsecond -= 262144ul;
+        if (elapsed < 65535u) ++elapsed;
+    }
+}
+
 static UBYTE advance_board_clocks(void) {
     UWORD ticks = frame_delta();
     uint32_t fraction = (uint32_t)ticks * 4389ul;
-    if (prism_time_attack) {
-        subsecond += fraction;
-        while (subsecond >= 262144ul) {
-            subsecond -= 262144ul;
-            if (elapsed < 65535u) ++elapsed;
-        }
-        if (!seconds_left) prism_board_clock(elapsed);
-    }
+    add_elapsed(ticks);
+    if (prism_time_attack && !seconds_left) prism_board_clock(elapsed);
     if (seconds_left) {
         dim_frames = ticks < dim_frames ? dim_frames - ticks : 0;
         countdown_fraction += fraction;
@@ -115,7 +120,7 @@ static void library(void) {
     screen = LIBRARY;
     prism_library(level, prism_status[level] & PRISM_CLEARED,
                   !prism_insane && (prism_status[level] & PRISM_STARTED), prism_total,
-                  unnumbered, prism_time_attack, prism_best(level, unnumbered));
+                  unnumbered, prism_time_attack, prism_best(level, unnumbered, prism_insane));
 }
 
 static void guide(UBYTE previous) {
@@ -149,15 +154,24 @@ static void play_level(void) {
     fresh_grid();
     elapsed = 0;
     subsecond = 0;
-    challenge_clears = block_clears = seconds_left = dim_frames = 0;
+    challenge_clears = seconds_left = dim_frames = 0;
     if (!prism_time_attack && !prism_insane) prism_restore(level, cells, &cursor, &choice);
     prism_remember_level(level);
     board();
 }
 
+static UWORD current_best(void) {
+    return prism_best(level, unnumbered_tiles(), prism_insane);
+}
+
+/* Leaving an Insane attempt or a timed run discards it. */
+static UBYTE run_at_risk(void) {
+    return prism_insane || prism_time_attack;
+}
+
 static void pause_menu(void) {
     screen = PAUSE;
-    prism_pause(level, pause_item, prism_time_attack, elapsed, prism_best(level, unnumbered_tiles()));
+    prism_pause(level, pause_item, prism_time_attack, elapsed, current_best(), leave_armed);
 }
 
 static void move_cursor(UBYTE dir) {
@@ -193,9 +207,9 @@ static void finish_puzzle(void) {
     tone(1798, 0x83);
     if (prism_time_attack) {
         if (!elapsed) elapsed = 1;
-        record = prism_submit_time(level, unnumbered, elapsed);
+        record = prism_submit_time(level, unnumbered, prism_insane, elapsed);
     } else prism_store(level, cells, givens, cursor, choice, 1);
-    prism_win(level, prism_total, prism_time_attack, elapsed, prism_best(level, unnumbered), record);
+    prism_win(level, prism_total, prism_time_attack, elapsed, current_best(), record);
 }
 
 /* The title input seeds this full-period xorshift. Advance on game updates,
@@ -210,7 +224,8 @@ static void advance_challenge_rng(void) {
 
 static void check_grid(UBYTE reason) {
     challenge_boxes = prism_unready_boxes(level, cells);
-    if (!challenge_boxes && reason == PRISM_GRID_ERROR) {
+    /* A correct grid wins whether it was submitted or the countdown ended. */
+    if (!challenge_boxes) {
         finish_puzzle();
         return;
     }
@@ -246,12 +261,15 @@ static void place(void) {
 
 static void update_board(UBYTE dir) {
     if (!prism_match_active && INPUT_START_PRESSED) {
-        picking = flash = pause_item = 0;
+        picking = flash = pause_item = leave_armed = 0;
         pause_menu();
         return;
     }
     if (!prism_match_active && INPUT_SELECT_PRESSED && prism_insane && !picking) {
-        check_grid(PRISM_GRID_ERROR);
+        UBYTE empty = 0;
+        for (UBYTE i = 0; i < 81; ++i) if (!cells[i]) ++empty;
+        screen = SUBMIT_CONFIRM;
+        prism_submit_confirm(empty);
         return;
     }
     if (INPUT_B_PRESSED) {
@@ -494,11 +512,19 @@ static void update_pause(UBYTE dir) {
     if (INPUT_B_PRESSED || INPUT_START_PRESSED) board();
     else if (INPUT_A_PRESSED) {
         if (pause_item == 0) board();
-        else if (pause_item == 1) library();
+        else if (pause_item == 1) {
+            /* A run that would be lost asks for a second press. */
+            if (run_at_risk() && !leave_armed) {
+                leave_armed = 1;
+                tone(1120, 0x62);
+                pause_menu();
+            } else library();
+        }
         else guide(PAUSE);
     } else if (dir & (J_UP | J_DOWN)) {
         if (dir & J_UP) pause_item = pause_item ? pause_item - 1 : 2;
         else pause_item = pause_item < 2 ? pause_item + 1 : 0;
+        leave_armed = 0;
         pause_menu();
     }
 }
@@ -585,13 +611,10 @@ void prism_update(void) BANKED {
         case CHALLENGE_GAME: {
             UBYTE goal_met, cleared, lost;
             UWORD ticks = frame_delta();
+            add_elapsed(ticks);
             if (challenge_kind == PRISM_CHALLENGE_BLOCKS) {
                 UBYTE result = prism_blocks_tick(joy, joy_pressed, dir, ticks);
                 goal_met = result == PRISM_BLOCKS_GOAL_MET;
-                if (goal_met) {
-                    if (block_clears < 65535u) ++block_clears;
-                    prism_record_block_clear(block_clears);
-                }
                 cleared = result == PRISM_BLOCKS_CLEARED;
                 lost = result == PRISM_BLOCKS_TOPPED_OUT;
             } else if (challenge_kind == PRISM_CHALLENGE_MINES) {
@@ -605,16 +628,23 @@ void prism_update(void) BANKED {
                 cleared = result == PRISM_SKI_CLEARED;
                 lost = result == PRISM_SKI_LOST;
             }
-            if (goal_met && challenge_clears < 65535u) ++challenge_clears;
+            if (goal_met && challenge_clears < 65535u) {
+                ++challenge_clears;
+                prism_record_challenge_win(challenge_clears);
+            }
             if (cleared) resume_after_challenge();
             else if (lost) {
                 screen = CHALLENGE_END;
-                prism_challenge_end(challenge_kind, block_clears);
+                prism_challenge_end(challenge_kind, challenge_clears);
             }
             break;
         }
         case CHALLENGE_END:
             if (INPUT_A_PRESSED || INPUT_START_PRESSED) library();
+            break;
+        case SUBMIT_CONFIRM:
+            if (INPUT_A_PRESSED || INPUT_SELECT_PRESSED) check_grid(PRISM_GRID_ERROR);
+            else if (INPUT_B_PRESSED || INPUT_START_PRESSED) board();
             break;
         case BLOCK_RECORDS:
             if (INPUT_B_PRESSED || INPUT_A_PRESSED || INPUT_SELECT_PRESSED || INPUT_START_PRESSED) setup();

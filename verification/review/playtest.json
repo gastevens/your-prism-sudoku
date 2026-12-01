@@ -1,0 +1,11 @@
+{
+  "empty_cells_on_confirm": 34,
+  "run_time_before_challenge_s": 31,
+  "run_time_after_three_second_challenge_s": 37,
+  "insane_best_s": 39,
+  "sane_best_untouched": true,
+  "leave_needs_second_press": true,
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "e87adb72f416ab16ad4dec7ebaaea98588be9818cf33aab1d64dbecae97017a5",
+  "result": "passed"
+}

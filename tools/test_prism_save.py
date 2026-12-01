@@ -50,7 +50,7 @@ int interrupt_after(int writes, int action) {
         UBYTE cells[81] = {0}, givens[81] = {0};
         switch (action) {
             case 0: prism_save_init(); break;
-            case 1: prism_submit_time(73, 1, 34); break;
+            case 1: prism_submit_time(73, 1, 0, 34); break;
             case 2: cells[4] = 9; prism_store(73, cells, givens, 4, 9, 0); break;
             case 3: prism_set_identity(0, "PATCH", 7); break;
             case 4: prism_select_profile(1); break;
@@ -59,7 +59,7 @@ int interrupt_after(int writes, int action) {
             case 7: prism_set_identity(1, "NORTH", 5); break;
             case 8: prism_set_vision(4); break;
             case 9: prism_set_insane(1); break;
-            case 10: prism_record_block_clear(2); break;
+            case 10: prism_record_challenge_win(2); break;
             case 11: prism_store(73, cells, givens, 4, 9, 1); break;
             default: assert(0);
         }
@@ -188,9 +188,9 @@ class SaveTest(unittest.TestCase):
             for level in range(128):
                 for style in range(2):
                     seconds = (slot + 1) * 200 + level + style
-                    self.assertEqual(self.api.prism_submit_time(level, style, seconds), 1)
-                    self.assertEqual(self.api.prism_submit_time(level, style, seconds), 0)
-                    self.assertEqual(self.api.prism_submit_time(level, style, seconds+3), 0)
+                    self.assertEqual(self.api.prism_submit_time(level, style, 0, seconds), 1)
+                    self.assertEqual(self.api.prism_submit_time(level, style, 0, seconds), 0)
+                    self.assertEqual(self.api.prism_submit_time(level, style, 0, seconds+3), 0)
                 self.api.prism_store(level, Grid(), Grid(), 0, 1, 1)
                 self.api.prism_store(level, Grid(), Grid(), 0, 1, 1)
             self.assertEqual(self.var("total"), 128)
@@ -206,12 +206,12 @@ class SaveTest(unittest.TestCase):
             expected_high = 0
             for level in range(128):
                 seconds = (slot + 1) * 200 + level
-                self.assertEqual(self.api.prism_best(level, 0), seconds)
-                self.assertEqual(self.api.prism_best(level, 1), seconds + 1)
+                self.assertEqual(self.api.prism_best(level, 0, 0), seconds)
+                self.assertEqual(self.api.prism_best(level, 1, 0), seconds + 1)
                 self.assertEqual(self.status[level], 1)
                 expected_high = max(expected_high, (level // 32 + 1)*100 + 60000//(60+seconds))
             self.assertEqual(self.var("high_score", Word), expected_high)
-        self.assertEqual(self.api.prism_submit_time(127, 0, 0), 0)
+        self.assertEqual(self.api.prism_submit_time(127, 0, 0, 0), 0)
         self.assertEqual(self.api.prism_run_score(127, 65535), 400)
         self.assertEqual(self.api.prism_run_score(0, 1), 100 + 60000//61)
 
@@ -220,7 +220,7 @@ class SaveTest(unittest.TestCase):
         # and timer; the remaining bits were always written as zero.
         self.api.prism_save_init()
         self.api.prism_store(73, Grid(), Grid(), 8, 4, 1)
-        self.api.prism_submit_time(73, 1, 63)
+        self.api.prism_submit_time(73, 1, 0, 63)
         profile = bytearray((0xa6, 34, 6, 73, 3)) + bytearray(b"ORCHID")
         a, b = 0, 0x65
         for value in profile[1:]:
@@ -241,7 +241,7 @@ class SaveTest(unittest.TestCase):
             self.assertEqual((self.names[0].value, self.icons[0]), (b"ORCHID", 6))
             self.assertEqual((self.var("colors_only"), self.var("time_attack"), self.var("vision")), (1, 1, vision))
             self.assertEqual((self.status[73], self.var("classic_score", Word)), (1, 300))
-            self.assertEqual(self.api.prism_best(73, 1), 63)
+            self.assertEqual(self.api.prism_best(73, 1, 0), 63)
         committed = bytes(self.ram)
         self.api.prism_set_vision(255)
         self.assertEqual(bytes(self.ram), committed)
@@ -254,12 +254,12 @@ class SaveTest(unittest.TestCase):
             self.api.prism_select_profile(slot)
             self.assertEqual(self.block_stats(), (0, 0, 0))
             self.api.prism_set_insane(1)
-            self.api.prism_record_block_clear(0)
+            self.api.prism_record_challenge_win(0)
             self.assertEqual(self.block_stats(), (1, 0, 0))
             # Multiple attempts at the same level: best is for one run.
             for run_length in (slot + 1, 2):
                 for count in range(1, run_length + 1):
-                    self.api.prism_record_block_clear(count)
+                    self.api.prism_record_challenge_win(count)
             self.api.prism_set_modes(slot & 1, slot >> 1)
             self.api.prism_set_vision(slot + 1)
             self.api.prism_set_insane(slot & 1)
@@ -273,11 +273,11 @@ class SaveTest(unittest.TestCase):
         # without playing billions of individual rounds.
         total = DWord.in_dll(self.api, "prism_blocks_total")
         total.value = 65535
-        self.api.prism_record_block_clear(65535)
+        self.api.prism_record_challenge_win(65535)
         self.api.prism_save_init()
         self.assertEqual(self.block_stats(), (1, 65535, 65536))
         total.value = 0xffffffff
-        self.api.prism_record_block_clear(1)
+        self.api.prism_record_challenge_win(1)
         self.api.prism_save_init()
         self.assertEqual(self.block_stats(), (1, 65535, 0xffffffff))
 
@@ -311,17 +311,17 @@ class SaveTest(unittest.TestCase):
 
     def test_torn_placements_and_score_records(self):
         self.api.prism_save_init()
-        self.api.prism_submit_time(73, 1, 100)
-        self.api.prism_submit_time(73, 0, 250)
+        self.api.prism_submit_time(73, 1, 0, 100)
+        self.api.prism_submit_time(73, 0, 0, 250)
         grid = Grid()
         grid[0] = 7
         self.api.prism_store(73, grid, Grid(), 0, 7, 0)
         original = bytes(self.ram)
         def score(_):
-            seconds = self.api.prism_best(73, 1)
+            seconds = self.api.prism_best(73, 1, 0)
             self.assertIn(seconds, (34, 100))
             self.assertEqual(self.var("high_score", Word), 300 + 60000//(60+seconds))
-            self.assertEqual(self.api.prism_best(73, 0), 250)
+            self.assertEqual(self.api.prism_best(73, 0, 0), 250)
             self.assertEqual(self.contents(73), (bytes(grid), 0, 7))
         self.cut_at_every_byte(1, score)
         ct.memmove(self.ram, original, len(original))
@@ -329,8 +329,8 @@ class SaveTest(unittest.TestCase):
         next_grid[4] = 9
         def board(_):
             self.assertIn(self.contents(73), ((bytes(grid), 0, 7), (bytes(next_grid), 4, 9)))
-            self.assertEqual(self.api.prism_best(73, 1), 100)
-            self.assertEqual(self.api.prism_best(73, 0), 250)
+            self.assertEqual(self.api.prism_best(73, 1, 0), 100)
+            self.assertEqual(self.api.prism_best(73, 0, 0), 250)
         self.cut_at_every_byte(2, board)
         # Cut after journal commit and inside the level-slot write, then cut
         # again at every possible point while replaying that journal on boot.
@@ -338,8 +338,8 @@ class SaveTest(unittest.TestCase):
         self.api.prism_save_init()
         self.assertEqual(self.api.interrupt_after(60, 1), 1)
         def recovered(_):
-            self.assertEqual(self.api.prism_best(73, 1), 34)
-            self.assertEqual(self.api.prism_best(73, 0), 250)
+            self.assertEqual(self.api.prism_best(73, 1, 0), 34)
+            self.assertEqual(self.api.prism_best(73, 0, 0), 250)
             self.assertEqual(self.contents(73), (bytes(grid), 0, 7))
         self.cut_at_every_byte(0, recovered, already_booted=False)
 
@@ -348,12 +348,12 @@ class SaveTest(unittest.TestCase):
         grid = Grid()
         grid[3] = 5
         self.api.prism_store(73, grid, Grid(), 3, 5, 0)
-        self.api.prism_submit_time(73, 0, 111)
+        self.api.prism_submit_time(73, 0, 0, 111)
         self.cut_at_every_byte(9, lambda _: self.assertIn(self.block_stats(), ((0, 0, 0), (1, 0, 0))))
-        self.api.prism_record_block_clear(1)
+        self.api.prism_record_challenge_win(1)
         def count(_):
             self.assertIn(self.block_stats(), ((1, 1, 1), (1, 2, 2)))
-            self.assertEqual(self.api.prism_best(73, 0), 111)
+            self.assertEqual(self.api.prism_best(73, 0, 0), 111)
         self.cut_at_every_byte(10, count)
         # A duplicate placed in Insane must never enter the Sane save.
         invalid = Grid()
@@ -367,7 +367,7 @@ class SaveTest(unittest.TestCase):
             self.assertIn(self.status[73], (2, 3))
             self.assertEqual(self.var("classic_score", Word), 300 if self.status[73] & 1 else 0)
             self.assertEqual(self.block_stats(), (1, 2, 2))
-            self.assertEqual(self.api.prism_best(73, 0), 111)
+            self.assertEqual(self.api.prism_best(73, 0, 0), 111)
             self.api.prism_set_insane(0)
             self.assertEqual(self.contents(73), (bytes(grid), 3, 5))
             self.api.prism_set_insane(1)
@@ -401,6 +401,31 @@ class SaveTest(unittest.TestCase):
         for i in range(600):
             self.api.prism_remember_level((i + 1) % 128)
             self.assertEqual(self.api.prism_save_init(), (i + 1) % 128)
+
+
+    def test_insane_times_are_separate_and_start_empty(self):
+        # A v3.0 save has 0xff filler after its metadata. The Insane table
+        # must start empty there instead of reading 65535-second records.
+        self.assertEqual(self.api.prism_save_init(), 0)
+        self.assertEqual(self.api.prism_best(5, 0, 1), 0)
+        self.assertEqual(self.api.prism_submit_time(5, 0, 0, 90), 1)
+        self.assertEqual(self.api.prism_best(5, 0, 1), 0)
+        self.assertEqual(self.api.prism_submit_time(5, 1, 1, 120), 1)
+        self.assertEqual(self.api.prism_submit_time(5, 0, 1, 130), 0)
+        self.assertEqual(self.api.prism_submit_time(5, 0, 1, 110), 1)
+        # One Insane best per puzzle, whatever the tile style.
+        self.assertEqual(self.api.prism_best(5, 1, 1), 110)
+        self.assertEqual(self.api.prism_best(5, 0, 1), 110)
+        self.assertEqual(self.api.prism_best(5, 0, 0), 90)
+        self.assertEqual(self.api.prism_best(5, 1, 0), 0)
+        self.api.prism_save_init()
+        self.assertEqual(self.api.prism_best(5, 0, 1), 110)
+        # A new profile in another slot starts with an empty Insane table.
+        self.api.prism_set_identity(2, b"NEW", 1)
+        self.api.prism_select_profile(2)
+        self.assertEqual(self.api.prism_best(5, 0, 1), 0)
+        self.api.prism_select_profile(0)
+        self.assertEqual(self.api.prism_best(5, 0, 1), 110)
 
 
 if __name__ == "__main__":

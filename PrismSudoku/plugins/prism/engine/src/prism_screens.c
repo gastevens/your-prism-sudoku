@@ -32,13 +32,15 @@ void prism_load_mine_notice(void) BANKED;
 void prism_load_ski_notice(void) BANKED;
 void prism_load_block_end(void) BANKED;
 void prism_load_block_records(void) BANKED;
+void prism_load_submit(void) BANKED;
 
 enum {
     PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA,
     PAGE_GUIDE, PAGE_PAUSE, PAGE_WIN, PAGE_PROFILES, PAGE_EDITOR, PAGE_SETUP,
     PAGE_TIMED_PAUSE, PAGE_TIMED_WIN, PAGE_INSANE_GUIDE, PAGE_BLOCK_NOTICE,
     PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS,
-    PAGE_LINK_ROLE, PAGE_LINK_WAIT, PAGE_LINK_LOST, PAGE_LINK_SETTLING, PAGE_LINK_RESULT
+    PAGE_LINK_ROLE, PAGE_LINK_WAIT, PAGE_LINK_LOST, PAGE_LINK_SETTLING, PAGE_LINK_RESULT,
+    PAGE_SUBMIT
 };
 
 enum { SMALL_FIRST = 170, LARGE_FIRST = 214 };
@@ -76,6 +78,7 @@ static void show_page(uint8_t page) {
         case PAGE_SKI_NOTICE: prism_load_ski_notice(); break;
         case PAGE_BLOCK_END: prism_load_block_end(); break;
         case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
+        case PAGE_SUBMIT: prism_load_submit(); break;
         default:
             VBK_REG = 1;
             fill_bkg_rect(0, 0, 20, 18, 0);
@@ -264,6 +267,7 @@ void prism_link_menu(UBYTE page, UBYTE selection) BANKED {
         label(1, 5, selection ? "GUEST READY" : "HOST READY", 18, 3);
         label(1, 8, selection ? "WAITING FOR HOST" : "WAITING FOR GUEST", 18, 0);
         label(1, 11, "CONNECT LINK CABLE", 18, 0);
+        label(1, 13, "NEEDS TWO SYSTEMS", 18, 2);
         label(1, 16, "B BACK", 18, 2);
     } else if (page == PRISM_MATCH_LOST) {
         label(1, 5, "LINK LOST", 18, 3);
@@ -322,13 +326,13 @@ void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE u
     draw_number(14, 8, goal, 5);
 }
 
-void prism_challenge_end(UBYTE challenge, UWORD block_clears) BANKED {
+void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED {
     static const char * const endings[PRISM_CHALLENGE_COUNT] = {
         "YOU HIT A MINE", "STACK HIT THE TOP", "YOU HIT A TREE"
     };
     show_page(PAGE_BLOCK_END);
     label(1, 4, endings[challenge], 18, 3);
-    draw_number(14, 10, block_clears, 5);
+    draw_number(14, 10, wins, 5);
     draw_number(14, 12, prism_blocks_best, 5);
 }
 
@@ -345,7 +349,6 @@ void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
     if (!timed && prism_insane) heading = "INSANE";
     label(9, 10, heading, 10, 0);
     label(1, 16, timed || prism_insane ? "A NEW RUN  B SETUP" : "A PLAY     B SETUP", 18, 0);
-    if (prism_insane) label(1, 17, "GRID: SELECT SUBMIT", 19, 2);
     if (timed) {
         clock_label(9, 12, best, 1);
         label(9, 13, tile_style(unnumbered), 10, book + 1);
@@ -364,7 +367,7 @@ void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED {
     if (!prism_insane) label(1, 15, timed ? "RACE YOUR BEST TIME" : "PROGRESS AUTOSAVED", 19, 2);
 }
 
-void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best) BANKED {
+void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best, UBYTE leave_armed) BANKED {
     uint8_t i;
     char number[4];
     show_page(timed ? PAGE_TIMED_PAUSE : PAGE_PAUSE);
@@ -373,9 +376,10 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
         label(14, 3, number, 3, 2);
         clock_label(9, 5, elapsed, 0);
         clock_label(9, 6, best, 1);
+        label(1, 14, leave_armed ? "A AGAIN TO LEAVE" : "LEVEL SELECT ENDS RUN", 19, leave_armed ? 3 : 2);
     } else {
         label(7, 4, number, 3, 2);
-        if (prism_insane) label(1, 14, "LEAVING ENDS RUN", 18, 3);
+        if (prism_insane) label(1, 14, leave_armed ? "A AGAIN TO LEAVE" : "LEAVING ENDS RUN", 18, 3);
     }
     for (i = 0; i < 3; ++i) label(2, 8 + i * 2, i == item ? ">" : " ", 1, 2);
 }
@@ -401,6 +405,11 @@ void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,
     }
     label(2, 15, level == 127 ? "A LEVEL SELECT" : "A NEXT LEVEL", 14, 2);
     label(2, 17, "B LEVEL SELECT", 14, 0);
+}
+
+void prism_submit_confirm(UBYTE empty_cells) BANKED {
+    show_page(PAGE_SUBMIT);
+    draw_number(14, 4, empty_cells, 3);
 }
 
 void prism_screens_leave(void) BANKED {

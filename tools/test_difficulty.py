@@ -62,6 +62,12 @@ def has_label(p, x, y, label):
     return True
 
 
+def submit(p):
+    # Select opens a confirmation page first. A submits the grid.
+    p.menu("select")
+    p.menu("a")
+
+
 def pick_challenge(p, kind, timeout_frames=0):
     # Replay button timing from the same board until the requested minigame
     # appears. A dwell in Pause varies the draw without consuming the timer.
@@ -76,7 +82,7 @@ def pick_challenge(p, kind, timeout_frames=0):
             p.menu("b")
             p.wait(timeout_frames)
         else:
-            p.menu("select")
+            submit(p)
         if has_label(p, 1, 8, kind):
             return
         labels = ("LINE GOAL", "SAFE GOAL", "METER GOAL")
@@ -320,10 +326,10 @@ def exercise_mines(p, board, wrong):
     p.label(1, 4, "YOU HIT A MINE")
     p.menu("a")
     p.menu("b")
-    records(p, 1, 1)
+    records(p, 2, 2)
     p.returning()
     p.menu("a")
-    records(p, 1, 1)
+    records(p, 2, 2)
 
     # Open another real field under Grayscale and distinguish the clue faces,
     # cursor and flag by their pixel patterns. The same scorer must start at 0.
@@ -374,7 +380,7 @@ def sample_challenges(p):
         p.restore_checkpoint(before)
         if delay:
             p.wait(delay)
-        p.menu("select")
+        submit(p)
         matches = [name for label, name in labels.items() if has_label(p, 1, 8, label)]
         require(len(matches) == 1, f"Expected one visible challenge notice, found {matches}")
         counts[matches[0]] += 1
@@ -503,7 +509,7 @@ def exercise_ski(p, board, wrong):
     p.label(1, 4, "YOU HIT A TREE")
     p.menu("a")
     p.menu("b")
-    records(p, 1, 1)
+    records(p, 7, 9)
     p.menu("up")
     p.menu("up")
     p.menu("right")
@@ -538,10 +544,10 @@ def exercise_ski(p, board, wrong):
     p.label(1, 4, "YOU HIT A TREE")
     p.menu("a")
     p.menu("b")
-    records(p, 1, 1)
+    records(p, 7, 11)
     p.returning()
     p.menu("a")
-    records(p, 1, 1)
+    records(p, 7, 11)
     return {
         "90_submit_timings": counts,
         "nine_box_opening_goal_m": 450,
@@ -554,7 +560,7 @@ def exercise_ski(p, board, wrong):
         "one_box_ski_goal_after_two_clears_on_timeout_m": 100,
         "grayscale_ski_goal_after_six_clears_m": 600,
         "tree_crash_ended_attempt": True,
-        "persisted_block_best_and_lifetime": [1, 1],
+        "persisted_challenge_best_and_lifetime": [7, 11],
     }
 
 
@@ -670,17 +676,15 @@ def exercise(p):
         Console.select_digit(p, answer[cell])
         p.press("a")
     expect_grid(p, answer)
-    challenge(p, "TIME RAN OUT", 2, boxes=0, target=1, timeout_frames=122 * 60)
-    winning_drop(p, lines=1, score=105)
-    expect_grid(p, answer)
-    p.menu("select")
+    # A correct grid wins when the countdown ends, without a Select press.
+    p.wait(122 * 60)
     p.label(10, 12, "001/128")
     p.label(10, 14, "100")
     p.menu("b")
     p.menu("b")
     p.menu("select")
     p.label(2, 9, "2")
-    p.label(2, 13, "4")
+    p.label(2, 13, "3")
     p.picture("block-records")
     p.menu("b")
     p.menu("up")
@@ -700,7 +704,7 @@ def exercise(p):
     p.menu("b")
     p.menu("up")
     p.menu("a")
-    records(p, 2, 4)
+    records(p, 2, 3)
     mines_result = exercise_mines(p, board, wrong)
     ski_result = exercise_ski(p, board, wrong)
     return {
@@ -708,14 +712,14 @@ def exercise(p):
         "minesweeper": mines_result,
         "sane_rejected_duplicate": True,
         "insane_accepted_wrong_full_grid": True,
-        "correct_grid_won_only_on_submit": True,
+        "correct_grid_won_on_submit_or_timeout": True,
         "first_run_line_goals_seen": [9, 2, 1],
         "within_box_swap_charged_once": True,
         "duplicate_and_blank_in_same_box_charged_once": True,
         "locked_without_clearing": {"points": 10, "lines": 0},
         "consecutive_run_box_counts": [1, 1, 2],
         "consecutive_run_line_goals": [1, 2, 4],
-        "solved_unsubmitted_timeout": {"boxes": 0, "modifier": 1, "lines": 1},
+        "solved_unsubmitted_timeout_won": True,
         "winning_scores_displayed_before_sudoku": [105, 210],
         "measured_gravity_frames_per_row": [first_interval, second_interval],
         "timed_grid_retained_after_each_challenge": True,

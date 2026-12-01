@@ -23,7 +23,7 @@ The countdown GIF speeds up the wait between light dips. Each dip plays at game 
 
 **Game Boy Color emulator.** Open `Prism-Sudoku-v3.gbc` in your emulator. Choose **Game Boy Color** if it asks which system to use. Enable battery saves to keep your profiles and records between sessions.
 
-**ModRetro Chromatic.** Use the `.gbc` file with a compatible rewritable homebrew or microSD flash cartridge. The game uses MBC5 and 32 KiB of battery-backed save RAM.
+**ModRetro Chromatic.** Use the `.gbc` file with a compatible rewritable homebrew or microSD flash cartridge. The game uses MBC5 and 32 KiB of battery-backed save RAM. GB Studio marks its MBC5 cartridges as MBC5 with rumble (header type `0x1E`). The game never uses the rumble motor, and cartridges and emulators that support MBC5 save RAM load it normally.
 
 - **MicroSD flash cartridge:** Copy the ROM to the microSD card, eject it and put it back in the cartridge. Insert the cartridge with the Chromatic powered off, turn it on and select Prism Sudoku in the cartridge menu.
 - **Rewritable homebrew cartridge:** Back up any saves you want to keep. Writing the ROM replaces the game and can erase its saves. Insert the cartridge with the Chromatic powered off, connect a USB-C data cable, then turn it on. Use a writer compatible with your cartridge, such as the ModRetro Chromatic plugin in Codex for a supported homebrew cartridge. Select the handheld and `Prism-Sudoku-v3.gbc`, wait for the writer to finish, then power-cycle the handheld. If Developer Mode activation is required, use the [official ModRetro Updater](https://support.modretro.com/en_us/articles/chromatic-firmware-updater-ryhoYnzCx).
@@ -33,7 +33,7 @@ The countdown GIF speeds up the wait between light dips. Each dip plays at game 
 Fill each row, column and outlined 3×3 box with all nine pieces exactly once. Starting clues stay fixed. A small dot in the corner marks a piece you placed.
 
 1. Press **Start** and choose one of four profiles. Each has a name, an icon and its own scores.
-2. In **Game Setup**, choose a display, tile style, difficulty and game mode. **Classic** tracks puzzle clears and saves Sane moves as you play. **Time Attack** starts from the clues and records your fastest Sudoku time for each puzzle and tile style.
+2. In **Game Setup**, choose a display, tile style, difficulty and game mode. **Classic** tracks puzzle clears and saves Sane moves as you play. **Time Attack** starts from the clues and records your fastest Sudoku time for each puzzle. Sane keeps a best time for each tile style. Insane keeps its own best for each puzzle, and its clock keeps running through challenges.
 3. Highlight **A Solo** and press **A**. Use **Left / Right** to browse puzzles or **Up / Down** to jump between Dawn, Tide, Ember and Nova. Press **A** to open a puzzle.
 
 | On the Sudoku board | Control |
@@ -41,12 +41,12 @@ Fill each row, column and outlined 3×3 box with all nine pieces exactly once. S
 | Move the cursor | D-pad |
 | Place or change a piece | **A** opens the picker. Choose a piece with the D-pad and press **A** again. |
 | Erase your entry or close the picker | **B** |
-| Submit an Insane grid | **Select**, with the picker closed |
+| Submit an Insane grid | **Select** with the picker closed, then **A** to confirm or **B** to keep solving |
 | Pause or open the guide | **Start** |
 
 ### Link Time Attack
 
-Connect two handhelds with a compatible Game Boy Color link cable, or pair two instances of a link-capable emulator. Load this build on both and choose a profile on each. In **Game Setup**, highlight the first row and press **Right** for **Link**. Choose **Host** on one and **Guest** on the other, then press **A** on each.
+Connect two handhelds with a compatible Game Boy Color link cable, or pair two instances of a link-capable emulator. Link play isn’t available in the browser version. Load this build on both and choose a profile on each. In **Game Setup**, highlight the first row and press **Right** for **Link**. Choose **Host** on one and **Guest** on the other, then press **A** on each.
 
 Both players start at puzzle 001 and race through the same sequence for **five minutes**. Each player can use their preferred colors, words, numbers or grayscale symbols. Duplicate placements are blocked. A solved puzzle advances you to the next one. When time runs out, the player with **more solved puzzles** wins. A tie goes to the higher box score. Equal scores and puzzle counts give a draw.
 
@@ -58,7 +58,7 @@ Correctly finish a 3×3 box to earn **10 points**. A highlight circles the box *
 
 **Sane** blocks a move that would repeat a piece in a row, column or box. The last legal placement completes the puzzle.
 
-**Insane** accepts duplicates and leaves the decision to submit to you. Press **Select** to check the grid. A correct solution wins. Each time you submit a bad grid or run out of time, the game picks a challenge. **Block Run, Minesweeper and Prism Ski each have a one-in-three chance.** You can draw the same game twice in a row. Win the challenge to return to the same Sudoku grid.
+**Insane** accepts duplicates and leaves the decision to submit to you. Press **Select**, then **A**, to check the grid. The confirmation shows how many cells are still empty, and **B** returns to the board. A correct solution wins, and a correct grid also wins if the countdown runs out before you submit it. Each time you submit a bad grid or run out of time, the game picks a challenge. **Block Run, Minesweeper and Prism Ski each have a one-in-three chance.** You can draw the same game twice in a row. Win the challenge to return to the same Sudoku grid.
 
 **Block Run.** Clear **one line per unfinished or incorrect 3×3 box**, plus **one line for each earlier challenge cleared** in this Sudoku attempt. A box counts once whether it has one blank or several mistakes. For example, three unfinished boxes ask for three lines on the first run. Fix two boxes and the next Block Run asks for two lines, one for the remaining box and one for the previous clear.
 
@@ -70,7 +70,7 @@ The target is **3 safe squares per unfinished or incorrect box, plus 2 per earli
 
 **Prism Ski.** Steer downhill with **Left / Right** to dodge the trees. Hold **Down** to tuck and ski at double speed. The goal is **50 meters per unfinished or incorrect 3×3 box, plus 25 meters per earlier challenge cleared**, up to **600 meters**. With all nine boxes unfinished, the first run is **450 m**. With one box left and one earlier win, it’s **75 m**. Reach the distance on the counter to earn another chance at Sudoku. [Watch a 450 m ski run](media/gameplay/insane-prism-ski.gif)
 
-The first time you win a challenge, your grid returns with **2:00** to make corrections and submit. The lights dip every **20 seconds** during that countdown and every **15 seconds** during the second. Hitting a tree or a mine, topping out in Block Run, or leaving for the puzzle library ends the attempt. Press **Select** in Game Setup to see your profile’s best number of **Block Runs** cleared in one Sudoku attempt and its lifetime Block Run total.
+The first time you win a challenge, your grid returns with **2:00** to make corrections and submit. The lights dip every **20 seconds** during that countdown and every **15 seconds** during the second. Hitting a tree or a mine, topping out in Block Run, or leaving for the puzzle library ends the attempt. Leaving asks for a second press of **A** on **Level select** in the pause menu. Press **Select** in Game Setup to see your profile’s most challenges won in one Sudoku attempt and its lifetime total, counting all three games.
 
 ### Choose a display
 

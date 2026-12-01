@@ -16,6 +16,10 @@
 #define PROFILE_A 0x1e00u
 #define GLOBAL_A 0x1e40u
 #define BLOCKS_A 0x1e80u
+/* Insane Time Attack keeps one best per puzzle after the v3 metadata. The
+   signature is written after the table is cleared, so old saves start empty. */
+#define INSANE_TIMES 0x1ec0u
+#define INSANE_SIGN 0x1fd0u
 #define SECOND_COPY 0x20u
 #define PROFILE_MARK 0xa6u
 #define GLOBAL_MARK 0xabu
@@ -141,6 +145,18 @@ static void load_blocks(UBYTE slot) {
     }
 }
 
+static const UBYTE insane_sign[4] = { 'I', 'T', 'M', '1' };
+
+static void prepare_insane_times(void) {
+    volatile UBYTE *sign = PRISM_SRAM(INSANE_SIGN);
+    for (UBYTE i = 0; i < 4; ++i) if (sign[i] != insane_sign[i]) goto reset;
+    return;
+reset:
+    for (UBYTE i = 0; i < 4; ++i) PRISM_WRITE(sign + i, 0);
+    for (UWORD i = 0; i < 256u; ++i) PRISM_WRITE(PRISM_SRAM(INSANE_TIMES + i), 0);
+    for (UBYTE i = 0; i < 4; ++i) PRISM_WRITE(sign + i, insane_sign[i]);
+}
+
 static volatile UBYTE *level_record(UBYTE level) {
     return PRISM_SRAM(LEVEL_BASE + (UWORD)level * RECORD_SIZE);
 }
@@ -192,6 +208,7 @@ static void clear_records(void) {
     PRISM_WRITE(PRISM_SRAM(BLOCKS_A), 0);
     PRISM_WRITE(PRISM_SRAM(BLOCKS_A + SECOND_COPY), 0);
     PRISM_WRITE(PRISM_SRAM(JOURNAL), 0);
+    PRISM_WRITE(PRISM_SRAM(INSANE_SIGN), 0);
     for (UBYTE i = 0; i < LEVELS; i++) PRISM_WRITE(level_record(i), 0);
 }
 
@@ -214,6 +231,7 @@ static void load_active(UBYTE slot) {
     prism_classic_score = prism_high_score = 0;
     SWITCH_RAM(PROFILE_BANK(slot));
     load_blocks(slot);
+    prepare_insane_times();
     recover_journal(slot);
     for (UBYTE level = 0; level < LEVELS; level++) {
         volatile UBYTE *rec = level_record(level);
@@ -363,9 +381,9 @@ void prism_set_insane(UBYTE insane) BANKED {
     save_blocks();
 }
 
-void prism_record_block_clear(UWORD run_clears) BANKED {
-    if (!prism_insane || !run_clears) return;
-    if (run_clears > prism_blocks_best) prism_blocks_best = run_clears;
+void prism_record_challenge_win(UWORD run_wins) BANKED {
+    if (!prism_insane || !run_wins) return;
+    if (run_wins > prism_blocks_best) prism_blocks_best = run_wins;
     if (prism_blocks_total != UINT32_MAX) ++prism_blocks_total;
     save_blocks();
 }
@@ -433,12 +451,18 @@ void prism_store(UBYTE level, const UBYTE *cells, const UBYTE *givens, UBYTE cur
     close_ram();
 }
 
-UWORD prism_best(UBYTE level, UBYTE colors) BANKED {
+UWORD prism_best(UBYTE level, UBYTE colors, UBYTE insane) BANKED {
     if (level >= LEVELS) return 0;
     ENABLE_RAM;
     SWITCH_RAM(PROFILE_BANK(prism_active_profile));
-    volatile UBYTE *rec = level_record(level);
-    UWORD seconds = valid_level(rec, prism_active_profile, level) ? read_word(rec + (colors ? TIME_COLORS : TIME_NUMBERED)) : 0;
+    UWORD seconds;
+    if (insane) {
+        prepare_insane_times();
+        seconds = read_word(PRISM_SRAM(INSANE_TIMES + ((UWORD)level << 1)));
+    } else {
+        volatile UBYTE *rec = level_record(level);
+        seconds = valid_level(rec, prism_active_profile, level) ? read_word(rec + (colors ? TIME_COLORS : TIME_NUMBERED)) : 0;
+    }
     close_ram();
     return seconds;
 }
@@ -451,17 +475,24 @@ UWORD prism_run_score(UBYTE level, UWORD seconds) BANKED {
     return level < LEVELS && seconds ? run_score(level, seconds) : 0;
 }
 
-UBYTE prism_submit_time(UBYTE level, UBYTE colors, UWORD seconds) BANKED {
+UBYTE prism_submit_time(UBYTE level, UBYTE colors, UBYTE insane, UWORD seconds) BANKED {
     if (level >= LEVELS || !seconds) return 0;
     ENABLE_RAM;
     SWITCH_RAM(PROFILE_BANK(prism_active_profile));
     load_record(level);
     UBYTE at = colors ? TIME_COLORS : TIME_NUMBERED;
-    UWORD old = read_word(scratch + at);
+    volatile UBYTE *insane_best = PRISM_SRAM(INSANE_TIMES + ((UWORD)level << 1));
+    if (insane) prepare_insane_times();
+    UWORD old = insane ? read_word(insane_best) : read_word(scratch + at);
     UBYTE improved = !old || seconds < old;
     if (improved) {
         UWORD points = run_score(level, seconds);
-        write_word(scratch + at, seconds);
+        if (insane) {
+            /* Clear the high byte first so a torn write reads as a slower time. */
+            PRISM_WRITE(insane_best + 1, 0xffu);
+            PRISM_WRITE(insane_best, (UBYTE)seconds);
+            PRISM_WRITE(insane_best + 1, (UBYTE)(seconds >> 8));
+        } else write_word(scratch + at, seconds);
         if (points > read_word(scratch + RUN_POINTS)) write_word(scratch + RUN_POINTS, points);
         save_level(level);
         if (points > prism_high_score) prism_high_score = points;

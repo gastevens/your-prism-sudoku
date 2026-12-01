@@ -342,7 +342,7 @@ def block_end():
     header(page, 'RUN OVER')
     page.text(16, 44, 'THIS PUZZLE RUN ENDED.', 2)
     page.pen.line((8, 56, 151, 56), fill=1)
-    page.text(16, 67, 'BLOCK SCREENS CLEARED', 2)
+    page.text(16, 67, 'CHALLENGES WON', 2)
     page.text(16, 80, 'THIS PUZZLE', 3)
     page.text(16, 96, 'PROFILE BEST', 3)
     page.pen.line((8, 119, 151, 119), fill=1)
@@ -352,12 +352,28 @@ def block_end():
 
 def block_records():
     page = Page('block_records')
-    header(page, 'BLOCK RECORDS')
+    header(page, 'RECORDS')
     page.pen.line((8, 49, 151, 49), fill=1)
-    page.text(16, 57, 'BEST IN ONE PUZZLE', 2)
-    page.text(16, 90, 'TOTAL SCREENS CLEARED', 2)
+    page.text(16, 57, 'MOST CHALLENGES WON', 2)
+    page.text(16, 66, 'IN ONE PUZZLE', 2)
+    page.text(16, 90, 'TOTAL CHALLENGES WON', 2)
     page.pen.line((8, 119, 151, 119), fill=1)
     page.text(16, 132, 'B BACK TO SETUP', 3)
+    return page
+
+
+def submit():
+    page = Page('submit')
+    header(page, 'SUBMIT GRID')
+    page.text(16, 33, 'EMPTY CELLS', 2)
+    page.pen.line((8, 52, 151, 52), fill=1)
+    page.text(16, 62, 'EVERY BOX IS CHECKED.', 3)
+    page.text(16, 76, 'A WRONG OR EMPTY BOX', 3)
+    page.text(16, 88, 'STARTS A CHALLENGE.', 3)
+    page.pen.line((8, 104, 151, 104), fill=1)
+    page.text(16, 114, 'A SUBMIT', 3)
+    page.tint((16, 112, 23, 120), 3)
+    page.text(16, 130, 'B KEEP SOLVING', 2)
     return page
 
 
@@ -382,7 +398,6 @@ def timed_pause():
     page.pen.line((16, 60, 143, 60), fill=1)
     for i, title in enumerate(('RESUME', 'LEVEL SELECT', 'HOW TO PLAY')):
         page.text(35, 66 + 16 * i, title)
-    page.text(8, 115, 'LEVEL SELECT ENDS RUN', 2)
     page.text(8, 131, 'A CHOOSE      B BACK', 3)
     return page
 
@@ -556,7 +571,8 @@ if __name__=='__main__':
     groups={'title':[title()],'books_a':[library(0),library(1)],'books_b':[library(2),library(3)],
             'menus':[guide(),pause(),win(),insane_guide()],
             'profiles':[profiles(),editor(),setup(),block_records()],
-            'trials':[timed_pause(),timed_win(),challenge_notice(),challenge_notice(True),block_end(),ski_notice()]}
+            'trials':[timed_pause(),timed_win(),challenge_notice(),challenge_notice(True),block_end(),ski_notice()],
+            'confirm':[submit()]}
     for bundle,pages in groups.items():
         write_art(pages,bundle)
         if options.preview:

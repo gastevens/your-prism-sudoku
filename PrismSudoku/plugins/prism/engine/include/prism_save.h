@@ -28,12 +28,13 @@ void prism_set_identity(UBYTE slot, const char *name, UBYTE icon) BANKED;
 void prism_set_modes(UBYTE colors, UBYTE timed) BANKED;
 void prism_set_vision(UBYTE vision) BANKED;
 void prism_set_insane(UBYTE insane) BANKED;
-/* Call once per cleared block screen with this attempt's new clear count. */
-void prism_record_block_clear(UWORD run_clears) BANKED;
+/* Call once per won challenge with this attempt's new win count. */
+void prism_record_challenge_win(UWORD run_wins) BANKED;
 void prism_remember_level(UBYTE level) BANKED;
 void prism_restore(UBYTE level, UBYTE *cells, UBYTE *cursor, UBYTE *choice) BANKED;
 void prism_store(UBYTE level, const UBYTE *cells, const UBYTE *givens, UBYTE cursor, UBYTE choice, UBYTE won) BANKED;
-UWORD prism_best(UBYTE level, UBYTE colors) BANKED;
-UBYTE prism_submit_time(UBYTE level, UBYTE colors, UWORD seconds) BANKED;
+/* Sane bests are kept per tile style. Insane keeps one best per puzzle. */
+UWORD prism_best(UBYTE level, UBYTE colors, UBYTE insane) BANKED;
+UBYTE prism_submit_time(UBYTE level, UBYTE colors, UBYTE insane, UWORD seconds) BANKED;
 UWORD prism_run_score(UBYTE level, UWORD seconds) BANKED;
 #endif

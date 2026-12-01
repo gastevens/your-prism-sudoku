@@ -38,3 +38,7 @@ verification/link/*
 !verification/link/*.gif
 !verification/link/*.json
 !verification/link/README.md
+!verification/review/
+verification/review/*
+!verification/review/*.png
+!verification/review/*.json
