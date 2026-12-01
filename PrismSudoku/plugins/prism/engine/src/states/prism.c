@@ -577,6 +577,8 @@ static void random_level(void) {
     UWORD seed = clock_sample() ^ ((UWORD)DIV_REG << 8);
     for (UBYTE i = 0; i < 128; ++i)
         if (i != level && !(prism_status[i] & PRISM_CLEARED)) ++open;
+    /* The puzzle on show is the only one left to clear: stay on it. */
+    if (!open && !(prism_status[level] & PRISM_CLEARED)) { tone(1750, 0x41); return; }
     pick = (UBYTE)(seed % (open ? open : 127u));
     for (UBYTE i = 0; i < 128; ++i) {
         if (i == level || (open && (prism_status[i] & PRISM_CLEARED))) continue;
