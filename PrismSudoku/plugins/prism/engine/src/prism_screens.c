@@ -33,6 +33,7 @@ void prism_load_ski_notice(void) BANKED;
 void prism_load_block_end(void) BANKED;
 void prism_load_block_records(void) BANKED;
 void prism_load_submit(void) BANKED;
+void prism_load_link(void) BANKED;
 
 enum {
     PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA,
@@ -79,6 +80,8 @@ static void show_page(uint8_t page) {
         case PAGE_BLOCK_END: prism_load_block_end(); break;
         case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
         case PAGE_SUBMIT: prism_load_submit(); break;
+        case PAGE_LINK_ROLE: case PAGE_LINK_WAIT: case PAGE_LINK_LOST:
+        case PAGE_LINK_SETTLING: case PAGE_LINK_RESULT: prism_load_link(); break;
         default:
             VBK_REG = 1;
             fill_bkg_rect(0, 0, 20, 18, 0);
@@ -217,7 +220,7 @@ void prism_profiles(UBYTE slot) BANKED {
     }
 }
 
-void prism_editor(const char *name, UBYTE icon, UBYTE field) BANKED {
+void prism_editor(const char *name, UBYTE icon, UBYTE field, UBYTE remove) BANKED {
     UBYTE i, x;
     show_page(PAGE_EDITOR);
     for (i = 0; i < 6; ++i) {
@@ -227,11 +230,12 @@ void prism_editor(const char *name, UBYTE icon, UBYTE field) BANKED {
     }
     avatar(16, 6, icon);
     label(16, 9, field == 6 ? "^" : "", 1, 2);
+    label(1, 17, remove == 2 ? "SELECT AGAIN DELETE" : remove ? "SELECT DELETE" : "", 19, remove == 2 ? 3 : 0);
 }
 
 static const char *tile_style(UBYTE unnumbered) {
     if (prism_vision == PRISM_VISION_GRAYSCALE) return "SYMBOLS";
-    if (prism_vision == PRISM_VISION_ORIGINAL) return unnumbered ? "COLORS" : "NUMBERED";
+    if (prism_vision == PRISM_VISION_ORIGINAL) return unnumbered ? "COLORS" : "NUMBERS";
     return unnumbered ? "WORDS" : "NUMBERS";
 }
 
@@ -243,39 +247,39 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     show_page(PAGE_SETUP);
     avatar(2, 3, prism_icons[prism_active_profile]);
     label(5, 3, prism_names[prism_active_profile], 6, 0);
-    label(1, 5, timed ? "HIGH SCORE" : "CLASSIC SCORE", 13, 0);
-    draw_number(14, 5, timed ? prism_high_score : prism_classic_score, 5);
+    label(1, 5, timed ? "HIGH SCORE" : "CLASSIC SCORE", 14, 0);
+    draw_number(15, 5, timed ? prism_high_score : prism_classic_score, 5);
     for (i = 0; i < 5; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
-    label(2, 7, "A SOLO  RIGHT LINK", 18, 2);
-    label(8, 9, prism_vision == PRISM_VISION_GRAYSCALE ? "SYMBOLS ONLY" : tile_style(unnumbered), 12, 2);
+    label(2, 7, "A SOLO    > LINK", 17, 2);
+    label(8, 9, tile_style(unnumbered), 11, 2);
     label(8, 11, timed ? "TIME ATTACK" : "CLASSIC", 11, 2);
     label(8, 13, displays[prism_vision], 12, 2);
-    label(11, 15, prism_insane ? "INSANE" : "SANE", 6, 2);
+    label(8, 15, prism_insane ? "INSANE" : "SANE", 11, 2);
 }
 
 void prism_link_menu(UBYTE page, UBYTE selection) BANKED {
     show_page(PAGE_LINK_ROLE + page);
-    label(1, 1, "LINK TIME ATTACK", 18, 2);
     if (page == PRISM_MATCH_ROLE) {
-        label(1, 4, "ONE HOST  ONE GUEST", 19, 0);
+        label(1, 3, "HOST ON ONE SYSTEM", 18, 0);
+        label(1, 5, "GUEST ON THE OTHER", 18, 0);
         label(2, 7, selection ? "  HOST" : "> HOST", 16, 2);
         label(2, 9, selection ? "> GUEST" : "  GUEST", 16, 2);
-        label(1, 12, "05:00  MOST SOLVED", 19, 3);
-        label(1, 14, "TIES USE BOX SCORE", 19, 0);
+        label(1, 12, "05:00  MOST SOLVED", 18, 3);
+        label(1, 14, "TIES USE BOX SCORE", 18, 0);
         label(1, 16, "A CHOOSE   B BACK", 18, 0);
     } else if (page == PRISM_MATCH_WAIT) {
-        label(1, 5, selection ? "GUEST READY" : "HOST READY", 18, 3);
-        label(1, 8, selection ? "WAITING FOR HOST" : "WAITING FOR GUEST", 18, 0);
-        label(1, 11, "CONNECT LINK CABLE", 18, 0);
-        label(1, 13, "NEEDS TWO SYSTEMS", 18, 2);
+        label(1, 4, selection ? "GUEST READY" : "HOST READY", 18, 3);
+        label(1, 7, selection ? "WAITING FOR HOST" : "WAITING FOR GUEST", 18, 0);
+        label(1, 10, "CONNECT LINK CABLE", 18, 0);
+        label(1, 12, "NEEDS TWO SYSTEMS", 18, 2);
         label(1, 16, "B BACK", 18, 2);
     } else if (page == PRISM_MATCH_LOST) {
-        label(1, 5, "LINK LOST", 18, 3);
-        label(1, 9, "CHECK THE CABLE", 18, 0);
+        label(1, 4, "LINK LOST", 18, 3);
+        label(1, 7, "CHECK THE CABLE", 18, 0);
         label(1, 16, "B BACK", 18, 2);
     } else {
-        label(1, 5, "TIME UP", 18, 3);
-        label(1, 9, "COMPARING SCORES", 18, 0);
+        label(1, 4, "TIME UP", 18, 3);
+        label(1, 7, "COMPARING SCORES", 18, 0);
     }
 }
 
@@ -283,7 +287,6 @@ void prism_link_result(UBYTE mine, UWORD my_score, UBYTE theirs, UWORD their_sco
     UBYTE win = mine > theirs || (mine == theirs && my_score > their_score);
     UBYTE tie = mine == theirs && my_score == their_score;
     show_page(PAGE_LINK_RESULT);
-    label(1, 1, "LINK TIME ATTACK", 18, 2);
     label(1, 4, tie ? "DRAW" : win ? "YOU WIN" : "YOU LOSE", 18, 3);
     label(1, 7, "       YOU   RIVAL", 18, 0);
     label(1, 9, "SOLVED", 6, 0);
@@ -321,9 +324,9 @@ void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE u
     }
     label(1, 3, reason == PRISM_TIMEOUT ? "TIME RAN OUT" : "GRID HAS ERRORS", 18, 3);
     draw_number(14, 5, unready_boxes, 5);
-    draw_number(14, 6, clears, 5);
-    label(1, 8, unit, 11, 2);
-    draw_number(14, 8, goal, 5);
+    draw_number(14, 7, clears, 5);
+    label(1, 9, unit, 11, 2);
+    draw_number(14, 9, goal, 5);
 }
 
 void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED {
@@ -351,7 +354,7 @@ void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
     label(1, 16, timed || prism_insane ? "A NEW RUN  B SETUP" : "A PLAY     B SETUP", 18, 0);
     if (timed) {
         clock_label(9, 12, best, 1);
-        label(9, 13, tile_style(unnumbered), 10, book + 1);
+        label(9, 13, prism_insane ? "INSANE" : tile_style(unnumbered), 10, book + 1);
     } else {
         label(9, 12, status, 11, book + 1);
         completion_count(9, 13, total, 0);
@@ -403,7 +406,7 @@ void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,
         label(2, 14, "SCORE", 5, 0);
         draw_number(10, 14, prism_classic_score, 5);
     }
-    label(2, 15, level == 127 ? "A LEVEL SELECT" : "A NEXT LEVEL", 14, 2);
+    label(2, 16, level == 127 ? "A LEVEL SELECT" : "A NEXT LEVEL", 14, 2);
     label(2, 17, "B LEVEL SELECT", 14, 0);
 }
 

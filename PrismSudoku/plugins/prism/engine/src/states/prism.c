@@ -24,7 +24,7 @@ static UBYTE screen, guide_return, level, cells[81], givens[81];
 static UBYTE cursor, choice, picking, flash, pause_item, initialized, leave_armed;
 static UBYTE held_direction, repeat_wait, victory_ticks;
 
-static UBYTE slot, setup_row, edit_field, edit_icon, clock_arm;
+static UBYTE slot, setup_row, edit_field, edit_icon, edit_remove, clock_arm;
 static char edit_name[7];
 static UWORD elapsed, last_tick, challenge_clears;
 static UWORD challenge_rng, challenge_seed;
@@ -419,6 +419,12 @@ static void open_profile(void) {
     setup();
 }
 
+static UBYTE can_delete(void) {
+    UBYTE used = 0;
+    for (UBYTE i = 0; i < PRISM_PROFILES; i++) used += prism_profile_used[i];
+    return prism_profile_used[slot] && used > 1;
+}
+
 static void start_editor(void) {
     const char *name = prism_profile_used[slot] ? (const char *)prism_names[slot] : "PLAYER";
     memset(edit_name, ' ', 6);
@@ -426,8 +432,9 @@ static void start_editor(void) {
     edit_name[6] = 0;
     edit_icon = prism_profile_used[slot] ? prism_icons[slot] : slot;
     edit_field = 0;
+    edit_remove = can_delete();
     screen = EDITOR;
-    prism_editor(edit_name, edit_icon, edit_field);
+    prism_editor(edit_name, edit_icon, edit_field, edit_remove);
 }
 
 static void update_profiles(UBYTE dir) {
@@ -444,6 +451,17 @@ static void update_profiles(UBYTE dir) {
 
 static void update_editor(UBYTE dir) {
     if (INPUT_B_PRESSED) { profiles(); return; }
+    if (INPUT_SELECT_PRESSED && edit_remove) {
+        if (edit_remove == 2 && prism_delete_profile(slot)) {
+            tone(1120, 0x62);
+            profiles();
+            return;
+        }
+        edit_remove = 2;
+        prism_editor(edit_name, edit_icon, edit_field, edit_remove);
+        return;
+    }
+    if (edit_remove == 2 && (dir || INPUT_A_PRESSED || INPUT_START_PRESSED)) edit_remove = 1;
     if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
         UBYTE end = 6;
         while (end && edit_name[end - 1] == ' ') --end;
@@ -464,7 +482,7 @@ static void update_editor(UBYTE dir) {
             edit_name[edit_field] = ch;
         }
     } else return;
-    prism_editor(edit_name, edit_icon, edit_field);
+    prism_editor(edit_name, edit_icon, edit_field, edit_remove);
 }
 
 static void update_setup(UBYTE dir) {

@@ -25,6 +25,8 @@ extern uint32_t prism_blocks_total;
 UBYTE prism_save_init(void) BANKED;
 UBYTE prism_select_profile(UBYTE slot) BANKED;
 void prism_set_identity(UBYTE slot, const char *name, UBYTE icon) BANKED;
+/* Deletes a saved profile unless it is the only one. Returns 1 on success. */
+UBYTE prism_delete_profile(UBYTE slot) BANKED;
 void prism_set_modes(UBYTE colors, UBYTE timed) BANKED;
 void prism_set_vision(UBYTE vision) BANKED;
 void prism_set_insane(UBYTE insane) BANKED;

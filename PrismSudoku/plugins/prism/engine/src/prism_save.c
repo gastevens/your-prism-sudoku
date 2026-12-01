@@ -316,7 +316,11 @@ UBYTE prism_save_init(void) BANKED {
             for (UBYTE i = 0; i < PRISM_NAME_LENGTH; i++) prism_names[slot][i] = rec[5+i];
         }
     }
-    if (!prism_profile_used[active]) active = 0;
+    if (!prism_profile_used[active]) {
+        active = 0;
+        while (active + 1u < PRISM_PROFILES && !prism_profile_used[active]) ++active;
+        if (!prism_profile_used[active]) active = 0;
+    }
     load_active(active);
     close_ram();
     return last_level[active];
@@ -354,6 +358,30 @@ void prism_set_identity(UBYTE slot, const char *name, UBYTE icon) BANKED {
     save_profile(slot);
     prism_profile_used[slot] = 1;
     close_ram();
+}
+
+UBYTE prism_delete_profile(UBYTE slot) BANKED {
+    UBYTE other = PRISM_PROFILES;
+    if (slot >= PRISM_PROFILES || !prism_profile_used[slot]) return 0;
+    for (UBYTE i = 0; i < PRISM_PROFILES; i++)
+        if (i != slot && prism_profile_used[i]) { other = i; break; }
+    if (other == PRISM_PROFILES) return 0;
+    ENABLE_RAM;
+    /* Move the active pointer away first, then retire the profile record
+       before its puzzles. A torn delete leaves an unlisted, unused bank. */
+    if (slot == prism_active_profile) {
+        save_active(other);
+        load_active(other);
+    }
+    SWITCH_RAM(PROFILE_BANK(slot));
+    PRISM_WRITE(PRISM_SRAM(PROFILE_A), 0);
+    PRISM_WRITE(PRISM_SRAM(PROFILE_A + SECOND_COPY), 0);
+    clear_records();
+    prism_profile_used[slot] = 0;
+    memset(prism_names[slot], 0, PRISM_NAME_LENGTH + 1);
+    prism_icons[slot] = last_level[slot] = modes[slot] = 0;
+    close_ram();
+    return 1;
 }
 
 static void store_modes(UBYTE flags) {

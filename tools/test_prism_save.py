@@ -61,6 +61,7 @@ int interrupt_after(int writes, int action) {
             case 9: prism_set_insane(1); break;
             case 10: prism_record_challenge_win(2); break;
             case 11: prism_store(73, cells, givens, 4, 9, 1); break;
+            case 12: prism_delete_profile(0); break;
             default: assert(0);
         }
     }
@@ -110,7 +111,7 @@ class SaveTest(unittest.TestCase):
         cls.icons = (Byte * 4).in_dll(cls.api, "prism_icons")
         for fname, kind in (("prism_best", Word), ("prism_run_score", Word),
                             ("prism_save_init", Byte), ("prism_select_profile", Byte),
-                            ("prism_submit_time", Byte)):
+                            ("prism_submit_time", Byte), ("prism_delete_profile", Byte)):
             getattr(cls.api, fname).restype = kind
 
     @classmethod
@@ -374,6 +375,37 @@ class SaveTest(unittest.TestCase):
         self.cut_at_every_byte(11, clear)
         self.api.prism_store(73, invalid, Grid(), 0, 5, 1)
         self.assertEqual(self.var("classic_score", Word), 300)
+
+    def test_delete_profile(self):
+        self.api.prism_save_init()
+        # The only profile cannot be deleted.
+        self.assertEqual(self.api.prism_delete_profile(0), 0)
+        self.assertEqual(list(self.used), [1, 0, 0, 0])
+        self.assertEqual(self.api.prism_submit_time(73, 1, 0, 50), 1)
+        self.api.prism_set_identity(1, b"NORTH", 5)
+        self.assertEqual(self.api.prism_delete_profile(2), 0)
+        original = bytes(self.ram)
+        def deleted(_):
+            self.assertIn(list(self.used), ([1, 1, 0, 0], [0, 1, 0, 0]))
+            self.assertEqual(self.names[1].value, b"NORTH")
+            if self.used[0]:
+                self.assertEqual(self.names[0].value, b"PLAYER")
+            else:
+                self.assertEqual(self.var("active_profile"), 1)
+        self.cut_at_every_byte(12, deleted)
+        ct.memmove(self.ram, original, len(original))
+        self.api.prism_save_init()
+        self.assertEqual(self.var("active_profile"), 0)
+        self.assertEqual(self.api.prism_delete_profile(0), 1)
+        self.assertEqual(self.var("active_profile"), 1)
+        self.api.prism_save_init()
+        self.assertEqual(list(self.used), [0, 1, 0, 0])
+        self.assertEqual(self.var("active_profile"), 1)
+        # A new profile in the freed slot starts without the old records.
+        self.api.prism_set_identity(0, b"OPAL", 2)
+        self.api.prism_select_profile(0)
+        self.assertEqual(self.api.prism_best(73, 1, 0), 0)
+        self.assertEqual(self.var("total"), 0)
 
     def test_torn_profile_changes(self):
         self.api.prism_save_init()

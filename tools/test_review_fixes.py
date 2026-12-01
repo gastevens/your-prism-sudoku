@@ -51,7 +51,7 @@ def exercise(p):
     p.menu("down")
     p.menu("down")
     p.menu("right")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     for _ in range(4):
         p.menu("up")
     p.menu("start")
@@ -112,7 +112,7 @@ def exercise(p):
     for _ in range(4):
         p.menu("down")
     p.menu("right")
-    p.label(11, 15, "SANE")
+    p.label(8, 15, "SANE")
     for _ in range(4):
         p.menu("up")
     p.menu("start")

@@ -83,10 +83,10 @@ def pick_challenge(p, kind, timeout_frames=0):
             p.wait(timeout_frames)
         else:
             submit(p)
-        if has_label(p, 1, 8, kind):
+        if has_label(p, 1, 9, kind):
             return
         labels = ("LINE GOAL", "SAFE GOAL", "METER GOAL")
-        require(any(has_label(p, 1, 8, label) for label in labels if label != kind),
+        require(any(has_label(p, 1, 9, label) for label in labels if label != kind),
                 "Challenge notice has an unknown goal")
     raise AssertionError(f"Did not reach {kind} through 64 different input timings")
 
@@ -95,17 +95,15 @@ def challenge(p, reason, stage, boxes, target, timeout_frames=0):
     pick_challenge(p, "LINE GOAL", timeout_frames)
     p.label(1, 3, reason)
     p.label(14, 5, str(boxes))
-    p.label(14, 6, str(stage - 1))
-    p.label(14, 8, str(target))
+    p.label(14, 7, str(stage - 1))
+    p.label(14, 9, str(target))
     p.menu("a")
     p.label(12, 0, "ROUND")
     p.label(12, 1, str(stage))
     p.label(12, 3, "LINES")
-    p.label(12, 4, "0")
-    p.label(12, 5, "GOAL")
-    p.label(12, 6, str(target))
-    p.label(12, 7, "SCORE")
-    p.label(12, 8, "0")
+    p.label(12, 4, f"0/{target}")
+    p.label(12, 6, "SCORE")
+    p.label(12, 7, "0")
 
 
 def fall_interval(p):
@@ -161,14 +159,13 @@ def timer_and_lights(p, grid, duration, seconds_to_watch, expected_pulses):
 
 def winning_drop(p, lines, score, capture=False):
     p.press("up")
-    p.label(12, 4, str(lines))
-    p.label(12, 6, str(lines))
-    p.label(12, 8, str(score))
+    p.label(12, 4, f"{lines}/{lines}")
+    p.label(12, 7, str(score))
     p.label(12, 9, "CLEARED")
     # Line count and points remain readable after the full row disappears.
     p.wait(35)
-    p.label(12, 4, str(lines))
-    p.label(12, 8, str(score))
+    p.label(12, 4, f"{lines}/")
+    p.label(12, 7, str(score))
     if capture:
         p.picture("block-score")
     p.wait(55)
@@ -189,7 +186,7 @@ def fill(p, puzzle, entries):
 def restart_insane(p, board):
     p.returning()
     p.menu("a")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     p.menu("start")
     p.open_level(board)
     expect_grid(p, board)
@@ -215,8 +212,8 @@ def mine_notice(p, reason, boxes, previous, target, timeout_frames=0):
     pick_challenge(p, "SAFE GOAL", timeout_frames)
     p.label(1, 3, reason)
     p.label(14, 5, str(boxes))
-    p.label(14, 6, str(previous))
-    p.label(14, 8, str(target))
+    p.label(14, 7, str(previous))
+    p.label(14, 9, str(target))
     # A delayed confirmation must still open the announced minigame.
     p.wait(83)
     p.menu("a")
@@ -294,7 +291,7 @@ def exercise_mines(p, board, wrong):
     records(p, 0, 0)
     p.menu("up")
     p.menu("right")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     p.menu("start")
     p.open_level(board)
     edited = board.copy()
@@ -381,7 +378,7 @@ def sample_challenges(p):
         if delay:
             p.wait(delay)
         submit(p)
-        matches = [name for label, name in labels.items() if has_label(p, 1, 8, label)]
+        matches = [name for label, name in labels.items() if has_label(p, 1, 9, label)]
         require(len(matches) == 1, f"Expected one visible challenge notice, found {matches}")
         counts[matches[0]] += 1
     p.restore_checkpoint(before)
@@ -393,8 +390,8 @@ def ski_notice(p, reason, boxes, previous, target, timeout_frames=0):
     pick_challenge(p, "METER GOAL", timeout_frames)
     p.label(1, 3, reason)
     p.label(14, 5, str(boxes))
-    p.label(14, 6, str(previous))
-    p.label(14, 8, str(target))
+    p.label(14, 7, str(previous))
+    p.label(14, 9, str(target))
     p.wait(56)
     p.press("a", 0)
     for _ in range(50):
@@ -404,6 +401,14 @@ def ski_notice(p, reason, boxes, previous, target, timeout_frames=0):
     p.label(1, 0, "PRISM SKI")
     p.label(1, 1, f"000/{target:03}M")
     p.label(14, 1, "GLIDE")
+    # A short READY beat precedes the run, then the controls appear.
+    p.label(1, 16, "READY")
+    for _ in range(80):
+        if has_label(p, 1, 16, "<> STEER"):
+            break
+        p.wait(1)
+    p.label(1, 16, "<> STEER  DN TUCK")
+    p.label(1, 1, f"000/{target:03}M")
 
 
 def ski_distance(p):
@@ -580,7 +585,7 @@ def exercise(p):
 
     p.menu("start")
     p.menu("a")
-    p.label(11, 15, "SANE")
+    p.label(8, 15, "SANE")
     records(p, 0, 0)
     p.menu("start")
     p.open_level(board)
@@ -595,7 +600,7 @@ def exercise(p):
     p.menu("b")
     p.menu("up")
     p.menu("right")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     p.picture("insane-setup")
     p.menu("start")
     p.open_level(board)
@@ -605,10 +610,10 @@ def exercise(p):
     p.press("right")
     p.press("up")
     p.label(12, 4, "0")
-    p.label(12, 8, "5")
+    p.label(12, 7, "5")
     p.press("up")
     p.label(12, 4, "0")
-    p.label(12, 8, "10")
+    p.label(12, 7, "10")
     restart_insane(p, board)
 
     # A wrong digit and a blank in the same box together count once. An
@@ -638,7 +643,7 @@ def exercise(p):
     require(second_interval < first_interval, "Second round gravity did not speed up")
     p.menu("up")
     p.label(12, 4, "1")
-    p.label(12, 8, "105")
+    p.label(12, 7, "105")
     winning_drop(p, lines=2, score=210)
     pulses_second = timer_and_lights(p, wrong, 105, 101, [15, 30, 45, 60, 75, 90])
     # Change the grid after a clear. Timeout must count current boxes afresh.
@@ -659,7 +664,7 @@ def exercise(p):
     records(p, 2, 2)
     p.returning()
     p.menu("a")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     records(p, 2, 2)
 
     # Finish the grid during a separate attempt and deliberately let it expire
@@ -689,7 +694,7 @@ def exercise(p):
     p.menu("b")
     p.menu("up")
     p.menu("left")
-    p.label(11, 15, "SANE")
+    p.label(8, 15, "SANE")
     p.menu("start")
     p.open_level(board)
     expect_grid(p, sane)
@@ -699,7 +704,7 @@ def exercise(p):
     p.menu("down")
     p.menu("a")
     p.menu("start")
-    p.label(11, 15, "SANE")
+    p.label(8, 15, "SANE")
     records(p, 0, 0)
     p.menu("b")
     p.menu("up")

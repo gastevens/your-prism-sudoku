@@ -139,6 +139,26 @@ static void write_number(UBYTE y, UWORD value) {
     set_bkg_tiles(12, y, 5u - i, 1, ids + i);
 }
 
+/* LINES shows progress as cleared/goal on one row. */
+static void write_progress(void) {
+    UBYTE ids[12], n = 0, i;
+    UWORD values[2];
+    values[0] = blocks.lines;
+    values[1] = blocks.line_goal;
+    for (UBYTE v = 0; v < 2; ++v) {
+        UBYTE digits[5], d = 0;
+        UWORD value = values[v];
+        do {
+            digits[d++] = FONT + 1u + value % 10u;
+            value /= 10u;
+        } while (value);
+        while (d) ids[n++] = digits[--d];
+        if (!v) ids[n++] = FONT + 37u;
+    }
+    for (i = n; i < 8u; ++i) ids[i] = BLANK;
+    set_bkg_tiles(12, 4, 8, 1, ids);
+}
+
 static void draw_next(void) {
     UBYTE tile[8] = { 0 };
     const UBYTE *shape = shapes[blocks.next_piece];
@@ -190,10 +210,10 @@ static UBYTE lock_piece(void) {
     draw_well(0);
     UBYTE lines = clear_lines();
     blocks.score = add_saturated(blocks.score, 5u + bonus[lines]);
-    write_number(8, blocks.score);
+    write_number(7, blocks.score);
     if (lines) {
         blocks.lines = add_saturated(blocks.lines, lines);
-        write_number(4, blocks.lines);
+        write_progress();
         if (blocks.lines >= blocks.line_goal) {
             blocks.clear_hold = LOCKED_ROW_FRAMES + CLEARED_WELL_FRAMES;
             fill_bkg_rect(12, 9, 8, 8, BLANK);
@@ -269,17 +289,15 @@ void prism_blocks_open(UWORD cleared, UBYTE vision, UBYTE unready_boxes) BANKED 
     write_text(1, 0, "BLOCK RUN");
     write_text(12, 0, "ROUND");
     write_text(12, 3, "LINES");
-    write_text(12, 5, "GOAL");
-    write_text(12, 7, "SCORE");
+    write_text(12, 6, "SCORE");
     write_text(12, 9, "NEXT");
     write_text(12, 13, "<> MOVE");
     write_text(12, 14, "A/B TURN");
     write_text(12, 15, "DN SOFT");
     write_text(12, 16, "UP DROP");
     write_number(1, cleared == 65535u ? cleared : cleared + 1u);
-    write_number(4, blocks.lines);
-    write_number(6, blocks.line_goal);
-    write_number(8, blocks.score);
+    write_progress();
+    write_number(7, blocks.score);
     draw_next();
     memset(blocks.dirty, 1, sizeof(blocks.dirty));
     draw_well(1);

@@ -6,6 +6,6 @@
   "sane_best_untouched": true,
   "leave_needs_second_press": true,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "e87adb72f416ab16ad4dec7ebaaea98588be9818cf33aab1d64dbecae97017a5",
+  "sha256": "ae710aa7ecbec37125d65f6eae22f7df80a58f4b627ce474e952af6b72d07930",
   "result": "passed"
 }
