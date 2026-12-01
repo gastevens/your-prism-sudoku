@@ -1,0 +1,18 @@
+{
+  "random_puzzle_from_level_1": 105,
+  "notes_shown": [
+    1,
+    3
+  ],
+  "placement_cleared_peer_note": 3,
+  "undo_restored_empty_cell": true,
+  "erase_kept_notes_cleared": true,
+  "restart_cleared_saved_grid": true,
+  "notes_survived_block_run": [
+    1,
+    9
+  ],
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "778d4cb38883174e0cdf7d6d51008d454648cbd58dcda81d876340895ae74cba",
+  "result": "passed"
+}

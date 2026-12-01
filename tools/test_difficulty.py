@@ -49,8 +49,8 @@ def expect_grid(p, grid):
 
 def records(p, best, lifetime):
     p.menu("select")
-    p.label(2, 9, str(best))
-    p.label(2, 13, str(lifetime))
+    p.label(15, 7, str(best))
+    p.label(2, 10, str(lifetime))
     p.menu("b")
 
 
@@ -60,6 +60,12 @@ def has_label(p, x, y, label):
     except AssertionError:
         return False
     return True
+
+
+def submit(p):
+    # Select opens a confirmation page first. A submits the grid.
+    p.menu("select")
+    p.menu("a")
 
 
 def pick_challenge(p, kind, timeout_frames=0):
@@ -76,11 +82,11 @@ def pick_challenge(p, kind, timeout_frames=0):
             p.menu("b")
             p.wait(timeout_frames)
         else:
-            p.menu("select")
-        if has_label(p, 1, 8, kind):
+            submit(p)
+        if has_label(p, 1, 9, kind):
             return
         labels = ("LINE GOAL", "SAFE GOAL", "METER GOAL")
-        require(any(has_label(p, 1, 8, label) for label in labels if label != kind),
+        require(any(has_label(p, 1, 9, label) for label in labels if label != kind),
                 "Challenge notice has an unknown goal")
     raise AssertionError(f"Did not reach {kind} through 64 different input timings")
 
@@ -89,17 +95,15 @@ def challenge(p, reason, stage, boxes, target, timeout_frames=0):
     pick_challenge(p, "LINE GOAL", timeout_frames)
     p.label(1, 3, reason)
     p.label(14, 5, str(boxes))
-    p.label(14, 6, str(stage - 1))
-    p.label(14, 8, str(target))
+    p.label(14, 7, str(stage - 1))
+    p.label(14, 9, str(target))
     p.menu("a")
     p.label(12, 0, "ROUND")
     p.label(12, 1, str(stage))
     p.label(12, 3, "LINES")
-    p.label(12, 4, "0")
-    p.label(12, 5, "GOAL")
-    p.label(12, 6, str(target))
-    p.label(12, 7, "SCORE")
-    p.label(12, 8, "0")
+    p.label(12, 4, f"0/{target}")
+    p.label(12, 6, "SCORE")
+    p.label(12, 7, "0")
 
 
 def fall_interval(p):
@@ -155,14 +159,13 @@ def timer_and_lights(p, grid, duration, seconds_to_watch, expected_pulses):
 
 def winning_drop(p, lines, score, capture=False):
     p.press("up")
-    p.label(12, 4, str(lines))
-    p.label(12, 6, str(lines))
-    p.label(12, 8, str(score))
+    p.label(12, 4, f"{lines}/{lines}")
+    p.label(12, 7, str(score))
     p.label(12, 9, "CLEARED")
     # Line count and points remain readable after the full row disappears.
     p.wait(35)
-    p.label(12, 4, str(lines))
-    p.label(12, 8, str(score))
+    p.label(12, 4, f"{lines}/")
+    p.label(12, 7, str(score))
     if capture:
         p.picture("block-score")
     p.wait(55)
@@ -183,7 +186,7 @@ def fill(p, puzzle, entries):
 def restart_insane(p, board):
     p.returning()
     p.menu("a")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     p.menu("start")
     p.open_level(board)
     expect_grid(p, board)
@@ -209,8 +212,8 @@ def mine_notice(p, reason, boxes, previous, target, timeout_frames=0):
     pick_challenge(p, "SAFE GOAL", timeout_frames)
     p.label(1, 3, reason)
     p.label(14, 5, str(boxes))
-    p.label(14, 6, str(previous))
-    p.label(14, 8, str(target))
+    p.label(14, 7, str(previous))
+    p.label(14, 9, str(target))
     # A delayed confirmation must still open the announced minigame.
     p.wait(83)
     p.menu("a")
@@ -288,7 +291,7 @@ def exercise_mines(p, board, wrong):
     records(p, 0, 0)
     p.menu("up")
     p.menu("right")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     p.menu("start")
     p.open_level(board)
     edited = board.copy()
@@ -320,10 +323,10 @@ def exercise_mines(p, board, wrong):
     p.label(1, 4, "YOU HIT A MINE")
     p.menu("a")
     p.menu("b")
-    records(p, 1, 1)
+    records(p, 2, 2)
     p.returning()
     p.menu("a")
-    records(p, 1, 1)
+    records(p, 2, 2)
 
     # Open another real field under Grayscale and distinguish the clue faces,
     # cursor and flag by their pixel patterns. The same scorer must start at 0.
@@ -374,8 +377,8 @@ def sample_challenges(p):
         p.restore_checkpoint(before)
         if delay:
             p.wait(delay)
-        p.menu("select")
-        matches = [name for label, name in labels.items() if has_label(p, 1, 8, label)]
+        submit(p)
+        matches = [name for label, name in labels.items() if has_label(p, 1, 9, label)]
         require(len(matches) == 1, f"Expected one visible challenge notice, found {matches}")
         counts[matches[0]] += 1
     p.restore_checkpoint(before)
@@ -387,8 +390,8 @@ def ski_notice(p, reason, boxes, previous, target, timeout_frames=0):
     pick_challenge(p, "METER GOAL", timeout_frames)
     p.label(1, 3, reason)
     p.label(14, 5, str(boxes))
-    p.label(14, 6, str(previous))
-    p.label(14, 8, str(target))
+    p.label(14, 7, str(previous))
+    p.label(14, 9, str(target))
     p.wait(56)
     p.press("a", 0)
     for _ in range(50):
@@ -398,6 +401,14 @@ def ski_notice(p, reason, boxes, previous, target, timeout_frames=0):
     p.label(1, 0, "PRISM SKI")
     p.label(1, 1, f"000/{target:03}M")
     p.label(14, 1, "GLIDE")
+    # A short READY beat precedes the run, then the controls appear.
+    p.label(1, 16, "READY")
+    for _ in range(80):
+        if has_label(p, 1, 16, "<> STEER"):
+            break
+        p.wait(1)
+    p.label(1, 16, "<> STEER  DN TUCK")
+    p.label(1, 1, f"000/{target:03}M")
 
 
 def ski_distance(p):
@@ -503,7 +514,7 @@ def exercise_ski(p, board, wrong):
     p.label(1, 4, "YOU HIT A TREE")
     p.menu("a")
     p.menu("b")
-    records(p, 1, 1)
+    records(p, 7, 9)
     p.menu("up")
     p.menu("up")
     p.menu("right")
@@ -538,10 +549,10 @@ def exercise_ski(p, board, wrong):
     p.label(1, 4, "YOU HIT A TREE")
     p.menu("a")
     p.menu("b")
-    records(p, 1, 1)
+    records(p, 7, 11)
     p.returning()
     p.menu("a")
-    records(p, 1, 1)
+    records(p, 7, 11)
     return {
         "90_submit_timings": counts,
         "nine_box_opening_goal_m": 450,
@@ -554,7 +565,7 @@ def exercise_ski(p, board, wrong):
         "one_box_ski_goal_after_two_clears_on_timeout_m": 100,
         "grayscale_ski_goal_after_six_clears_m": 600,
         "tree_crash_ended_attempt": True,
-        "persisted_block_best_and_lifetime": [1, 1],
+        "persisted_challenge_best_and_lifetime": [7, 11],
     }
 
 
@@ -574,7 +585,7 @@ def exercise(p):
 
     p.menu("start")
     p.menu("a")
-    p.label(11, 15, "SANE")
+    p.label(8, 15, "SANE")
     records(p, 0, 0)
     p.menu("start")
     p.open_level(board)
@@ -589,7 +600,7 @@ def exercise(p):
     p.menu("b")
     p.menu("up")
     p.menu("right")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     p.picture("insane-setup")
     p.menu("start")
     p.open_level(board)
@@ -599,10 +610,10 @@ def exercise(p):
     p.press("right")
     p.press("up")
     p.label(12, 4, "0")
-    p.label(12, 8, "5")
+    p.label(12, 7, "5")
     p.press("up")
     p.label(12, 4, "0")
-    p.label(12, 8, "10")
+    p.label(12, 7, "10")
     restart_insane(p, board)
 
     # A wrong digit and a blank in the same box together count once. An
@@ -632,7 +643,7 @@ def exercise(p):
     require(second_interval < first_interval, "Second round gravity did not speed up")
     p.menu("up")
     p.label(12, 4, "1")
-    p.label(12, 8, "105")
+    p.label(12, 7, "105")
     winning_drop(p, lines=2, score=210)
     pulses_second = timer_and_lights(p, wrong, 105, 101, [15, 30, 45, 60, 75, 90])
     # Change the grid after a clear. Timeout must count current boxes afresh.
@@ -653,7 +664,7 @@ def exercise(p):
     records(p, 2, 2)
     p.returning()
     p.menu("a")
-    p.label(11, 15, "INSANE")
+    p.label(8, 15, "INSANE")
     records(p, 2, 2)
 
     # Finish the grid during a separate attempt and deliberately let it expire
@@ -670,22 +681,20 @@ def exercise(p):
         Console.select_digit(p, answer[cell])
         p.press("a")
     expect_grid(p, answer)
-    challenge(p, "TIME RAN OUT", 2, boxes=0, target=1, timeout_frames=122 * 60)
-    winning_drop(p, lines=1, score=105)
-    expect_grid(p, answer)
-    p.menu("select")
+    # A correct grid wins when the countdown ends, without a Select press.
+    p.wait(122 * 60)
     p.label(10, 12, "001/128")
     p.label(10, 14, "100")
     p.menu("b")
     p.menu("b")
     p.menu("select")
-    p.label(2, 9, "2")
-    p.label(2, 13, "4")
+    p.label(15, 7, "2")
+    p.label(2, 10, "3")
     p.picture("block-records")
     p.menu("b")
     p.menu("up")
     p.menu("left")
-    p.label(11, 15, "SANE")
+    p.label(8, 15, "SANE")
     p.menu("start")
     p.open_level(board)
     expect_grid(p, sane)
@@ -695,12 +704,12 @@ def exercise(p):
     p.menu("down")
     p.menu("a")
     p.menu("start")
-    p.label(11, 15, "SANE")
+    p.label(8, 15, "SANE")
     records(p, 0, 0)
     p.menu("b")
     p.menu("up")
     p.menu("a")
-    records(p, 2, 4)
+    records(p, 2, 3)
     mines_result = exercise_mines(p, board, wrong)
     ski_result = exercise_ski(p, board, wrong)
     return {
@@ -708,14 +717,14 @@ def exercise(p):
         "minesweeper": mines_result,
         "sane_rejected_duplicate": True,
         "insane_accepted_wrong_full_grid": True,
-        "correct_grid_won_only_on_submit": True,
+        "correct_grid_won_on_submit_or_timeout": True,
         "first_run_line_goals_seen": [9, 2, 1],
         "within_box_swap_charged_once": True,
         "duplicate_and_blank_in_same_box_charged_once": True,
         "locked_without_clearing": {"points": 10, "lines": 0},
         "consecutive_run_box_counts": [1, 1, 2],
         "consecutive_run_line_goals": [1, 2, 4],
-        "solved_unsubmitted_timeout": {"boxes": 0, "modifier": 1, "lines": 1},
+        "solved_unsubmitted_timeout_won": True,
         "winning_scores_displayed_before_sudoku": [105, 210],
         "measured_gravity_frames_per_row": [first_interval, second_interval],
         "timed_grid_retained_after_each_challenge": True,

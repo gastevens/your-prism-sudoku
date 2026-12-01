@@ -16,7 +16,7 @@
       "include/prism_screens.h", "include/prism_face.h", "include/prism_page.h",
       "src/prism_screens.c", "src/prism_art_title.c", "src/prism_art_books_a.c",
       "src/prism_art_books_b.c", "src/prism_art_menus.c",
-      "src/prism_art_profiles.c", "src/prism_art_trials.c",
+      "src/prism_art_profiles.c", "src/prism_art_trials.c", "src/prism_art_confirm.c",
       "include/prism_save.h", "src/prism_save.c",
       "include/prism_transition.h", "src/prism_transition.c",
       "include/prism_pack.h", "src/prism_pack.c", "src/prism_levels.h"

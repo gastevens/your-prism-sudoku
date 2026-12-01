@@ -13,7 +13,7 @@
 #define ski prism_render.ski
 
 enum { LANES = 7, FIELD_X = 3, FIELD_Y = 3, FIELD_W = 14, FIELD_H = 13,
-       RIDER_Y = 40, GATE_SPACING = 28, RESULT_FRAMES = 75 };
+       RIDER_Y = 40, GATE_SPACING = 28, RESULT_FRAMES = 75, READY_FRAMES = 45 };
 enum { SNOW, RIPPLE, WIND, LEFT_BANK, RIGHT_BANK, TRACK_L, TRACK_R, RULE,
        TREE, HALF_TREE = TREE + 4, GLIDE = HALF_TREE + 6, TUCK = GLIDE + 4,
        CRASH = TUCK + 4, FONT = CRASH + 4 };
@@ -123,6 +123,8 @@ static void label(UBYTE x, UBYTE y, const char *s) {
         char c = *s++;
         if (c >= 'A' && c <= 'Z') ids[n++] = FONT + 11u + (c - 'A');
         else if (c == '/') ids[n++] = FONT + 37u;
+        else if (c == '<') ids[n++] = FONT + 38u;
+        else if (c == '>') ids[n++] = FONT + 39u;
         else ids[n++] = SNOW;
     }
     set_bkg_tiles(x, y, n, 1, ids);
@@ -234,7 +236,9 @@ void prism_ski_open(UWORD goal, UBYTE vision, UWORD seed) BANKED {
     label(8, 1, "M");
     write_distance();
     write_speed();
-    label(1, 16, "L/R STEER  DN TUCK");
+    /* A short READY beat lets the player see the first trees. */
+    label(1, 16, "READY");
+    ski.hold = READY_FRAMES;
     draw_slope();
 }
 
@@ -258,6 +262,15 @@ static void advance_meter(void) {
 
 UBYTE prism_ski_tick(UBYTE held, UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
     (void)pressed;
+    if (ski.outcome == PRISM_SKI_PLAYING && ski.hold) {
+        if (ticks < ski.hold) {
+            ski.hold -= (UBYTE)ticks;
+            return PRISM_SKI_PLAYING;
+        }
+        ski.hold = 0;
+        label(1, 16, "<> STEER  DN TUCK");
+        return PRISM_SKI_PLAYING;
+    }
     if (ski.outcome != PRISM_SKI_PLAYING) {
         if (ticks >= ski.hold) return ski.outcome;
         ski.hold -= (UBYTE)ticks;

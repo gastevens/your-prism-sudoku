@@ -15,9 +15,9 @@ def open_default_profile(console, expected_score):
     console.label(6, 5, "PLAYER")
     console.press("a", 45)
     console.label(5, 3, "PLAYER")
-    console.label(8, 9, "NUMBERED")
+    console.label(8, 9, "NUMBERS")
     console.label(8, 11, "CLASSIC")
-    console.label(14, 5, str(expected_score))
+    console.label(15, 5, str(expected_score))
     console.press("a", 45)
 
 

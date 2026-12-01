@@ -11,16 +11,16 @@
       "tuck": 19
     },
     "consecutive_readable_distance_frames": 100,
-    "steering_inputs_to_win": 6,
+    "steering_inputs_to_win": 7,
     "finish_distance_m": 450,
     "timed_sudoku_retained_player_entry_after_ski_win": true,
     "one_box_minesweeper_goal_after_ski": 5,
     "one_box_ski_goal_after_two_clears_on_timeout_m": 100,
     "grayscale_ski_goal_after_six_clears_m": 600,
     "tree_crash_ended_attempt": true,
-    "persisted_block_best_and_lifetime": [
-      1,
-      1
+    "persisted_challenge_best_and_lifetime": [
+      7,
+      11
     ]
   },
   "minesweeper": {
@@ -29,8 +29,8 @@
       "goal": 27,
       "free_open_cells": 4,
       "initial_score": 0,
-      "first_cascade": 16,
-      "winning_count": 27
+      "first_cascade": 58,
+      "winning_count": 58
     },
     "flag_protected_covered_cell": true,
     "timed_sudoku_retained_player_entry_after_mine_win": true,
@@ -66,7 +66,7 @@
   },
   "sane_rejected_duplicate": true,
   "insane_accepted_wrong_full_grid": true,
-  "correct_grid_won_only_on_submit": true,
+  "correct_grid_won_on_submit_or_timeout": true,
   "first_run_line_goals_seen": [
     9,
     2,
@@ -88,11 +88,7 @@
     2,
     4
   ],
-  "solved_unsubmitted_timeout": {
-    "boxes": 0,
-    "modifier": 1,
-    "lines": 1
-  },
+  "solved_unsubmitted_timeout_won": true,
   "winning_scores_displayed_before_sudoku": [
     105,
     210
@@ -137,6 +133,6 @@
   ],
   "sane_partial_preserved_after_insane_win": true,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "0bd66a21bd323daff5be0230f6e0816afb0d62467901275f0ba881846c01c98f",
+  "sha256": "778d4cb38883174e0cdf7d6d51008d454648cbd58dcda81d876340895ae74cba",
   "result": "passed"
 }

@@ -5,7 +5,8 @@
 
 void prism_title(void) BANKED;
 void prism_profiles(UBYTE slot) BANKED;
-void prism_editor(const char *name, UBYTE icon, UBYTE field) BANKED;
+/* remove: 0 when the profile cannot be deleted, 1 offers it, 2 is armed. */
+void prism_editor(const char *name, UBYTE icon, UBYTE field, UBYTE remove) BANKED;
 void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED;
 enum { PRISM_MATCH_ROLE, PRISM_MATCH_WAIT, PRISM_MATCH_LOST, PRISM_MATCH_SETTLING };
 void prism_link_menu(UBYTE page, UBYTE selection) BANKED;
@@ -14,11 +15,15 @@ void prism_block_records(void) BANKED;
 enum { PRISM_GRID_ERROR, PRISM_TIMEOUT };
 enum { PRISM_CHALLENGE_MINES, PRISM_CHALLENGE_BLOCKS, PRISM_CHALLENGE_SKI, PRISM_CHALLENGE_COUNT };
 void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE unready_boxes) BANKED;
-void prism_challenge_end(UBYTE challenge, UWORD block_clears) BANKED;
+void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED;
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
                    UBYTE unnumbered, UBYTE timed, UWORD best) BANKED;
 void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED;
-void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best) BANKED;
+#define PRISM_ARMED_LEAVE 1u
+#define PRISM_ARMED_RESTART 2u
+void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best, UBYTE leave_armed) BANKED;
+/* Ask before an Insane grid is checked. */
+void prism_submit_confirm(UBYTE empty_cells) BANKED;
 void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,
                UWORD best, UBYTE record) BANKED;
 /* The board uses its own tiles. Invalidate the menu art cache before entering it. */

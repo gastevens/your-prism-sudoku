@@ -26,6 +26,47 @@ void prism_load_word_tiles(UBYTE palette) BANKED;
 prism_render_t prism_render;
 #define board prism_render.board
 
+#define NOTE_STATE  0x80u
+#define NOTE_SLOTS  56u
+#define NOTE_COLOR  3u
+#define NOTE_STORE  240u   /* Bank 1 tiles 240-250 hold 81 two-byte masks. */
+#define VRAM_BANK_1 0x08u
+
+/* One bit per cell says whether its VRAM mask is meaningful. */
+static UBYTE noted[11];
+
+static UWORD note_mask;
+
+static void note_tile(UINT8 cell, UBYTE *bytes) {
+    VBK_REG = 1;
+    get_bkg_data(NOTE_STORE + (cell >> 3), 1, bytes);
+    VBK_REG = 0;
+}
+
+void prism_notes_clear(void) BANKED {
+    memset(noted, 0, sizeof(noted));
+}
+
+UWORD prism_note_get(UINT8 cell) BANKED {
+    UBYTE bytes[16];
+    if (!(noted[cell >> 3] & (1u << (cell & 7u)))) return 0;
+    note_tile(cell, bytes);
+    return bytes[(cell & 7u) << 1] | ((UWORD)bytes[((cell & 7u) << 1) + 1u] << 8);
+}
+
+void prism_note_set(UINT8 cell, UWORD mask) BANKED {
+    UBYTE bytes[16];
+    note_tile(cell, bytes);
+    bytes[(cell & 7u) << 1] = (UBYTE)mask;
+    bytes[((cell & 7u) << 1) + 1u] = (UBYTE)(mask >> 8);
+    VBK_REG = 1;
+    set_bkg_data(NOTE_STORE + (cell >> 3), 1, bytes);
+    VBK_REG = 0;
+    if (mask) noted[cell >> 3] |= 1u << (cell & 7u);
+    else noted[cell >> 3] &= ~(1u << (cell & 7u));
+    board.drawn[(cell / 9u) * 10u + cell % 9u] = 0xffu;
+}
+
 static void open_link_effects(void) {
     UBYTE corners[5];
     prism_effects_open();
@@ -128,26 +169,61 @@ void prism_board_clock(UWORD seconds) BANKED {
     clock_number(CLOCK_SECONDS_ROW, seconds % 60u);
 }
 
-static void make_cursor(const UINT8 *tile_ids, UINT8 first) {
+/* Copy one bank 0 tile's pixels into the work buffer. */
+static void tile_pixels(UINT8 id, UBYTE *pixels) {
+    if (id < COMMON_TILE_COUNT) memcpy(pixels, common_tiles[id], 16);
+    else if (board.active_tiles) memcpy(pixels, board.active_tiles[id - COMMON_TILE_COUNT], 16);
+    else {
+        VBK_REG = 0;
+        get_bkg_data(id, 1, pixels);
+    }
+}
+
+static void apply_cursor(UBYTE *pixels, UINT8 tile) {
     const UINT8 (*keep)[16] = board.active_tiles ? cursor_keep : word_cursor_keep;
     const UINT8 (*draw)[16] = board.active_tiles ? cursor_draw : word_cursor_draw;
-    VBK_REG = 0;
+    for (UINT8 byte = 0; byte < 16u; ++byte)
+        pixels[byte] = (pixels[byte] & keep[tile][byte]) | draw[tile][byte];
+}
+
+static void make_cursor(const UINT8 *tile_ids, UINT8 first) {
     UBYTE *pixels = board.work.draw.cursor_tile;
     for (UINT8 tile = 0; tile < 4u; ++tile) {
-        UINT8 id = tile_ids[tile];
-        const UINT8 *base;
-        if (id < COMMON_TILE_COUNT) base = common_tiles[id];
-        else if (board.active_tiles) base = board.active_tiles[id - COMMON_TILE_COUNT];
-        else {
-            get_bkg_data(id, 1, pixels);
-            base = pixels;
-        }
-        for (UINT8 byte = 0; byte < 16u; ++byte) {
-            pixels[byte] = (base[byte] & keep[tile][byte]) | draw[tile][byte];
-        }
+        tile_pixels(tile_ids[tile], pixels);
+        apply_cursor(pixels, tile);
         board.prepared_ids[tile] = first + tile;
+        VBK_REG = 0;
         set_bkg_data(first + tile, 1, pixels);
     }
+}
+
+/* Pips sit at pixels 2, 6 and 10 of the 16x16 cell, so none crosses an
+   8x8 tile edge or the box dividers on the right and bottom. */
+static void make_notes(UINT8 state, UINT8 gutters, UINT8 cell, UINT8 slot) {
+    static const UINT8 pip_x[3] = { 0, 0, 1 }, pip_at[3] = { 2, 6, 2 };
+    const UINT8 *ids = board.active_faces[state & FACE_MASK][gutters];
+    UBYTE *pixels = board.work.draw.cursor_tile;
+    UWORD mask = note_mask;
+    UINT8 first = slot << 2;
+    for (UINT8 tile = 0; tile < 4u; ++tile) {
+        tile_pixels(ids[tile], pixels);
+        for (UINT8 digit = 0; digit < 9u; ++digit) {
+            if (!(mask & (1u << digit))) continue;
+            UINT8 col = digit % 3u, row = digit / 3u;
+            if (pip_x[col] != (tile & 1u) || pip_x[row] != (tile >> 1)) continue;
+            UINT8 bits = 0xc0u >> pip_at[col];
+            for (UINT8 y = pip_at[row]; y < pip_at[row] + 2u; ++y) {
+                pixels[y << 1] = (pixels[y << 1] & ~bits) | ((NOTE_COLOR & 1u) ? bits : 0);
+                pixels[(y << 1) + 1u] = (pixels[(y << 1) + 1u] & ~bits) | ((NOTE_COLOR & 2u) ? bits : 0);
+            }
+        }
+        if (state & PRISM_BOARD_CURSOR) apply_cursor(pixels, tile);
+        board.prepared_ids[tile] = first + tile;
+        VBK_REG = 1;
+        set_bkg_data(first + tile, 1, pixels);
+        VBK_REG = 0;
+    }
+    board.prepared_palette = digit_palette[0] | VRAM_BANK_1;
 }
 
 /* The 16x16 glass pieces each map to four reusable 8x8 hardware tiles.
@@ -185,7 +261,7 @@ static void write_cell(UINT8 x, UINT8 y) {
 
 void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
                       UINT8 cursor, UINT8 choice, UINT8 picking, UINT8 conflict) BANKED {
-    UINT8 x, y, cache = 0, cell = 0;
+    UINT8 x, y, cache = 0, cell = 0, slot = 0, note_cell = 0, note_slot = 0;
     UBYTE effects = prism_match_active && prism_effects_plan();
     UBYTE batch = board.fresh && !effects;
     board.clock_visible = board.timed_mode && !picking;
@@ -211,10 +287,23 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
                 }
                 UINT8 value = cells[cell];
                 UINT8 chosen = cell == cursor;
-                if (picking && chosen && !givens[cell]) value = choice;
+                UBYTE has_notes = 0;
+                if (!prism_match_active && !givens[cell] && !value && slot < NOTE_SLOTS) {
+                    note_mask = prism_note_get(cell);
+                    has_notes = note_mask != 0;
+                }
+                /* While picking, an empty cell with notes keeps showing them;
+                   the rail shows the piece being chosen. */
+                if (picking && chosen && !givens[cell] && !has_notes) value = choice;
                 state = value;
                 if (value && !givens[cell]) state += 10u;
                 if (!value && ((x >= 3u && x < 6u) != (y >= 3u && y < 6u))) state = 10u;
+                if (has_notes) {
+                    state |= NOTE_STATE;
+                    note_cell = cell;
+                    note_slot = slot;
+                }
+                if (!givens[cell]) ++slot;
                 if (chosen) {
                     if (conflict) state = ERROR_FACE;
                     state |= PRISM_BOARD_CURSOR;
@@ -226,6 +315,8 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
             if (state == CLOCK_FACE) {
                 memcpy(board.prepared_ids, board.clock_map + (y << 2), sizeof(board.prepared_ids));
                 board.prepared_palette = 0;
+            } else if (state & NOTE_STATE) {
+                make_notes(state, right | lower, note_cell, note_slot);
             } else {
                 prepare(state, right | lower);
             }
