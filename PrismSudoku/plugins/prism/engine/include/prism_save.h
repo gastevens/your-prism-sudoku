@@ -6,6 +6,11 @@
 #define PRISM_PROFILES 4u
 #define PRISM_NAME_LENGTH 6u
 #define PRISM_ICONS 8u
+/* Dawn to Nova are puzzles 0-127. The Starter book plays first but is
+   stored after them, so older saves keep their puzzle numbers. */
+#define PRISM_LEVELS 160u
+#define PRISM_STARTER_FIRST 128u
+#define PRISM_IS_STARTER(level) ((level) >= PRISM_STARTER_FIRST)
 
 enum {
     PRISM_VISION_ORIGINAL, PRISM_VISION_DEUTERANOPIA, PRISM_VISION_PROTANOPIA,
@@ -15,7 +20,7 @@ enum {
 extern UBYTE prism_active_profile;
 extern char prism_names[PRISM_PROFILES][PRISM_NAME_LENGTH + 1];
 extern UBYTE prism_icons[PRISM_PROFILES], prism_profile_used[PRISM_PROFILES];
-extern UBYTE prism_status[128], prism_total;
+extern UBYTE prism_status[PRISM_LEVELS], prism_total;
 extern UBYTE prism_colors_only, prism_time_attack, prism_vision;
 extern UWORD prism_classic_score, prism_high_score;
 extern UBYTE prism_insane;

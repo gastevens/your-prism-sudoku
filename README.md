@@ -10,10 +10,11 @@ Nine pieces, nine rows, nine boxes. Play it calm on **Sane**, where the board wo
 
 ## What's inside
 
-128 puzzles in four books, every one open from the start and every one with exactly one solution.
+160 puzzles in five books, every one open from the start and every one with exactly one solution.
 
 | | Book | |
 | :---: | --- | --- |
+| <img src="media/art/book-starter.png" alt="Starter: a two-leaf sprout in a blue diamond"> | **Starter** · Gentle | Puzzles S01 to S32, where a new profile begins. 56 clues down to 49, solved one obvious placement at a time. |
 | <img src="media/art/book-dawn.png" alt="Dawn: a rising sun in a coral diamond"> | **Dawn** · Easy | Puzzles 001 to 032. The second half eases you toward Tide, from 44 clues down to 37. |
 | <img src="media/art/book-tide.png" alt="Tide: a teal wave in a diamond"> | **Tide** · Medium | Puzzles 033 to 064. |
 | <img src="media/art/book-ember.png" alt="Ember: an orange flame in a diamond"> | **Ember** · Hard | Puzzles 065 to 096. |
@@ -60,17 +61,17 @@ In the browser: arrow keys, **Z** for A, **X** for B, **Enter** for Start, **Shi
 
 When the cursor sits on a piece, or you're choosing one in the picker, every copy of that piece on the board gets a small white corner tab. Placing a piece wipes it from the notes in its row, column and box. Finishing a row, column or box plays a chime and lights it up for a moment. Notes survive Insane minigames but aren't saved when you leave a puzzle.
 
-**Getting to a puzzle.** Press **Start**, pick one of four profiles (**Select** renames it or changes its icon), and you're in **Game Setup**. Choose your tiles, game, display and rules, then press **A** on **Solo Play**. In the library, **Left / Right** steps through puzzles, **Up / Down** jumps between books, **A** opens one, and **Start** jumps to a random puzzle you haven't cleared.
+**Getting to a puzzle.** Press **Start**, pick one of four profiles (**Select** renames it or changes its icon), and you're in **Game Setup**. Choose your tiles, game, display and rules, then press **A** on **Solo Play**. In the library, **Left / Right** steps through puzzles, **Up / Down** jumps between books (Starter sits above Dawn), **A** opens one, and **Start** jumps to a random puzzle you haven't cleared.
 
-**Daily puzzle.** Press **Up** from Dawn (or **Down** from Nova) for the daily page. Each of 999 days remixes one of the shipped puzzles by relabelling the pieces, swapping rows and bands and sometimes transposing, so it's a fresh grid with the same single solution and the same difficulty. Days cycle through the four books. **Left / Right** picks a day, **Start** jumps to the day after your last clear, and **A** starts a timed run. Clear days in order to build a streak. Each profile keeps its streak, its longest streak and a best daily time for Sane and for Insane.
+**Daily puzzle.** Press **Up** from Starter (or **Down** from Nova) for the daily page. Each of 999 days remixes one of the shipped puzzles by relabelling the pieces, swapping rows and bands and sometimes transposing, so it's a fresh grid with the same single solution and the same difficulty. Days cycle through the four books. **Left / Right** picks a day, **Start** jumps to the day after your last clear, and **A** starts a timed run. Clear days in order to build a streak. Each profile keeps its streak, its longest streak and a best daily time for Sane and for Insane.
 
-<img src="media/library.png" width="320" alt="The puzzle library on Book II, Tide, Medium. Puzzle 033 is unplayed and 0 of 128 are won."> <img src="media/notes.png" width="320" alt="A puzzle in Dawn after Fill notes. Every empty cell shows its candidates as square pips laid out like a phone keypad, and the cursor rests on a 5, so every 5 carries a white corner tab.">
+<img src="media/library.png" width="320" alt="The puzzle library on Book II, Tide, Medium. Puzzle 033 is unplayed."> <img src="media/notes.png" width="320" alt="A puzzle in Dawn after Fill notes. Every empty cell shows its candidates as square pips laid out like a phone keypad, and the cursor rests on a 5, so every 5 carries a white corner tab.">
 
 ## Sane and Insane
 
 **Sane** turns away any move that would repeat a piece in a row, column or box. The last legal piece finishes the puzzle.
 
-**Insane** accepts anything and checks nothing until you ask. Each new or restarted puzzle gets **4:00** in Dawn, **6:00** in Tide, **8:00** in Ember and **10:00** in Nova, and the library shows the clock for the book you're in. The clock pauses only in the pause menu. Press **Select**, then **A**, to submit. The confirmation tells you how many cells are still empty, and **B** takes you back. A correct grid wins, even if the clock runs out before you submit it.
+**Insane** accepts anything and checks nothing until you ask. Each new or restarted puzzle gets **3:00** in Starter, **4:00** in Dawn, **6:00** in Tide, **8:00** in Ember and **10:00** in Nova, and the library shows the clock for the book you're in. The clock pauses only in the pause menu. Press **Select**, then **A**, to submit. The confirmation tells you how many cells are still empty, and **B** takes you back. A correct grid wins, even if the clock runs out before you submit it.
 
 Submit a wrong grid, or run out of time with a blank or wrong cell, and the game rolls a minigame. Each one has a one-in-three chance, and the same one can come up twice in a row. Win it and you go back to the same grid.
 
@@ -128,7 +129,7 @@ gb-studio-cli make:rom project.gbsproj build/Prism-Sudoku-v3.gbc
 gb-studio-cli make:pocket project.gbsproj build/Prism-Sudoku-v3.pocket
 ```
 
-Each of the 128 starting boards has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack, and read the markers, notes and finishing glow off the screen. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
+Each of the 160 starting boards has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack, and read the markers, notes and finishing glow off the screen. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
 
 ## License and attribution
 

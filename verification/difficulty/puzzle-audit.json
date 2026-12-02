@@ -1,12 +1,22 @@
 {
-  "puzzles_examined": 128,
-  "exactly_one_solution": 128,
+  "puzzles_examined": 160,
+  "exactly_one_solution": 160,
   "unsolvable": 0,
   "multiple_solutions": 0,
   "method": "Exhaustive exact-cover search starting from only the visible clues; each solution matched the ROM answer and all 27 Sudoku units. The project logic grader also verified every book.",
   "solver_controls": "0, 1, and 2-solution controls passed",
-  "packed_puzzles_sha256": "46c1bccd7cbd4847bdfdb9f67e111a9f6d7b9eba5f307f067eeccf01eb8f10cf",
+  "packed_puzzles_sha256": "bde22c762b26548a592967cb8e85c5aaaf70660a595b288b45fd8f1a635f7aad",
   "books": [
+    {
+      "book": "Starter",
+      "first_level": "S01",
+      "last_level": "S32",
+      "stored_as": "129-160",
+      "unique_solutions": 32,
+      "clues_min": 49,
+      "clues_max": 56,
+      "technique": "naked singles"
+    },
     {
       "book": "Dawn",
       "first_level": 1,
@@ -123,6 +133,16 @@
       "pocket": {
         "sha256": "db14cf5bfd1efea57fc0b4c4d0bf58209431e8c51afe64ae6a8e877fa38f1667",
         "puzzle_table_offset": 131134
+      }
+    },
+    "starter_book": {
+      "gbc": {
+        "sha256": "19927b8b41cbdad80fbfd931fb63d49274b76cd2448b3e68d7d25d6bebc3f8cc",
+        "puzzle_table_offset": 98366
+      },
+      "pocket": {
+        "sha256": "564c7ab80fc0d153083a41696a89ce72824d44889cfc9cdb6c320d5be84f050f",
+        "puzzle_table_offset": 98366
       }
     }
   }

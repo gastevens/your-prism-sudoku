@@ -6,8 +6,18 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from playtest import (Console, ROOT, current_record, require, shipped_boards,
+from playtest import (Console, ROOT, STARTER_FIRST, current_record, require, shipped_boards,
                       steps, to_library, unique_solution, verify_rom_header)
+
+STARTER_BOARD = shipped_boards()[STARTER_FIRST]
+
+
+def showing_first_starter(p):
+    try:
+        p.label(1, 12, "S01", large=True)
+    except (AssertionError, IndexError):
+        return False
+    return True
 
 
 class Player(Console):
@@ -31,6 +41,9 @@ class Player(Console):
         self.menu("a")
 
     def open_level(self, board):
+        # A new profile opens on Starter S01, the shelf just above Dawn.
+        if board != STARTER_BOARD and showing_first_starter(self):
+            self.menu("down")
         self.menu("a")
         self.cursor = board.index(0)
 

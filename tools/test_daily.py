@@ -106,8 +106,8 @@ def exercise(p):
     p.menu("a")
     setup = p.checkpoint()
     p.menu("a")
-    p.label(1, 12, "001", large=True)
-    # Up from Dawn opens the daily page on day 1.
+    p.label(1, 12, "S01", large=True)
+    # Up from Starter, the first shelf, opens the daily page on day 1.
     p.menu("up")
     daily_page(p, 1, "NEW", 0)
     p.label(9, 12, "--:--")
@@ -157,7 +157,7 @@ def exercise(p):
     p.menu("start")
     daily_page(p, 2, "NEW", 1)
     p.menu("down")
-    p.label(1, 12, "001", large=True)
+    p.label(1, 12, "S01", large=True)
     p.menu("up")
     daily_page(p, 2, "NEW", 1)
     p.menu("up")

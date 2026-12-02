@@ -31,7 +31,26 @@ def require(condition, message):
 
 
 def shipped_boards():
+    """Every packed puzzle by storage index: Dawn to Nova 0-127, Starter 128-159."""
     return [grid for grid, _ in read_levels(HEADER.read_text())]
+
+
+STARTER_FIRST = 128
+# The library shows Starter first, then Dawn to Nova.
+SHELF = list(range(STARTER_FIRST, STARTER_FIRST + 32)) + list(range(STARTER_FIRST))
+
+
+def level_name(level):
+    """S01-S32 for Starter, 001-128 for the four main books."""
+    return f"S{level - STARTER_FIRST + 1:02d}" if level >= STARTER_FIRST else f"{level + 1:03d}"
+
+
+def clear_points(level):
+    return 50 if level >= STARTER_FIRST else (level // 32 + 1) * 100
+
+
+def insane_opening(level):
+    return 180 if level >= STARTER_FIRST else 240 + level // 32 * 120
 
 
 def steps(start, end, size, back, forward):

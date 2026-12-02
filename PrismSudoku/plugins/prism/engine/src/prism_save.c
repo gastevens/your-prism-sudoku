@@ -5,7 +5,9 @@
 
 /* One 8 KiB bank per profile. Slot zero uses bank three so its upgrade
    can finish before any writes overlap the old bank-one/two puzzle data. */
-#define LEVELS 128u
+#define LEVELS PRISM_LEVELS
+/* Saves before the Starter book held the four main books only. */
+#define OLD_LEVELS 128u
 #define LEVEL_BASE 0x0100u
 /* Each puzzle keeps a 41-byte record: mark, level, flags, cursor, choice,
    the player's pieces for the empty cells only (two per byte, up to 56
@@ -272,7 +274,7 @@ static void recover_journal(UBYTE slot) {
 static void recover_old_journal(UBYTE slot) {
     volatile UBYTE *journal = PRISM_SRAM(JOURNAL);
     UBYTE level = journal[1];
-    if (level < LEVELS && valid_shape(journal, OLD_RECORD_SIZE, OLD_MARK, slot, level)) {
+    if (level < OLD_LEVELS && valid_shape(journal, OLD_RECORD_SIZE, OLD_MARK, slot, level)) {
         commit(old_record(level), journal, OLD_RECORD_SIZE, OLD_MARK);
         PRISM_WRITE(journal, 0);
     }
@@ -321,7 +323,7 @@ static void convert_record(const volatile UBYTE *old, UBYTE level, UBYTE with_be
 
 static UBYTE read_progress(UWORD at) {
     volatile UBYTE *p = PRISM_SRAM(at);
-    return p[0] == 'M' && (UBYTE)(p[1] ^ p[2]) == 0xffu && p[1] && p[1] <= LEVELS ? p[1] : 0;
+    return p[0] == 'M' && (UBYTE)(p[1] ^ p[2]) == 0xffu && p[1] && p[1] <= OLD_LEVELS ? p[1] : 0;
 }
 
 static void write_progress(UBYTE done) {
@@ -348,12 +350,12 @@ static void migrate_records(UBYTE slot) {
         for (UWORD i = 0; i < LEVEL_SLOTS * 2u; ++i)
             PRISM_WRITE(PRISM_SRAM(INSANE_TIMES + i), keep && i < 256u ? PRISM_SRAM(OLD_TIMES)[i] : 0);
     }
-    if (level < LEVELS && valid_level(journal, slot, level)) {
+    if (level < OLD_LEVELS && valid_level(journal, slot, level)) {
         commit(level_record(level), journal, RECORD_SIZE, RECORD_MARK);
         write_progress(++level);
     }
     PRISM_WRITE(journal, 0);
-    for (; level < LEVELS; ++level) {
+    for (; level < OLD_LEVELS; ++level) {
         volatile UBYTE *old = old_record(level);
         if (valid_shape(old, OLD_RECORD_SIZE, OLD_MARK, slot, level)) {
             convert_record(old, level, 1);
@@ -365,12 +367,12 @@ static void migrate_records(UBYTE slot) {
         write_progress(level + 1u);
         PRISM_WRITE(journal, 0);
     }
-    for (level = LEVELS; level < LEVEL_SLOTS; ++level) PRISM_WRITE(level_record(level), 0);
+    for (level = OLD_LEVELS; level < LEVEL_SLOTS; ++level) PRISM_WRITE(level_record(level), 0);
     sign_layout();
 }
 
 static UWORD clear_points(UBYTE level) {
-    return (1u + (level >> 5)) * 100u;
+    return level >= PRISM_STARTER_FIRST ? 50u : (1u + (level >> 5)) * 100u;
 }
 
 /* The v2 preferences byte used bits 0 and 1 only. Zero in the upper
@@ -415,10 +417,11 @@ static UBYTE legacy_valid(const volatile UBYTE *rec, UBYTE level) {
 }
 
 static void migrate_legacy(void) {
-    UBYTE bookmark = 0;
+    /* A new cartridge opens on the first Starter puzzle. */
+    UBYTE bookmark = PRISM_STARTER_FIRST;
     SWITCH_RAM(0);
     volatile UBYTE *legacy = PRISM_SRAM(0x1fc0u);
-    if (legacy[0] == 'P' && legacy[1] == 'S' && legacy[2] < LEVELS &&
+    if (legacy[0] == 'P' && legacy[1] == 'S' && legacy[2] < OLD_LEVELS &&
         (UBYTE)(legacy[2] ^ legacy[3]) == 0xffu) bookmark = legacy[2];
 
     /* The original banks and bookmark stay intact throughout this operation.
@@ -430,7 +433,7 @@ static void migrate_legacy(void) {
     }
     SWITCH_RAM(PROFILE_BANK(0));
     clear_records();
-    for (UBYTE level = 0; level < LEVELS; level++) {
+    for (UBYTE level = 0; level < OLD_LEVELS; level++) {
         UBYTE bank = 0, generation;
         /* Dawn 017-032 were replaced since this layout was written. */
         if (level >= BRIDGE_FIRST && level < BRIDGE_END) continue;
@@ -470,10 +473,11 @@ UBYTE prism_save_init(void) BANKED {
         volatile UBYTE *rec = latest(PRISM_SRAM(PROFILE_A), PROFILE_SIZE, slot, PROFILE_MARK);
         prism_profile_used[slot] = !!rec;
         memset(prism_names[slot], 0, PRISM_NAME_LENGTH + 1);
-        prism_icons[slot] = last_level[slot] = modes[slot] = 0;
+        prism_icons[slot] = modes[slot] = 0;
+        last_level[slot] = PRISM_STARTER_FIRST;
         if (rec) {
             prism_icons[slot] = rec[2] & 7u;
-            last_level[slot] = rec[3] & 127u;
+            last_level[slot] = rec[3] < LEVELS ? rec[3] : 0;
             modes[slot] = rec[4] < (PRISM_VISION_COUNT << 2) ? rec[4] : rec[4] & 3u;
             for (UBYTE i = 0; i < PRISM_NAME_LENGTH; i++) prism_names[slot][i] = rec[5+i];
         }
@@ -513,7 +517,8 @@ void prism_set_identity(UBYTE slot, const char *name, UBYTE icon) BANKED {
     SWITCH_RAM(PROFILE_BANK(slot));
     if (!prism_profile_used[slot]) {
         clear_records();
-        last_level[slot] = modes[slot] = 0;
+        modes[slot] = 0;
+        last_level[slot] = PRISM_STARTER_FIRST;
     }
     memcpy(prism_names[slot], normalized, sizeof(normalized));
     prism_icons[slot] = icon & 7u;
@@ -541,7 +546,8 @@ UBYTE prism_delete_profile(UBYTE slot) BANKED {
     clear_records();
     prism_profile_used[slot] = 0;
     memset(prism_names[slot], 0, PRISM_NAME_LENGTH + 1);
-    prism_icons[slot] = last_level[slot] = modes[slot] = 0;
+    prism_icons[slot] = modes[slot] = 0;
+    last_level[slot] = PRISM_STARTER_FIRST;
     close_ram();
     return 1;
 }

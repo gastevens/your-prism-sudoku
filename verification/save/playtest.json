@@ -1,6 +1,6 @@
 {
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "39559697c837c75b28fd42ecaee1563deac7d190c3ed034ef0f8aac08e0f4c57",
+  "sha256": "19927b8b41cbdad80fbfd931fb63d49274b76cd2448b3e68d7d25d6bebc3f8cc",
   "upgrades": [
     {
       "from": "Prism-Sudoku-v2.2.gbc",

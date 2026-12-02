@@ -49,9 +49,19 @@ static UWORD day;
 #define TIMED (prism_time_attack || daily)
 
 /* Solo Insane starts at full brightness. Only win-back rounds dim the board.
-   Harder books get longer: Dawn 4:00, Tide 6:00, Ember 8:00, Nova 10:00. */
+   Harder books get longer: Starter 3:00, Dawn 4:00, Tide 6:00, Ember 8:00,
+   Nova 10:00. */
 static UWORD insane_opening(void) {
+    if (PRISM_IS_STARTER(level)) return 180u;
     return 240u + (UWORD)(level >> 5) * 120u;
+}
+
+/* The library shows Starter, then Dawn to Nova. Starter is stored after
+   Nova, so steps are taken in shelf order and mapped back. */
+static UBYTE shelf_step(UBYTE from, BYTE step) {
+    UBYTE shelf = PRISM_IS_STARTER(from) ? from - PRISM_STARTER_FIRST : from + 32u;
+    shelf = (UBYTE)((shelf + PRISM_LEVELS + step) % PRISM_LEVELS);
+    return shelf < 32u ? shelf + PRISM_STARTER_FIRST : shelf - 32u;
 }
 
 static void start_countdown(UWORD seconds, UBYTE light_interval) {
@@ -663,17 +673,17 @@ static void update_setup(UBYTE dir) {
 }
 
 /* Start in the library jumps to a random puzzle not yet cleared, or to any
-   other puzzle once all 128 are cleared. The cartridge has no clock, so
+   other puzzle once all 160 are cleared. The cartridge has no clock, so
    this stands in for a daily puzzle. */
 static void random_level(void) {
     UBYTE open = 0, pick;
     UWORD seed = clock_sample() ^ ((UWORD)DIV_REG << 8);
-    for (UBYTE i = 0; i < 128; ++i)
+    for (UBYTE i = 0; i < PRISM_LEVELS; ++i)
         if (i != level && !(prism_status[i] & PRISM_CLEARED)) ++open;
     /* The puzzle on show is the only one left to clear: stay on it. */
     if (!open && !(prism_status[level] & PRISM_CLEARED)) { tone(1750, 0x41); return; }
-    pick = (UBYTE)(seed % (open ? open : 127u));
-    for (UBYTE i = 0; i < 128; ++i) {
+    pick = (UBYTE)(seed % (open ? open : PRISM_LEVELS - 1u));
+    for (UBYTE i = 0; i < PRISM_LEVELS; ++i) {
         if (i == level || (open && (prism_status[i] & PRISM_CLEARED))) continue;
         if (!pick--) { level = i; break; }
     }
@@ -697,10 +707,10 @@ static void update_daily(UBYTE dir) {
     else if (INPUT_SELECT_PRESSED) guide(LIBRARY);
     else if (INPUT_B_PRESSED) focus_solo();
     else if (dir & (J_UP | J_DOWN)) {
-        /* The daily page sits between Nova and Dawn. */
+        /* The daily page sits between Nova and Starter. */
         daily = 0;
         prism_remix(0);
-        level = dir & J_UP ? 96u : 0;
+        level = dir & J_UP ? 96u : PRISM_STARTER_FIRST;
         library();
     } else if (dir) {
         if (dir & J_LEFT) day = day > 1u ? day - 1u : DAYS;
@@ -711,16 +721,17 @@ static void update_daily(UBYTE dir) {
 
 static void update_library(UBYTE dir) {
     if (daily) update_daily(dir);
-    else if ((dir & J_UP && level < 32u) || (dir & J_DOWN && level >= 96u)) open_daily();
+    else if ((dir & J_UP && PRISM_IS_STARTER(level)) || (dir & J_DOWN && level >= 96u && level < 128u))
+        open_daily();
     else if (INPUT_START_PRESSED) random_level();
     else if (INPUT_A_PRESSED) play_level();
     else if (INPUT_SELECT_PRESSED) guide(LIBRARY);
     else if (INPUT_B_PRESSED) focus_solo();
     else if (dir) {
-        if (dir & J_LEFT) level = (level - 1) & 127;
-        else if (dir & J_RIGHT) level = (level + 1) & 127;
-        else if (dir & J_UP) level = (level - 32) & 127;
-        else level = (level + 32) & 127;
+        if (dir & J_LEFT) level = shelf_step(level, -1);
+        else if (dir & J_RIGHT) level = shelf_step(level, 1);
+        else if (dir & J_UP) level = shelf_step(level, -32);
+        else level = shelf_step(level, 32);
         library();
     }
 }
@@ -1049,7 +1060,7 @@ void prism_update(void) BANKED {
             else if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
                 if (daily) { day = day % DAYS + 1u; play_level(); }
                 else if (level == 127) library();
-                else { level++; play_level(); }
+                else { level = shelf_step(level, 1); play_level(); }
             }
             break;
     }

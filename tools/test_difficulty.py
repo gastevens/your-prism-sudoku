@@ -805,7 +805,7 @@ def exercise(p):
     expect_grid(p, answer)
     # A correct grid wins when the countdown ends, without a Select press.
     p.wait(122 * 60)
-    p.label(10, 12, "001/128")
+    p.label(10, 12, "001/160")
     p.label(10, 14, "100")
     p.menu("b")
     p.menu("b")

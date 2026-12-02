@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
-"""Clear all 128 puzzles in Insane Classic on the supplied ROM, using only buttons.
+"""Clear all 160 puzzles in Insane Classic on the supplied ROM, using only buttons.
 
-Each puzzle must open with its book's clock (4, 6, 8 or 10 minutes), show the
+Play runs in shelf order, Starter S01 to Nova 128. Each puzzle must open with
+its book's clock (3, 4, 6, 8 or 10 minutes), show the
 shipped clues, accept the solution and count the clear on the result page.
 """
 import argparse
@@ -11,7 +12,8 @@ from pathlib import Path
 import shutil
 from tempfile import TemporaryDirectory
 
-from playtest import ROOT, require, shipped_boards, unique_solution, verify_rom_header
+from playtest import (SHELF, ROOT, insane_opening, level_name, require, shipped_boards,
+                      unique_solution, verify_rom_header)
 from playtest_v2 import stopwatch
 from test_difficulty import DifficultyPlayer, confirm_solo_from_setting, expect_grid, fill, submit
 
@@ -38,17 +40,19 @@ def campaign(p, boards, timed):
         p.menu("right")
         p.label(8, 11, "TIME ATTACK")
     confirm_solo_from_setting(p)
-    p.label(1, 12, "001", large=True)
+    p.label(1, 12, "S01", large=True)
     clocks = []
-    for level, board in enumerate(boards):
-        if level == 0:
+    for cleared, level in enumerate(SHELF, 1):
+        board = boards[level]
+        if cleared == 1:
             p.open_level(board)
         else:
             # A on the result page opens the next puzzle directly.
             p.cursor = board.index(0)
         opening = settled_clock(p)
-        expected = 240 + level // 32 * 120
-        require(opening in (expected, expected - 1), f"Level {level+1} opened at {opening}s, expected {expected}s")
+        expected = insane_opening(level)
+        require(opening in (expected, expected - 1),
+                f"Level {level_name(level)} opened at {opening}s, expected {expected}s")
         expect_grid(p, board)
         answer = list(unique_solution(board))
         fill(p, board, answer)
@@ -57,14 +61,14 @@ def campaign(p, boards, timed):
         if timed:
             p.label(2, 3, "NEW BEST TIME")
         else:
-            p.label(10, 12, f"{level+1:03}/128")
-        clocks.append({"level": level + 1, "opening_seconds": expected, "seconds_left": left})
-        if (level + 1) % 16 == 0:
-            print(f"Cleared {level+1} levels in Insane {'Time Attack' if timed else 'Classic'}", flush=True)
+            p.label(10, 12, f"{cleared:03}/160")
+        clocks.append({"level": level_name(level), "opening_seconds": expected, "seconds_left": left})
+        if cleared % 16 == 0:
+            print(f"Cleared {cleared} levels in Insane {'Time Attack' if timed else 'Classic'}", flush=True)
         p.menu("a")
     p.label(1, 12, "128", large=True)
     if not timed:
-        p.label(9, 13, "128/128 WON")
+        p.label(9, 13, "160/160 WON")
     return clocks
 
 

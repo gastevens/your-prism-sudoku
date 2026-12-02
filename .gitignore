@@ -62,3 +62,7 @@ verification/save/*
 verification/daily/*
 !verification/daily/*.png
 !verification/daily/*.json
+!verification/starter/
+verification/starter/*
+!verification/starter/*.png
+!verification/starter/*.json

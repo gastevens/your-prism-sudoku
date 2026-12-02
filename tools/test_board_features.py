@@ -11,7 +11,7 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from playtest import Console, require, shipped_boards, steps, unique_solution, verify_rom_header
+from playtest import SHELF, Console, level_name, require, shipped_boards, steps, unique_solution, verify_rom_header
 from test_difficulty import DifficultyPlayer, expect_grid, fill, has_label, pick_challenge, winning_drop
 
 # Centers of the 3x3 pips at cell pixels 1-3, 5-7 and 9-11.
@@ -35,9 +35,9 @@ def notes(p, cell):
     return {digit for digit in (1, 2, 3, 4, 6, 7, 8, 9) if has_note(p, cell, digit)}
 
 
-def shows_level(p, number):
+def shows_level(p, level):
     try:
-        p.label(1, 12, f"{number:03d}", large=True)
+        p.label(1, 12, level_name(level), large=True)
     except AssertionError:
         return False
     return True
@@ -79,21 +79,24 @@ def exercise(p):
     p.menu("select")
     p.label(15, 7, "0")
     p.label(13, 11, "000")
-    p.label(16, 11, "/128")
+    p.label(16, 11, "/160")
     p.label(16, 13, "000")
     p.picture("records")
     p.menu("b")
     p.menu("start")
 
-    # Start in the library jumps to another, uncleared puzzle.
-    p.label(1, 12, "001", large=True)
+    # A new profile opens on Starter S01. Start in the library jumps to
+    # another, uncleared puzzle on any shelf.
+    p.label(1, 12, "S01", large=True)
     p.menu("start")
-    random_level = next(n for n in range(2, 129) if shows_level(p, n))
-    level = random_level - 1
-    while level >= 32:
+    random_level = next(n for n in SHELF[1:] if shows_level(p, n))
+    shelf = SHELF.index(random_level)
+    # Walk back to Dawn 001, the second shelf, without passing the daily page.
+    if shelf < 32:
+        p.menu("down")
+    for _ in range(shelf // 32 - 1):
         p.menu("up")
-        level -= 32
-    for _ in range(level):
+    for _ in range(shelf % 32):
         p.menu("left")
     p.label(1, 12, "001", large=True)
     p.open_level(board)
