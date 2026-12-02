@@ -89,6 +89,10 @@ static const UWORD mark_colors[2][4] = {
     { RGB(0, 0, 0), RGB(6, 6, 6), RGB(31, 31, 31), RGB(31, 31, 31) },
 };
 static UBYTE marks_installed;
+/* What the markers last showed. Re-placing them scans all 81 cells, so it
+   only happens when the cursor, the piece in focus or a cell changes; the
+   link race redraws on every frame of its box and blast animations. */
+static UBYTE marked_cursor, marked_digit, marks_stale;
 
 static void open_marks(UBYTE gray) {
     VBK_REG = 1;
@@ -118,6 +122,9 @@ static void place_marks(const UINT8 *cells, UINT8 cursor, UINT8 digit) {
         if (cells[i] == digit) park_mark(slot++, (i % 9u) * 16u + 8u, (i / 9u) * 16u + 16u);
     while (slot < PRISM_MARK_FIRST + PRISM_MARK_COUNT) park_mark(slot++, 0, 0);
     prism_marks_on = 1;
+    marked_cursor = cursor;
+    marked_digit = digit;
+    marks_stale = 0;
 }
 
 void prism_board_glow(const UINT8 *cells, UINT8 cell, UINT8 units, UINT8 on) BANKED {
@@ -206,6 +213,7 @@ void prism_board_open(UBYTE colors_only, UBYTE timed, UBYTE vision) BANKED {
         glow[1] = glow[2] = glow[3] = RGB(31, 31, 31);
     }
     open_marks(vision == PRISM_VISION_GRAYSCALE);
+    marks_stale = 1;
     board.current_shade = 0;
     board.timed_mode = timed;
     board.clock_visible = 0;
@@ -408,6 +416,7 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
                 ++cell;
             }
             if (!board.fresh && !changed_effect && board.drawn[cache] == state) continue;
+            if (x != 9u && board.drawn[cache] != state) marks_stale = 1;
             board.drawn[cache] = state;
             if (state == CLOCK_FACE) {
                 memcpy(board.prepared_ids, board.clock_map + (y << 2), sizeof(board.prepared_ids));
@@ -440,5 +449,7 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
     }
     board.fresh = 0;
     /* Mark the piece being picked, or the piece under the cursor. */
-    place_marks(cells, cursor, picking ? choice : cells[cursor]);
+    choice = picking ? choice : cells[cursor];
+    if (marks_stale || cursor != marked_cursor || choice != marked_digit)
+        place_marks(cells, cursor, choice);
 }

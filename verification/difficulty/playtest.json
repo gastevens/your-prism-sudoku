@@ -30,8 +30,8 @@
   "prism_ski": {
     "90_submit_timings": {
       "Block Run": 25,
-      "Minesweeper": 35,
-      "Prism Ski": 30
+      "Minesweeper": 34,
+      "Prism Ski": 31
     },
     "nine_box_opening_goal_m": 450,
     "meters_after_equal_input_frames": {
@@ -57,8 +57,8 @@
       "goal": 27,
       "free_open_cells": 4,
       "initial_score": 0,
-      "first_cascade": 60,
-      "winning_count": 60
+      "first_cascade": 46,
+      "winning_count": 46
     },
     "flag_protected_covered_cell": true,
     "timed_sudoku_retained_player_entry_after_mine_win": true,
@@ -161,6 +161,6 @@
   ],
   "sane_partial_preserved_after_insane_win": true,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "0bdbb3cfe101e785a98bafc0555120b3887fde4d6fa429ea6dda117d103ac6a4",
+  "sha256": "429b153797dfd20dea7ab98e47fefa465795aadad910473b33f22a88383e206b",
   "result": "passed"
 }

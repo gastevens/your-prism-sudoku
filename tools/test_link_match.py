@@ -104,9 +104,23 @@ class Player(Console):
         self.pair.advance(frames)
 
 
-def cells_changed(before, after):
+def in_tab(x, y):
+    """The lower-left corner of a cell, where the same-piece tab sprite sits."""
+    return y >= 8 and x <= 6 and x <= y - 7
+
+
+def cells_changed(before, after, ignore_tabs=False):
     diff = ImageChops.difference(before, after)
-    return {cell for cell in range(81) if diff.crop(cell_rect(cell)).getbbox()}
+    changed = set()
+    for cell in range(81):
+        face = diff.crop(cell_rect(cell))
+        if ignore_tabs:
+            face = face.load()
+            if any(face[x, y] != (0, 0, 0) for y in range(16) for x in range(16) if not in_tab(x, y)):
+                changed.add(cell)
+        elif face.getbbox():
+            changed.add(cell)
+    return changed
 
 
 def cell_rect(cell):
@@ -176,7 +190,10 @@ def open_lobby(pair, out=None):
     require(peer_edges[0] > 0 and peer_edges[1] == 0, f"Unexpected cable clock: {peer_edges}")
     pair.press("b", "start", settle=38)
     pair.press("b", "down", settle=38)
-    pair.press(None, "down", settle=38)
+    # Sane Classic pauses with Resume, Check, Next step, Fill notes, Restart,
+    # then Level select.
+    for _ in range(4):
+        pair.press(None, "down", settle=38)
     expect_play_choice(host, link=False)
     pair.press(None, "a", settle=38)
     pair.press(None, "b", settle=38)
@@ -239,7 +256,9 @@ def verify_scorch(guest, before, burned, grid, cross):
     for cell in sorted(cross):
         prior = before.crop(cell_rect(cell))
         face = burned.crop(cell_rect(cell))
-        colors = {rgb for _, rgb in face.getcolors()}
+        # The same-piece corner tab is a sprite over the lower-left corner of
+        # every copy of the cursor's piece, scorched or not. Leave it out.
+        colors = {face.getpixel((x, y)) for y in range(16) for x in range(16) if not in_tab(x, y)}
         require(colors <= neutral.keys(), f"Cell {cell} retained colored pixels while scorched: {colors - neutral.keys()}")
         shades = {neutral[c] for c in colors}
         require(len(shades) >= 3 and max(shades) - min(shades) >= 10,
@@ -249,7 +268,7 @@ def verify_scorch(guest, before, burned, grid, cross):
         _, original_fill = max(prior.getcolors())
         original, ash = prior.load(), face.load()
         fill_shades = {neutral[ash[x, y]] for y in range(16) for x in range(16)
-                       if original[x, y] == original_fill}
+                       if original[x, y] == original_fill and not in_tab(x, y)}
         require(max(fill_shades) - min(fill_shades) >= 5,
                 f"Formerly flat cell {cell} lacks a contrasting ash texture")
         for y in (0, 8):
@@ -332,7 +351,8 @@ def test_attack(pair, out):
     normal = crop_board(host)
     box = {r * 9 + c for r in range(3, 6) for c in range(3, 6)}
     rim = box - {40}
-    frames = [cells_changed(normal, sample) for sample in snapshots]
+    # Corner tabs on copies of the sender's piece may come and go meanwhile.
+    frames = [cells_changed(normal, sample, ignore_tabs=True) for sample in snapshots]
     visited = set.union(*frames)
     require(rim <= visited and visited <= box,
             f"Sender perimeter animation visited cells {sorted(visited)}")
