@@ -118,10 +118,77 @@ def crop_board(player):
     return player.image().crop((0, 0, 144, 144))
 
 
-def open_lobby(pair):
-    for key in ("start", "a", "right"):
-        pair.both(key)
+def choose_link_roles(pair):
+    pair.both("right")
+    pair.press("a", "start", settle=38)
+    for player in pair.players:
+        player.label(1, 3, "HOST ON ONE SYSTEM")
     pair.press(None, "down", settle=38)
+
+
+def expect_play_choice(player, link):
+    player.label(2, 7, "SOLO PLAY")
+    player.label(12, 7, "LINK 2P")
+    player.label(1, 7, " " if link else ">")
+    player.label(11, 7, ">" if link else " ")
+
+
+def open_lobby(pair, out=None):
+    host, solo = pair.players
+    pair.both("start")
+    pair.both("a")
+    for player in pair.players:
+        expect_play_choice(player, link=False)
+    pair.both("right")
+    # A held direction may repeat; it must only highlight Link.
+    pair.advance(120, "right", "right")
+    pair.advance(38)
+    for player in pair.players:
+        expect_play_choice(player, link=True)
+
+    # Start on a settings row brings the player back to Solo for confirmation.
+    pair.press(None, "down", settle=38)
+    pair.press(None, "start", settle=38)
+    expect_play_choice(solo, link=False)
+    if out is not None:
+        pair.screenshot(out / "play-choices.png")
+    pair.press("a", "start", settle=38)
+    host.label(1, 3, "HOST ON ONE SYSTEM")
+    solo.label(1, 16, "A PLAY     B SETUP")
+    pair.advance(180)
+    idle_edges = [pair.lib.pair_clock_edges(i) for i in range(2)]
+    require(idle_edges == [0, 0], f"Serial clock started before confirming a role: {idle_edges}")
+
+    # A real host is now polling the cable while the peer plays solo.
+    pair.both("a", settle=180)
+    host.label(1, 4, "HOST READY")
+    board = shipped_boards()[0]
+    solo.board(board, "Solo game with a waiting host")
+    cell = board.index(0)
+    solo.cursor = cell
+    entered = board.copy()
+    entered[cell] = unique_solution(board)[cell]
+    solo.enter(cell, entered[cell])
+    solo.board(entered, "Solo move with a waiting host")
+    solo.press("b")
+    solo.board(board, "Solo erase with a waiting host")
+    peer_edges = [pair.lib.pair_clock_edges(i) for i in range(2)]
+    require(peer_edges[0] > 0 and peer_edges[1] == 0, f"Unexpected cable clock: {peer_edges}")
+    pair.press("b", "start", settle=38)
+    pair.press("b", "down", settle=38)
+    pair.press(None, "down", settle=38)
+    expect_play_choice(host, link=False)
+    pair.press(None, "a", settle=38)
+    pair.press(None, "b", settle=38)
+    expect_play_choice(solo, link=False)
+    pair.both("right")
+    pair.both("left")
+    for player in pair.players:
+        expect_play_choice(player, link=False)
+    choose_link_roles(pair)
+    return {"clock_edges_before_confirming_role": idle_edges,
+            "solo_played_with_waiting_host": True,
+            "settings_shortcut_and_returns_focused_solo": True}
 
 
 def wait_until(pair, condition, max_frames, message):
@@ -327,8 +394,9 @@ def label_visible(player, x, y, text):
 
 def rematch(pair):
     pair.both("b")
-    pair.both("right")
-    pair.press(None, "down", settle=38)
+    for player in pair.players:
+        expect_play_choice(player, link=False)
+    choose_link_roles(pair)
     return launch(pair)
 
 
@@ -384,7 +452,7 @@ def overlap(pair):
 
 def exercise(pair, out):
     host, guest = pair.players
-    open_lobby(pair)
+    choices = open_lobby(pair, out)
     start = launch(pair)
     clocks = clock_check(pair)
     host_grid, guest_grid, timing = test_attack(pair, out)
@@ -451,7 +519,7 @@ def exercise(pair, out):
 
     rematch(pair)
     pair.lib.pair_connect(False)
-    wait_until(pair, lambda: all(label_visible(p, 1, 5, "LINK LOST") for p in pair.players),
+    wait_until(pair, lambda: all(label_visible(p, 1, 4, "LINK LOST") for p in pair.players),
                720, "Pulling the cable did not end the match on both screens")
     pair.advance(20)
     pair.screenshot(out / "unplugged.png")
@@ -461,7 +529,7 @@ def exercise(pair, out):
     edges = [pair.lib.pair_clock_edges(i) for i in range(2)]
     require(edges[0] > 1000 and edges[1] == 0, f"Expected one internal serial clock: {edges}")
     return {
-        "start_seconds": start, "after_three_seconds": clocks, **timing,
+        "play_choices": choices, "start_seconds": start, "after_three_seconds": clocks, **timing,
         "host_solved_score": [1, 90], "guest_box_score": [0, 10], "final_box_laps": 2,
         "detonation_cancelled_picker": True, "box_replay_awarded_once": True,
         "guest_score_tiebreak": True, "draw": True,

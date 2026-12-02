@@ -2,6 +2,8 @@
 
 The test boots two independent copies of the native ROM and connects SameBoy’s serial bit callbacks. The host and guest receive separate gamepad input. The assertions read the rendered LCDs for the box-border animation, countdown digits, edit locks, and both scorecards. A read-only tilemap probe follows the horizontal and vertical flame fronts to all four edges. Each console starts with a fresh save.
 
+Both copies open Game Setup with Solo Play selected. The test holds Right to highlight Link 2P and measures zero serial clock edges before role confirmation. It then leaves one copy waiting as Host while the other enters and erases a Sudoku tile in Solo. Both copies return to Solo Play before the test deliberately connects them for a race. [Game Setup screen](choose-solo.png)
+
 The host fills row 6, column 4 to finish the center box. The highlight circles the box clockwise twice while the guest sees a fuse on that same square. Flames travel along row 6 and column 4, leaving seventeen scorched gray squares. Numbers and symbols stay readable throughout the lock. The original colors return when the lock expires. [Captured race](box-attack.gif) · [Blast](blast.png) · [Scorched row and column](scorched.png) · [Match result](puzzles-win.png)
 
 Use a C compiler, Git, Python with PyBoy and Pillow, a SameBoy source checkout, and a compatible boot ROM. The Game Boy Color test uses the open CGB bootstrap distributed by PyBoy.

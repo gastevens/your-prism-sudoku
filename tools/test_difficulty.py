@@ -54,6 +54,12 @@ def records(p, best, lifetime):
     p.menu("b")
 
 
+def confirm_solo_from_setting(p):
+    p.menu("start")
+    p.label(1, 7, ">SOLO PLAY")
+    p.menu("a")
+
+
 def has_label(p, x, y, label):
     try:
         p.label(x, y, label)
@@ -183,6 +189,89 @@ def fill(p, puzzle, entries):
     expect_grid(p, entries)
 
 
+def opening_timeout(p, board, answer, timed):
+    """Run the first deadline on real buttons and LCD pixels, including its last second."""
+    require(stopwatch(p) == 300, "A fresh Insane run must open at 05:00")
+    p.picture("opening-time-attack" if timed else "opening-classic")
+    p.press("a")
+    p.read_rail(False)
+    p.wait(130)
+    p.press("b")
+    remaining = stopwatch(p)
+    require(297 <= remaining <= 298, "The opening countdown stopped in the picker")
+    p.menu("start")
+    paused = p.image().tobytes()
+    p.wait(300)
+    require(p.image().tobytes() == paused, "Pause screen changed while paused")
+    p.menu("b")
+    require(abs(stopwatch(p) - remaining) <= 1, "The opening countdown ran during pause")
+
+    p.menu("start")
+    p.menu("down")
+    p.menu("a")
+    p.label(1, 17, "A AGAIN TO RESTART")
+    p.menu("a")
+    require(stopwatch(p) == 300, "Restart must restore the full five-minute opening")
+    p.cursor = board.index(0)
+    expect_grid(p, board)
+
+    entries = answer.copy() if timed else board.copy()
+    if not timed:
+        # Finish just the center box. All other boxes still contain blanks.
+        for i in (32, 48):
+            entries[i] = answer[i]
+    fill(p, board, entries)
+    if timed:
+        # Decide between submitting and letting an identical solved board expire.
+        solved = p.checkpoint()
+        elapsed = 300 - stopwatch(p)
+        submit(p)
+        p.label(2, 3, "NEW BEST TIME")
+        require(any(has_label(p, 9, 8, f"{t//60:02}:{t%60:02}") for t in range(elapsed, elapsed+2)),
+                "Time Attack result did not use elapsed solving time")
+        p.restore_checkpoint(solved)
+
+    start = stopwatch(p)
+    steady = p.image().crop((0, 0, 144, 144)).tobytes()
+    # The retry pulses last 48 VBlanks. Sampling every 12 throughout the
+    # opening catches accidental retry lighting while also checking the board.
+    watched = 0
+    while stopwatch(p) > 2:
+        p.wait(12)
+        watched += 12
+        require(p.image().crop((0, 0, 144, 144)).tobytes() == steady,
+                "The first Insane period changed the board lighting or artwork")
+        require(watched < 300 * 60, "The opening countdown never reached its deadline")
+    require(abs(watched / 59.73 - (start - 2)) <= 1, "Opening countdown drifted")
+    before_expiry = p.checkpoint()
+    for _ in range(65):
+        if stopwatch(p) != 2:
+            break
+        p.wait(1)
+    require(stopwatch(p) == 1, "Opening timer skipped its last second")
+    p.wait(100)
+    observations = {"start_seconds": 300, "last_second_seen": 1,
+                    "steady_board_frames_sampled": watched, "picker_kept_counting": True,
+                    "pause_froze_countdown": True, "restart_restored_five_minutes": True}
+    if timed:
+        # An already-correct grid wins even when the player lets the clock expire.
+        p.label(2, 3, "NEW BEST TIME")
+        p.picture("opening-timeout-solved")
+        return dict(observations, correct_board_won_on_timeout=True)
+
+    p.label(1, 3, "TIME RAN OUT")
+    p.picture("opening-timeout-eight-boxes")
+    goals = {"LINE GOAL": 8, "SAFE GOAL": 24, "METER GOAL": 400}
+    for label, goal in goals.items():
+        p.restore_checkpoint(before_expiry)
+        pick_challenge(p, label, timeout_frames=150)
+        p.label(1, 3, "TIME RAN OUT")
+        p.label(14, 5, "8 ")
+        p.label(14, 7, "0 ")
+        p.label(14, 9, f"{goal} ")
+    return dict(observations, first_timeout_boxes=8, first_timeout_goals=goals)
+
+
 def restart_insane(p, board):
     p.returning()
     p.menu("a")
@@ -292,14 +381,12 @@ def exercise_mines(p, board, wrong):
     p.menu("up")
     p.menu("right")
     p.label(8, 15, "INSANE")
-    p.menu("start")
+    confirm_solo_from_setting(p)
     p.open_level(board)
     edited = board.copy()
     first = board.index(0)
     edited[first] = wrong[first]
-    p.read_rail(False)
-    p.enter(first, edited[first])
-    expect_grid(p, edited)
+    fill(p, board, edited)
     mine_goal = 27
     hidden, cursor = mine_notice(p, "GRID HAS ERRORS", 9, 0, mine_goal)
     p.picture("mines-open")
@@ -334,7 +421,7 @@ def exercise_mines(p, board, wrong):
     p.menu("up")
     p.menu("left")
     p.label(8, 13, "GRAYSCALE")
-    p.menu("start")
+    confirm_solo_from_setting(p)
     p.open_level(board)
     hidden, cursor = mine_notice(p, "GRID HAS ERRORS", 9, 0, mine_goal)
     p.press("b")
@@ -519,13 +606,12 @@ def exercise_ski(p, board, wrong):
     p.menu("up")
     p.menu("right")
     p.label(8, 13, "ORIGINAL")
-    p.menu("start")
+    confirm_solo_from_setting(p)
     p.open_level(board)
     edited = board.copy()
     cell = board.index(0)
     edited[cell] = wrong[cell]
-    p.read_rail(False)
-    p.enter(cell, edited[cell])
+    fill(p, board, edited)
     counts = sample_challenges(p)
     ski_notice(p, "GRID HAS ERRORS", 9, 0, 450)
     speeds = ski_speed_check(p)
@@ -587,9 +673,24 @@ def exercise(p):
     p.menu("a")
     p.label(8, 15, "SANE")
     records(p, 0, 0)
+    sane_setup = p.checkpoint()
+    p.menu("down")
+    p.menu("down")
+    p.menu("right")
+    p.label(8, 11, "TIME ATTACK")
+    confirm_solo_from_setting(p)
+    p.open_level(board)
+    require(stopwatch(p) <= 1, "Sane Time Attack did not start its stopwatch at zero")
+    p.wait(18000)
+    require(300 <= stopwatch(p) <= 302, "Sane Time Attack did not continue past five minutes")
+    expect_grid(p, board)
+    p.restore_checkpoint(sane_setup)
     p.menu("start")
     p.open_level(board)
     p.read_rail(False)
+    p.wait(18000)
+    p.read_rail(False)
+    expect_grid(p, board)
     p.enter(first, duplicate)
     p.wait()
     p.press("b")
@@ -602,7 +703,19 @@ def exercise(p):
     p.menu("right")
     p.label(8, 15, "INSANE")
     p.picture("insane-setup")
-    p.menu("start")
+    insane_setup = p.checkpoint()
+    opening = {}
+    for mode in ("Classic", "Time Attack"):
+        if mode == "Time Attack":
+            p.menu("up")
+            p.menu("up")
+            p.menu("right")
+            p.label(8, 11, "TIME ATTACK")
+        confirm_solo_from_setting(p)
+        p.open_level(board)
+        opening[mode] = opening_timeout(p, board, answer, mode == "Time Attack")
+        p.restore_checkpoint(insane_setup)
+    confirm_solo_from_setting(p)
     p.open_level(board)
     expect_grid(p, board)
     # Nine unfinished boxes remain nine, regardless of how many cells are blank.
@@ -668,7 +781,7 @@ def exercise(p):
     records(p, 2, 2)
 
     # Finish the grid during a separate attempt and deliberately let it expire
-    # without pressing Select. Only the repeat-run modifier is still owed.
+    # without pressing Select. Timeout must recognize the solved grid.
     p.menu("start")
     p.open_level(board)
     expect_grid(p, board)
@@ -695,7 +808,7 @@ def exercise(p):
     p.menu("up")
     p.menu("left")
     p.label(8, 15, "SANE")
-    p.menu("start")
+    confirm_solo_from_setting(p)
     p.open_level(board)
     expect_grid(p, sane)
 
@@ -713,6 +826,10 @@ def exercise(p):
     mines_result = exercise_mines(p, board, wrong)
     ski_result = exercise_ski(p, board, wrong)
     return {
+        "start_from_settings_highlighted_solo_before_confirmation": True,
+        "opening_deadlines": opening,
+        "sane_time_attack_counts_up_past_five_minutes": True,
+        "sane_classic_keeps_picker_rail_past_five_minutes": True,
         "prism_ski": ski_result,
         "minesweeper": mines_result,
         "sane_rejected_duplicate": True,
@@ -732,9 +849,9 @@ def exercise(p):
         "dim_pulse_elapsed_seconds": [pulses_first, pulses_second],
         "timeout_triggered_third_challenge": True,
         "top_out_ended_attempt": True,
-        "clears_in_two_recorded_attempts": [2, 2],
+        "clears_in_two_recorded_attempts": [2, 1],
         "best_single_attempt": 2,
-        "lifetime_clears": 4,
+        "lifetime_clears": 3,
         "second_profile_best_and_lifetime": [0, 0],
         "sane_partial_preserved_after_insane_win": True,
     }

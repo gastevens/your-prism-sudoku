@@ -249,8 +249,10 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     label(5, 3, prism_names[prism_active_profile], 6, 0);
     label(1, 5, timed ? "HIGH SCORE" : "CLASSIC SCORE", 14, 0);
     draw_number(15, 5, timed ? prism_high_score : prism_classic_score, 5);
-    for (i = 0; i < 5; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
-    label(2, 7, "A SOLO    > LINK", 17, 2);
+    for (i = SETUP_SOLO; i <= SETUP_DIFFICULTY; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
+    label(2, 7, "SOLO PLAY", 9, row == SETUP_SOLO ? 2 : 0);
+    label(11, 7, row == SETUP_LINK ? ">" : "", 1, 2);
+    label(12, 7, "LINK 2P", 7, row == SETUP_LINK ? 2 : 0);
     label(8, 9, tile_style(unnumbered), 11, 2);
     label(8, 11, timed ? "TIME ATTACK" : "CLASSIC", 11, 2);
     label(8, 13, displays[prism_vision], 12, 2);

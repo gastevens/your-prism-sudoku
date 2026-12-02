@@ -1,8 +1,36 @@
 {
+  "start_from_settings_highlighted_solo_before_confirmation": true,
+  "opening_deadlines": {
+    "Classic": {
+      "start_seconds": 300,
+      "last_second_seen": 1,
+      "steady_board_frames_sampled": 17628,
+      "picker_kept_counting": true,
+      "pause_froze_countdown": true,
+      "restart_restored_five_minutes": true,
+      "first_timeout_boxes": 8,
+      "first_timeout_goals": {
+        "LINE GOAL": 8,
+        "SAFE GOAL": 24,
+        "METER GOAL": 400
+      }
+    },
+    "Time Attack": {
+      "start_seconds": 300,
+      "last_second_seen": 1,
+      "steady_board_frames_sampled": 15960,
+      "picker_kept_counting": true,
+      "pause_froze_countdown": true,
+      "restart_restored_five_minutes": true,
+      "correct_board_won_on_timeout": true
+    }
+  },
+  "sane_time_attack_counts_up_past_five_minutes": true,
+  "sane_classic_keeps_picker_rail_past_five_minutes": true,
   "prism_ski": {
     "90_submit_timings": {
-      "Block Run": 29,
-      "Minesweeper": 33,
+      "Block Run": 28,
+      "Minesweeper": 34,
       "Prism Ski": 28
     },
     "nine_box_opening_goal_m": 450,
@@ -29,8 +57,8 @@
       "goal": 27,
       "free_open_cells": 4,
       "initial_score": 0,
-      "first_cascade": 58,
-      "winning_count": 58
+      "first_cascade": 46,
+      "winning_count": 46
     },
     "flag_protected_covered_cell": true,
     "timed_sudoku_retained_player_entry_after_mine_win": true,
@@ -123,16 +151,16 @@
   "top_out_ended_attempt": true,
   "clears_in_two_recorded_attempts": [
     2,
-    2
+    1
   ],
   "best_single_attempt": 2,
-  "lifetime_clears": 4,
+  "lifetime_clears": 3,
   "second_profile_best_and_lifetime": [
     0,
     0
   ],
   "sane_partial_preserved_after_insane_win": true,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "778d4cb38883174e0cdf7d6d51008d454648cbd58dcda81d876340895ae74cba",
+  "sha256": "a306957fcdc7b27cddb6ca36afb472a46c633a145b7f37fb2074f2c091b04e53",
   "result": "passed"
 }

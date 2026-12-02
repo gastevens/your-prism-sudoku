@@ -1,0 +1,40 @@
+{
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "a306957fcdc7b27cddb6ca36afb472a46c633a145b7f37fb2074f2c091b04e53",
+  "emulator": "PyBoy 2.7.0",
+  "method": "Gamepad input only from fresh battery saves. Every opening and solved grid verified against native 160x144 glyphs. Solutions found independently by exhaustive Algorithm X. Countdown read from rail immediately before SELECT. Every SELECT displayed the empty-cell confirmation with zero remaining, and pressing A produced the correct victory page and per-level result. Advance with A.",
+  "time_measurement": "Elapsed whole game-clock seconds are 300 minus the rail immediately before SELECT. Button frame span excludes the opening menu transition. These are controller replay timings with precomputed solutions.",
+  "mode_runs": [
+    {
+      "rom_sha256": "a306957fcdc7b27cddb6ca36afb472a46c633a145b7f37fb2074f2c091b04e53",
+      "mode": "Classic",
+      "levels": 128,
+      "cleared_with_select_and_a": 128,
+      "unintended_challenges": 0,
+      "opening_seconds_verified": 300,
+      "verified_next_level_resets": 127,
+      "longest_lcd_elapsed_seconds": 46,
+      "longest_lcd_levels": [
+        88
+      ],
+      "minimum_lcd_seconds_remaining": 254,
+      "most_controller_input_frames": 2752
+    },
+    {
+      "rom_sha256": "a306957fcdc7b27cddb6ca36afb472a46c633a145b7f37fb2074f2c091b04e53",
+      "mode": "Time Attack",
+      "levels": 128,
+      "cleared_with_select_and_a": 128,
+      "unintended_challenges": 0,
+      "opening_seconds_verified": 300,
+      "verified_next_level_resets": 127,
+      "longest_lcd_elapsed_seconds": 46,
+      "longest_lcd_levels": [
+        88
+      ],
+      "minimum_lcd_seconds_remaining": 254,
+      "most_controller_input_frames": 2752,
+      "longest_result_screen_seconds": 46
+    }
+  ]
+}

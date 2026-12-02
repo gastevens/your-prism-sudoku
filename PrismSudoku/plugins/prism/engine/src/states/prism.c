@@ -33,8 +33,19 @@ static UWORD elapsed, last_tick, challenge_clears;
 static UWORD challenge_rng, challenge_seed;
 static UBYTE challenge_kind;
 static uint32_t subsecond, countdown_fraction;
-static UBYTE seconds_left, seconds_to_dim, dim_interval, dim_frames, challenge_boxes;
+static UWORD seconds_left;
+static UBYTE seconds_to_dim, dim_interval, dim_frames, challenge_boxes;
 static UBYTE link_role, solo_level, next_puzzle_delay;
+
+/* Solo Insane starts at full brightness. Only win-back rounds dim the board. */
+#define INSANE_OPENING_SECONDS 300u
+
+static void start_countdown(UWORD seconds, UBYTE light_interval) {
+    seconds_left = seconds;
+    countdown_fraction = 0;
+    dim_frames = 0;
+    dim_interval = seconds_to_dim = light_interval;
+}
 
 /* The interrupt increments a 16-bit counter on an 8-bit CPU. */
 static UWORD clock_sample(void) {
@@ -74,7 +85,7 @@ static UBYTE advance_board_clocks(void) {
         while (countdown_fraction >= 262144ul) {
             countdown_fraction -= 262144ul;
             if (!--seconds_left) return 1;
-            if (!--seconds_to_dim) {
+            if (dim_interval && !--seconds_to_dim) {
                 dim_frames = 48;
                 seconds_to_dim = dim_interval;
             }
@@ -159,7 +170,8 @@ static void play_level(void) {
     fresh_grid();
     elapsed = 0;
     subsecond = 0;
-    challenge_clears = seconds_left = dim_frames = 0;
+    challenge_clears = 0;
+    start_countdown(prism_insane ? INSANE_OPENING_SECONDS : 0, 0);
     if (!prism_time_attack && !prism_insane) prism_restore(level, cells, &cursor, &choice);
     prism_remember_level(level);
     board();
@@ -371,13 +383,18 @@ static void setup(void) {
     prism_setup(setup_row, unnumbered_tiles(), prism_time_attack);
 }
 
+static void focus_solo(void) {
+    setup_row = SETUP_SOLO;
+    setup();
+}
+
 static void link_roles(void) {
     screen = LINK_ROLE;
     prism_link_menu(PRISM_MATCH_ROLE, link_role);
 }
 
 static void update_link_roles(UBYTE dir) {
-    if (INPUT_B_PRESSED) { setup(); return; }
+    if (INPUT_B_PRESSED) { focus_solo(); return; }
     if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
         screen = LINK_WAITING;
         prism_link_menu(PRISM_MATCH_WAIT, link_role);
@@ -428,7 +445,7 @@ static void leave_link(void) {
     prism_link_close();
     prism_match_active = 0;
     level = solo_level;
-    setup();
+    focus_solo();
 }
 
 static void update_link(UBYTE dir) {
@@ -471,8 +488,7 @@ static void update_link(UBYTE dir) {
 
 static void open_profile(void) {
     level = prism_select_profile(slot);
-    setup_row = 0;
-    setup();
+    focus_solo();
 }
 
 static UBYTE can_delete(void) {
@@ -542,28 +558,34 @@ static void update_editor(UBYTE dir) {
 }
 
 static void update_setup(UBYTE dir) {
+    UBYTE row = setup_row == SETUP_LINK ? SETUP_SOLO : setup_row;
     if (INPUT_B_PRESSED) { profiles(); return; }
     if (INPUT_SELECT_PRESSED) { screen = BLOCK_RECORDS; prism_block_records(); return; }
-    if (INPUT_START_PRESSED || (INPUT_A_PRESSED && !setup_row)) { library(); return; }
-    if (!setup_row && (dir & J_RIGHT)) {
-        link_role = 0;
-        solo_level = level;
-        link_roles();
+    if (row == SETUP_SOLO && (INPUT_A_PRESSED || INPUT_START_PRESSED)) {
+        if (setup_row == SETUP_SOLO) library();
+        else {
+            link_role = 0;
+            solo_level = level;
+            link_roles();
+        }
         return;
     }
-    if (dir & J_UP) setup_row = setup_row ? setup_row - 1 : 4;
-    else if (dir & J_DOWN) setup_row = setup_row == 4 ? 0 : setup_row + 1;
+    if (INPUT_START_PRESSED) { focus_solo(); return; }
+    if (dir & J_UP) setup_row = row == SETUP_SOLO ? SETUP_DIFFICULTY : row - 1;
+    else if (dir & J_DOWN) setup_row = row == SETUP_DIFFICULTY ? SETUP_SOLO : row + 1;
+    else if (row == SETUP_SOLO && (dir & (J_LEFT | J_RIGHT)))
+        setup_row = (dir & J_LEFT) ? SETUP_SOLO : SETUP_LINK;
     else if (INPUT_A_PRESSED || (dir & (J_LEFT | J_RIGHT))) {
-        if (setup_row == 1) {
+        if (setup_row == SETUP_TILES) {
             if (prism_vision == PRISM_VISION_GRAYSCALE) return;
             prism_set_modes(!prism_colors_only, prism_time_attack);
-        } else if (setup_row == 2) prism_set_modes(prism_colors_only, !prism_time_attack);
-        else if (setup_row == 3) {
+        } else if (setup_row == SETUP_GAME) prism_set_modes(prism_colors_only, !prism_time_attack);
+        else if (setup_row == SETUP_DISPLAY) {
             UBYTE next = prism_vision;
             if (dir & J_LEFT) next = next ? next - 1 : PRISM_VISION_COUNT - 1;
             else next = next + 1 == PRISM_VISION_COUNT ? 0 : next + 1;
             prism_set_vision(next);
-        } else if (setup_row == 4) prism_set_insane(!prism_insane);
+        } else if (setup_row == SETUP_DIFFICULTY) prism_set_insane(!prism_insane);
         else return;
     } else return;
     setup();
@@ -592,7 +614,7 @@ static void update_library(UBYTE dir) {
     if (INPUT_START_PRESSED) random_level();
     else if (INPUT_A_PRESSED) play_level();
     else if (INPUT_SELECT_PRESSED) guide(LIBRARY);
-    else if (INPUT_B_PRESSED) { setup_row = 0; setup(); }
+    else if (INPUT_B_PRESSED) focus_solo();
     else if (dir) {
         if (dir & J_LEFT) level = (level - 1) & 127;
         else if (dir & J_RIGHT) level = (level + 1) & 127;
@@ -607,7 +629,8 @@ static void restart_level(void) {
     fresh_grid();
     elapsed = 0;
     subsecond = 0;
-    challenge_clears = seconds_left = dim_frames = 0;
+    challenge_clears = 0;
+    start_countdown(prism_insane ? INSANE_OPENING_SECONDS : 0, 0);
     if (!prism_time_attack && !prism_insane) prism_store(level, cells, givens, cursor, choice, 0);
     tone(1518, 0x51);
     board();
@@ -644,11 +667,7 @@ static void update_pause(UBYTE dir) {
 static void resume_after_challenge(void) {
     static const UBYTE dim_intervals[] = {20, 15, 12, 10, 8, 6};
     UBYTE tier = challenge_clears > 6 ? 6 : (UBYTE)challenge_clears;
-    seconds_left = 120 - (tier - 1) * 15;
-    dim_interval = dim_intervals[tier - 1];
-    seconds_to_dim = dim_interval;
-    dim_frames = 0;
-    countdown_fraction = 0;
+    start_countdown(120u - (tier - 1u) * 15u, dim_intervals[tier - 1u]);
     tone(1881, 0x83);
     board();
 }

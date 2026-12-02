@@ -1,4 +1,12 @@
 {
+  "play_choices": {
+    "clock_edges_before_confirming_role": [
+      0,
+      0
+    ],
+    "solo_played_with_waiting_host": true,
+    "settings_shortcut_and_returns_focused_solo": true
+  },
   "start_seconds": [
     300,
     300
@@ -52,9 +60,9 @@
   "disconnect_and_rematch": true,
   "overlapping_locks_restored": true,
   "serial_clock_edges": [
-    226800,
+    227760,
     0
   ],
-  "rom_sha256": "ee984a7433863bcef612c7d31f2ba07085990dd56a1f92d53bf088df89152b9e",
+  "rom_sha256": "a306957fcdc7b27cddb6ca36afb472a46c633a145b7f37fb2074f2c091b04e53",
   "sameboy_revision": "ea667ad79aa28409f034b1fd6da7304e1844750d"
 }

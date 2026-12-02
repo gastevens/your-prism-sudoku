@@ -244,11 +244,10 @@ def setup():
     page = Page('setup')
     header(page, 'GAME SETUP')
     page.pen.line((8, 51, 151, 51), fill=1)
-    for i, title in enumerate(('PLAY', 'TILES', 'GAME', 'DISPLAY', 'RULES')):
-        page.text(18, 56 + i * 16, title, 3 if i == 0 else 2)
-    page.text(65, 56, 'A / START', 2)
+    for i, title in enumerate(('TILES', 'GAME', 'DISPLAY', 'RULES')):
+        page.text(18, 72 + i * 16, title, 2)
     page.pen.line((8, 130, 151, 130), fill=1)
-    page.text(8, 135, '<> CHANGE  SELECT RECORDS', 3)
+    page.text(8, 135, '<> PICK A OK SEL RECORDS', 3)
     return page
 
 
@@ -288,6 +287,7 @@ def guide():
 def insane_guide():
     page = Page('insane_guide')
     header(page, 'INSANE RULES')
+    page.text(8, 24, '5:00 ON EACH NEW PUZZLE', 3)
     page.text(8, 35, 'ONCE IN EVERY ROW, COLUMN', 3)
     page.text(8, 45, 'AND THREE BY THREE BOX.', 3)
     page.pen.line((8, 56, 151, 56), fill=1)

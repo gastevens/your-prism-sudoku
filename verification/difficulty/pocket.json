@@ -1,13 +1,41 @@
 {
   "rom": "Prism-Sudoku-v3.pocket",
-  "sha256": "32c03cfc2f5099579d194181472181db2c1b7e51b6adfdfe4ad8f891e85e10be",
+  "sha256": "42e4a3c25b7bcaf905fbb89a1478d1f15d56a5341ad90412ef488dbb71bed411",
   "emulator": "SameBoy (Pocket-aware fork, 6f8c35c)",
   "result": "passed",
+  "start_from_settings_highlighted_solo_before_confirmation": true,
+  "opening_deadlines": {
+    "Classic": {
+      "start_seconds": 300,
+      "last_second_seen": 1,
+      "steady_board_frames_sampled": 17616,
+      "picker_kept_counting": true,
+      "pause_froze_countdown": true,
+      "restart_restored_five_minutes": true,
+      "first_timeout_boxes": 8,
+      "first_timeout_goals": {
+        "LINE GOAL": 8,
+        "SAFE GOAL": 24,
+        "METER GOAL": 400
+      }
+    },
+    "Time Attack": {
+      "start_seconds": 300,
+      "last_second_seen": 1,
+      "steady_board_frames_sampled": 15960,
+      "picker_kept_counting": true,
+      "pause_froze_countdown": true,
+      "restart_restored_five_minutes": true,
+      "correct_board_won_on_timeout": true
+    }
+  },
+  "sane_time_attack_counts_up_past_five_minutes": true,
+  "sane_classic_keeps_picker_rail_past_five_minutes": true,
   "prism_ski": {
     "90_submit_timings": {
-      "Block Run": 27,
-      "Minesweeper": 33,
-      "Prism Ski": 30
+      "Block Run": 30,
+      "Minesweeper": 21,
+      "Prism Ski": 39
     },
     "nine_box_opening_goal_m": 450,
     "meters_after_equal_input_frames": {
@@ -15,16 +43,16 @@
       "tuck": 19
     },
     "consecutive_readable_distance_frames": 100,
-    "steering_inputs_to_win": 10,
+    "steering_inputs_to_win": 6,
     "finish_distance_m": 450,
     "timed_sudoku_retained_player_entry_after_ski_win": true,
     "one_box_minesweeper_goal_after_ski": 5,
     "one_box_ski_goal_after_two_clears_on_timeout_m": 100,
     "grayscale_ski_goal_after_six_clears_m": 600,
     "tree_crash_ended_attempt": true,
-    "persisted_block_best_and_lifetime": [
-      1,
-      1
+    "persisted_challenge_best_and_lifetime": [
+      7,
+      11
     ]
   },
   "minesweeper": {
@@ -33,8 +61,8 @@
       "goal": 27,
       "free_open_cells": 4,
       "initial_score": 0,
-      "first_cascade": 30,
-      "winning_count": 30
+      "first_cascade": 24,
+      "winning_count": 27
     },
     "flag_protected_covered_cell": true,
     "timed_sudoku_retained_player_entry_after_mine_win": true,
@@ -70,7 +98,7 @@
   },
   "sane_rejected_duplicate": true,
   "insane_accepted_wrong_full_grid": true,
-  "correct_grid_won_only_on_submit": true,
+  "correct_grid_won_on_submit_or_timeout": true,
   "first_run_line_goals_seen": [
     9,
     2,
@@ -92,11 +120,7 @@
     2,
     4
   ],
-  "solved_unsubmitted_timeout": {
-    "boxes": 0,
-    "modifier": 1,
-    "lines": 1
-  },
+  "solved_unsubmitted_timeout_won": true,
   "winning_scores_displayed_before_sudoku": [
     105,
     210
@@ -131,10 +155,10 @@
   "top_out_ended_attempt": true,
   "clears_in_two_recorded_attempts": [
     2,
-    2
+    1
   ],
   "best_single_attempt": 2,
-  "lifetime_clears": 4,
+  "lifetime_clears": 3,
   "second_profile_best_and_lifetime": [
     0,
     0

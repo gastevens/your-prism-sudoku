@@ -1,0 +1,89 @@
+{
+  "puzzles_examined": 128,
+  "exactly_one_solution": 128,
+  "unsolvable": 0,
+  "multiple_solutions": 0,
+  "method": "Exhaustive exact-cover search starting from only the visible clues; each solution matched the ROM answer and all 27 Sudoku units. The project logic grader also verified every book.",
+  "solver_controls": "0, 1, and 2-solution controls passed",
+  "packed_puzzles_sha256": "f4215795250fd9f0272728b0556ec4578b54d3e09ba43bb11538931c61b449d7",
+  "books": [
+    {
+      "book": "Dawn",
+      "first_level": 1,
+      "last_level": 32,
+      "unique_solutions": 32,
+      "clues_min": 46,
+      "clues_max": 47,
+      "technique": "naked singles"
+    },
+    {
+      "book": "Tide",
+      "first_level": 33,
+      "last_level": 64,
+      "unique_solutions": 32,
+      "clues_min": 31,
+      "clues_max": 37,
+      "technique": "hidden singles"
+    },
+    {
+      "book": "Ember",
+      "first_level": 65,
+      "last_level": 96,
+      "unique_solutions": 32,
+      "clues_min": 25,
+      "clues_max": 32,
+      "technique": "locked candidates"
+    },
+    {
+      "book": "Nova",
+      "first_level": 97,
+      "last_level": 128,
+      "unique_solutions": 32,
+      "clues_min": 26,
+      "clues_max": 31,
+      "technique": "subsets or wings"
+    }
+  ],
+  "verified_roms": {
+    "published": {
+      "gbc": {
+        "sha256": "ee984a7433863bcef612c7d31f2ba07085990dd56a1f92d53bf088df89152b9e",
+        "puzzle_table_offset": 106231
+      },
+      "pocket": {
+        "sha256": "76d02de7e8fae9b151e44e07eae5818672853873b812d198e9f8bc0009803097",
+        "puzzle_table_offset": 106231
+      }
+    },
+    "opening_timer": {
+      "gbc": {
+        "sha256": "4cba9c1e65506f58266a6afcfcc76493b300a6274068cf2c2fd4490d05d85eba",
+        "puzzle_table_offset": 106231
+      },
+      "pocket": {
+        "sha256": "ea4fec7611efbda8c301ade87cda6cf108c09b056956fe19ae11400645a93709",
+        "puzzle_table_offset": 106231
+      }
+    },
+    "solo_link_choice": {
+      "gbc": {
+        "sha256": "e94820a2cd59a240cd564a597cea72168dcf02f042c67fc503125ed22afed293",
+        "puzzle_table_offset": 105616
+      },
+      "pocket": {
+        "sha256": "287f03be69e1fe6ec54d933ed1a796b659bb00c54be154be82872f36f1fe6dc2",
+        "puzzle_table_offset": 105616
+      }
+    },
+    "integrated_solo_link_choice": {
+      "gbc": {
+        "sha256": "a306957fcdc7b27cddb6ca36afb472a46c633a145b7f37fb2074f2c091b04e53",
+        "puzzle_table_offset": 106231
+      },
+      "pocket": {
+        "sha256": "42e4a3c25b7bcaf905fbb89a1478d1f15d56a5341ad90412ef488dbb71bed411",
+        "puzzle_table_offset": 106231
+      }
+    }
+  }
+}
