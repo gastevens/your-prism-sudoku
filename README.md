@@ -1,93 +1,120 @@
 # Prism Sudoku
 
-Play Sudoku with nine colors, nine numbers or nine symbols. **Sane** catches duplicates as you place them. In **Insane**, a bad submission sends you to Block Run, Minesweeper or Prism Ski to earn another chance. All 128 puzzles are available from the start. Connect two copies for [Link Time Attack](#link-time-attack).
+**Sudoku in stained glass for the Game Boy Color, where one wrong answer on Insane sends you skiing, sweeping mines or stacking blocks to earn your grid back.**
 
-**[Play Prism Sudoku in your browser](https://gastevens.github.io/your-prism-sudoku/)**
+**[Play in your browser](https://gastevens.github.io/your-prism-sudoku/)** · [Game Boy Color ROM (.gbc)](PrismSudoku/build/Prism-Sudoku-v3.gbc?raw=true) · [Analogue Pocket (.pocket)](PrismSudoku/build/Prism-Sudoku-v3.pocket?raw=true)
 
-Press **Enter** or tap **Start** to play. Use the arrow keys to move, **Z** to choose, and **X** to go back. Profiles and progress save in this browser when local storage is available.
+<img src="media/title.png" width="320" alt="Prism Sudoku title screen: a stained-glass prism over the word PRISM, with A / Start underneath"> <img src="media/gameplay/sane.gif" width="320" alt="Sane mode. A duplicate is turned away, then the last pieces go in and the puzzle is cleared.">
 
-| Play on | Current build with Link Time Attack | v3.0.1 release with point goals |
-| --- | --- | --- |
-| ModRetro Chromatic or a Game Boy Color emulator | [Download .gbc](PrismSudoku/build/Prism-Sudoku-v3.gbc?raw=true) | [Download v3.0.1 .gbc](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) |
-| Analogue Pocket, from a microSD card | [Download .pocket](PrismSudoku/build/Prism-Sudoku-v3.pocket?raw=true) | [Download v3.0.1 .pocket](../../releases/download/v3.0.1/Prism-Sudoku-v3.pocket) |
+Nine pieces, nine rows, nine boxes. Play it calm on **Sane**, where the board won't let you repeat yourself. Or play it on **Insane**, with five minutes on the clock and a minigame waiting behind every mistake.
 
-| Sane · finish a puzzle | Insane · earn another chance | Insane · the timer runs out |
-| --- | --- | --- |
-| ![A duplicate is rejected before the player places the last pieces.](media/gameplay/sane.gif) | ![One incorrect box sets a one-line goal. The opening drop clears it and earns 105 points, then Sudoku resumes.](media/gameplay/insane-block-run.gif) | ![The lights dip and the timer expires. With one box still wrong, the second Block Run asks for two lines.](media/gameplay/insane-countdown.gif) |
+## What's inside
 
-The countdown GIF speeds up the wait between light dips. Each dip plays at game speed.
+128 puzzles in four books, every one open from the start and every one with exactly one solution.
 
-## Start playing
+| | Book | |
+| :---: | --- | --- |
+| <img src="media/art/book-dawn.png" alt="Dawn: a rising sun in a coral diamond"> | **Dawn** · Easy | Puzzles 001 to 032. |
+| <img src="media/art/book-tide.png" alt="Tide: a teal wave in a diamond"> | **Tide** · Medium | Puzzles 033 to 064. |
+| <img src="media/art/book-ember.png" alt="Ember: an orange flame in a diamond"> | **Ember** · Hard | Puzzles 065 to 096. |
+| <img src="media/art/book-nova.png" alt="Nova: a violet star burst in a diamond"> | **Nova** · Expert | Puzzles 097 to 128. |
 
-**Analogue Pocket.** Copy `Prism-Sudoku-v3.pocket` into a folder named `GB Studio` at the root of your microSD card. Insert the card, open **Tools → GB Studio → Play Creations**, and choose **Prism-Sudoku-v3**. [GB Studio’s Pocket instructions](https://www.gbstudio.dev/docs/build/#build-for-pocket)
+Pick how you play each one:
 
-**Game Boy Color emulator.** Open `Prism-Sudoku-v3.gbc` in your emulator. Choose **Game Boy Color** if it asks which system to use. Enable battery saves to keep your profiles and records between sessions.
+- **Classic.** Work through the books at your own pace. Clears count toward your profile, and Sane saves your moves as you go.
+- **Time Attack.** Start from the clues and race your own best time for that puzzle.
+- **Sane or Insane.** Sane blocks mistakes before they land. Insane lets you make them, then makes you pay. [More below](#sane-and-insane).
+- **Link Time Attack.** Two handhelds, one cable, five minutes, and bombs. [More below](#link-time-attack).
 
-**ModRetro Chromatic.** Use the `.gbc` file with a compatible rewritable homebrew or microSD flash cartridge. The game uses MBC5 and 32 KiB of battery-backed save RAM. GB Studio marks its MBC5 cartridges as MBC5 with rumble (header type `0x1E`). The game never uses the rumble motor, and cartridges and emulators that support MBC5 save RAM load it normally.
+Around the puzzles: four profiles with their own names, icons and records, five displays including three color-vision presets and a grayscale set, pencil notes, undo, and three minigames.
 
-- **MicroSD flash cartridge:** Copy the ROM to the microSD card, eject it and put it back in the cartridge. Insert the cartridge with the Chromatic powered off, turn it on and select Prism Sudoku in the cartridge menu.
-- **Rewritable homebrew cartridge:** Back up any saves you want to keep. Writing the ROM replaces the game and can erase its saves. Insert the cartridge with the Chromatic powered off, connect a USB-C data cable, then turn it on. Use a writer compatible with your cartridge, such as the ModRetro Chromatic plugin in Codex for a supported homebrew cartridge. Select the handheld and `Prism-Sudoku-v3.gbc`, wait for the writer to finish, then power-cycle the handheld. If Developer Mode activation is required, use the [official ModRetro Updater](https://support.modretro.com/en_us/articles/chromatic-firmware-updater-ryhoYnzCx).
+<img src="media/gameplay/insane-block-run.gif" width="320" alt="Insane. One wrong box sets a one-line Block Run goal. The opening drop clears it for 105 points and the Sudoku comes back."> <img src="media/gameplay/insane-countdown.gif" width="320" alt="Insane. The lights dip as the clock runs down. It expires with one box still wrong and Block Run asks for two lines.">
 
 ## How to play
 
-Fill each row, column and outlined 3×3 box with all nine pieces exactly once. Starting clues stay fixed. A small dot in the corner marks a piece you placed.
+Fill every row, column and outlined 3×3 box with all nine pieces, once each. The starting clues are fixed. A small dot in the corner marks a piece you placed.
 
-1. Press **Start** and choose one of four profiles. Each has a name, an icon and its own scores. Press **Select** on a profile to rename it or change its icon. In the editor, press **Select** twice to delete a profile when you have more than one.
-2. In **Game Setup**, choose a tile style, game mode, display and rules (**Sane** or **Insane**). A display change applies right away. **Classic** tracks puzzle clears and saves Sane moves as you play. **Time Attack** starts from the clues and records your fastest Sudoku time for each puzzle. Sane keeps a best time for each tile style. Insane keeps its own best for each puzzle, and its clock keeps running through challenges.
-3. **Solo Play** is highlighted when you open Game Setup. Press **A** to enter the solo library. From a settings row, press **Start** to return to Solo Play, then **A** to confirm. Use **Left / Right** to browse puzzles or **Up / Down** to jump between Dawn, Tide, Ember and Nova. Press **A** to open a puzzle, or **Start** to jump to a random puzzle you haven’t cleared yet.
+The pieces can look however suits your eyes. Each profile remembers its choice, and a change shows up straight away.
 
-| On the Sudoku board | Control |
+| Display | The nine pieces |
 | --- | --- |
-| Move the cursor | D-pad |
-| Place or change a piece | **A** opens the picker. Choose a piece with the D-pad and press **A** again. |
-| Erase your entry or close the picker | **B** |
-| Add or remove a note | Open the picker, choose a piece and press **Select**. Notes show as small pips placed like a phone keypad: 1 top left, 9 bottom right. |
-| Undo (Sane) | **Select** with the picker closed undoes your last 16 placements or erasures |
-| Submit an Insane grid | **Select** with the picker closed, then **A** to confirm or **B** to keep solving |
-| Pause or open the guide | **Start** |
-| Restart the puzzle | **Start**, then **Restart**, then **A** again to confirm |
+| **Original**, colors | <img src="media/art/pieces-colors.png" width="320" alt="Nine colored glass tiles: red, orange, yellow, lime, green, cyan, blue, violet and pink"> |
+| **Original**, numbers | <img src="media/art/pieces-numbers.png" width="320" alt="The same nine colors, numbered 1 to 9"> |
+| **Deuteranopia** | <img src="media/art/pieces-deuteranopia.png" width="320" alt="A palette for deuteranopia, labeled with color names: gold, tan, lemon, mint, teal, ice, blue, iris, ash"> |
+| **Protanopia** | <img src="media/art/pieces-protanopia.png" width="320" alt="A palette for protanopia, labeled with color names: rust, gold, lemon, mint, teal, ice, blue, lilac, slate"> |
+| **Tritanopia** | <img src="media/art/pieces-tritanopia.png" width="320" alt="A palette for tritanopia, labeled with color names: red, peach, cream, jade, lime, aqua, slate, plum, rose"> |
+| **Grayscale** | <img src="media/art/pieces-grayscale.png" width="320" alt="Nine black-and-white symbols, each with a different shape"> |
 
-Placing a piece clears that piece from the notes in its row, column and box. Notes stay through Insane challenges but aren't saved when you leave a puzzle. Link Time Attack has no notes or undo.
+The three color-vision presets show color names or the digits 1 to 9. Every display works in every mode.
 
-### Link Time Attack
+| Button | On the board |
+| :---: | --- |
+| **D-pad** | Move the cursor. |
+| **A** | Open the picker. Choose a piece with the D-pad and press **A** again to place it. |
+| **B** | Erase your piece, or close the picker. |
+| **Select** in the picker | Add or remove a note. Notes are small pips laid out like a phone keypad, 1 top left to 9 bottom right. |
+| **Select** | **Sane:** undo, up to your last 16 moves. **Insane:** submit the grid. |
+| **Start** | Pause. The guide and **Restart** live here. |
 
-Connect two handhelds with a compatible Game Boy Color link cable, or pair two instances of a link-capable emulator. Link play isn’t available in the browser version. Load this build on both and choose a profile on each. In **Game Setup**, press **Right** on the top row to highlight **Link 2P**, then **A** to open the role menu. You can play Solo with a cable connected. Choose **Host** on one and **Guest** on the other, then press **A** on each.
+In the browser: arrow keys, **Z** for A, **X** for B, **Enter** for Start, **Shift** for Select.
 
-Both players start at puzzle 001 and race through the same sequence for **five minutes**. Each player can use their preferred colors, words, numbers or grayscale symbols. Duplicate placements are blocked. A solved puzzle advances you to the next one. When time runs out, the player with **more solved puzzles** wins. A tie goes to the higher box score. Equal scores and puzzle counts give a draw.
+Placing a piece wipes that piece from the notes in its row, column and box. Notes survive Insane minigames but aren't saved when you leave a puzzle.
 
-Correctly finish a 3×3 box to earn **10 points**. A highlight circles the box **twice clockwise**, and one bomb appears on your opponent’s board at the position of your final piece. After **two seconds**, the blast travels to both ends of that row and column. The locked tiles turn ash gray with cracked edges for **five seconds**. Their clues and entries stay in place, and you can keep playing elsewhere. When their usual appearance returns, you can edit them again. Each box awards points and sends a bomb only once per puzzle. Match scores appear on the results screen. Your solo save and records stay available after the race.
+**Getting to a puzzle.** Press **Start**, pick one of four profiles (**Select** renames it or changes its icon), and you're in **Game Setup**. Choose your tiles, game, display and rules, then press **A** on **Solo Play**. In the library, **Left / Right** steps through puzzles, **Up / Down** jumps between books, **A** opens one, and **Start** jumps to a random puzzle you haven't cleared.
 
-[Watch a box completion and bomb on both screens](verification/link/box-attack.gif)
+<img src="media/library.png" width="320" alt="The puzzle library on Book II, Tide, Medium. Puzzle 033 is unplayed and 0 of 128 are won."> <img src="media/notes.png" width="320" alt="A puzzle in Dawn with pencil notes in the top-left cell, shown as small pips laid out like a phone keypad.">
 
-### Sane and Insane
+## Sane and Insane
 
-**Sane** blocks a move that would repeat a piece in a row, column or box. The last legal placement completes the puzzle.
+**Sane** turns away any move that would repeat a piece in a row, column or box. The last legal piece finishes the puzzle.
 
-**Insane** gives you **5:00** on each new or restarted Sudoku in Classic and Time Attack. The clock runs while you pick tiles and pauses in the pause menu. The opening round stays at full brightness. Insane accepts duplicates. Press **Select**, then **A**, to check the grid. The confirmation shows how many cells are still empty, and **B** returns to the board. A correct solution wins, and a correct grid also wins if the countdown runs out before you submit it. If you submit an incorrect grid, or the clock expires with a blank or incorrect tile, the game picks a challenge. **Block Run, Minesweeper and Prism Ski each have a one-in-three chance.** You can draw the same game twice in a row. Win the challenge to return to the same Sudoku grid.
+**Insane** accepts anything and checks nothing until you ask. You get **5:00** on each new or restarted puzzle, and the clock pauses only in the pause menu. Press **Select**, then **A**, to submit. The confirmation tells you how many cells are still empty, and **B** takes you back. A correct grid wins, even if the clock runs out before you submit it.
 
-**Block Run.** Clear **one line per unfinished or incorrect 3×3 box**, plus **one line for each earlier challenge cleared** in this Sudoku attempt. A box counts once whether it has one blank or several mistakes. For example, three unfinished boxes ask for three lines on the first run. Fix two boxes and the next Block Run asks for two lines, one for the remaining box and one for the previous clear.
+Submit a wrong grid, or run out of time with a blank or wrong cell, and the game rolls a minigame. Each one has a one-in-three chance, and the same one can come up twice in a row. Win it and you go back to the same grid.
 
-In Block Run, move with **Left / Right**, rotate with **A / B**, soft-drop with **Down** or hard-drop with **Up**. Fill a horizontal row to clear a line. Clearing two rows with one piece counts as two lines. The opening straight piece fits the four-cell gap for one line and **105 points**. Only cleared lines advance the goal.
+| | Minigame | Goal | Controls |
+| :---: | --- | --- | --- |
+| <img src="media/art/challenge-block-run.png" alt="A stack of colored blocks near the bottom of a well"> | **Block Run** | One line per unfinished or wrong 3×3 box, plus one per minigame already won on this puzzle. | **Left / Right** move, **A / B** turn, **Down** soft drop, **Up** hard drop. |
+| <img src="media/art/challenge-minesweeper.png" alt="A Minesweeper field with numbered squares uncovered"> | **Minesweeper** | Uncover 3 safe squares per unfinished or wrong box, plus 2 per earlier win, up to 36. | **D-pad** move, **A** dig, **B** flag. |
+| <img src="media/art/challenge-prism-ski.png" alt="A skier heading downhill toward a pine tree"> | **Prism Ski** | Ski 50 m per unfinished or wrong box, plus 25 m per earlier win, up to 600 m. | **Left / Right** steer, hold **Down** to tuck at double speed. |
 
-**Minesweeper.** Use the **D-pad** to move, **A** to reveal a square, and **B** to place or remove a flag. A number tells you how many of the eight neighboring squares contain mines. Four squares in one corner of the 9×9 field are already open. Use their clues to make your first move. Your counter starts at zero. Uncovering an empty square also opens nearby safe squares. Every newly revealed square in that cascade counts once.
+A box counts once, however many mistakes are in it. Three bad boxes on your first try means three lines, 9 safe squares or 150 m.
 
-The target is **3 safe squares per unfinished or incorrect box, plus 2 per earlier challenge cleared**, up to **36**. With all nine boxes unfinished, a first Minesweeper round asks for **27**. With three boxes left and one earlier clear, it asks for **11**. The counter shows the full cascade, even when it takes you past the target. [Opening minefield](verification/difficulty/mines-open.png) · [Completed minefield](verification/difficulty/mines-cleared.png)
+- **Block Run** opens with a straight piece that drops into a four-wide gap: one line and **105 points**.
+- **Minesweeper** opens with four squares already uncovered in one corner. A cascade counts every square it opens, even past the goal.
+- **Prism Ski** starts after a short **READY**.
 
-**Prism Ski.** After a short **READY**, steer downhill with **Left / Right** to dodge the trees. Hold **Down** to tuck and ski at double speed. The goal is **50 meters per unfinished or incorrect 3×3 box, plus 25 meters per earlier challenge cleared**, up to **600 meters**. With all nine boxes unfinished, the first run is **450 m**. With one box left and one earlier win, it’s **75 m**. Reach the distance on the counter to earn another chance at Sudoku. [Watch a 450 m ski run](media/gameplay/insane-prism-ski.gif)
+Win and your grid comes back with **2:00** to fix it. Every later win takes 15 seconds off, down to **0:45**, and the lights dip every 20 seconds on the first retry and every 15 on the second. Hit a tree, step on a mine or top out the well and the attempt is over.
 
-The first time you win a challenge, your grid returns with **2:00** to make corrections and submit. Each later win shortens the retry by 15 seconds, down to **0:45**. The lights dip every **20 seconds** during the first retry and every **15 seconds** during the second. Hitting a tree or a mine, topping out in Block Run, or leaving for the puzzle library ends the attempt. Leaving asks for a second press of **A** on **Level select** in the pause menu. Press **Select** in Game Setup to see your profile’s records: most challenges won in one Sudoku attempt and the lifetime total across all three games, puzzles solved, and how many puzzles have a Time Attack best.
+<img src="media/gameplay/insane-prism-ski.gif" width="320" alt="A 450 m Prism Ski run. The skier tucks between pine trees until the counter reaches the goal."> <img src="verification/difficulty/mines-cleared.png" width="320" alt="A finished Minesweeper round: 58 safe squares against a goal of 27, and CLEARED.">
 
-### Choose a display
+Press **Select** in Game Setup for your records: the most minigames won on one puzzle, your lifetime total, puzzles solved, and how many puzzles have a Time Attack best. Sane keeps a best time per tile style. Insane keeps its own best per puzzle, with the clock running through every minigame.
 
-| Display | Pieces on the grid and in the picker |
-| --- | --- |
-| Original | Numbered colored glass or colors alone |
-| Deuteranopia, Protanopia, Tritanopia | A distinct palette for each preset, with your choice of color names or digits 1–9 |
-| Grayscale | Nine black-and-white symbols |
+## Link Time Attack
 
-Each profile remembers its settings. All five displays work in Classic, Time Attack and both difficulties.
+Race a friend through the same puzzles for **five minutes**. Most puzzles solved wins. A tie goes to the higher box score, and a tie on both is a draw.
 
-![The same puzzle with word labels, number labels and grayscale symbols](verification/accessibility/display-comparison.png)
+- **Setting up.** Connect two handhelds with a Game Boy Color link cable, or pair two link-capable emulators, with this build on both. In **Game Setup**, press **Right** on the top row to highlight **Link 2P**, press **A**, then choose **Host** on one and **Guest** on the other. Link play isn't available in the browser.
+- **Same race, your colors.** Both players start at puzzle 001. Each can use their own tiles and display. Duplicates are blocked, and a solved puzzle moves you straight to the next.
+- **Box bombs.** Finish a 3×3 box correctly for **10 points**. The box lights up and circles twice, and a bomb lands on your rival's board where you placed your last piece. Two seconds later it blasts along that row and column.
+- **Ash.** The blasted tiles turn ash gray and cracked for **five seconds**. Nothing on them is lost, but they can't be changed until the color comes back. Keep playing elsewhere in the meantime.
+
+Each box scores and sends a bomb once per puzzle. There are no notes or undo in a link match, and your solo save is waiting when you're done.
+
+<img src="verification/link/box-attack.gif" width="656" alt="Two screens side by side. One player finishes a box, it circles twice, and a bomb blasts a row and column on the other player's board.">
+
+## Get it running
+
+- **Browser.** [Play here](https://gastevens.github.io/your-prism-sudoku/). Profiles and progress stay in that browser when local storage is available.
+- **Analogue Pocket.** Copy `Prism-Sudoku-v3.pocket` to a folder named `GB Studio` at the root of the microSD card, then open **Tools → GB Studio → Play Creations** and choose **Prism-Sudoku-v3**. [GB Studio's Pocket guide](https://www.gbstudio.dev/docs/build/#build-for-pocket)
+- **Emulator.** Open `Prism-Sudoku-v3.gbc` as a Game Boy Color game and turn on battery saves to keep your profiles and records.
+- **ModRetro Chromatic.** Put `Prism-Sudoku-v3.gbc` on a compatible flash cartridge.
+  - *MicroSD cartridge:* copy the ROM to the card, insert the cartridge with the Chromatic off, then turn it on and pick Prism Sudoku.
+  - *Rewritable cartridge:* back up any saves first, because writing the ROM can erase them. With the Chromatic off, insert the cartridge, connect a USB-C data cable and turn it on. Write the ROM with a compatible writer, such as the ModRetro Chromatic plugin in Codex, then power-cycle. If Developer Mode activation is required, use the [official ModRetro Updater](https://support.modretro.com/en_us/articles/chromatic-firmware-updater-ryhoYnzCx).
+
+The ROM is MBC5 with 32 KiB of battery-backed save RAM. GB Studio labels its MBC5 cartridges as MBC5 with rumble (header type `0x1E`). The game never uses the motor, and anything that supports MBC5 save RAM loads it normally.
+
+The links at the top are the current build, with Link Time Attack. The [v3.0.1 release](../../releases/tag/v3.0.1) is the earlier version with point goals: [.gbc](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) · [.pocket](../../releases/download/v3.0.1/Prism-Sudoku-v3.pocket)
 
 ## Build and verification
 
@@ -99,7 +126,7 @@ gb-studio-cli make:rom project.gbsproj build/Prism-Sudoku-v3.gbc
 gb-studio-cli make:pocket project.gbsproj build/Prism-Sudoku-v3.pocket
 ```
 
-Each of the 128 starting boards has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three win-back games, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
+Each of the 128 starting boards has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
 
 ## License and attribution
 
