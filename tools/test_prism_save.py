@@ -162,8 +162,10 @@ class SaveTest(unittest.TestCase):
             start = 8192 * bank
             self.assertEqual(bytes(self.ram[start:start+6144]), original[start:start+6144])
         self.assertEqual(bytes(self.ram[0x1fc0:0x1fc4]), original[0x1fc0:0x1fc4])
-        self.assertEqual(self.var("total"), 43)
-        points = sum((i // 32 + 1) * 100 for i in range(0, 128, 3))
+        # Dawn 017-032 were replaced, so their legacy records are dropped.
+        bridged = range(16, 32)
+        self.assertEqual(self.var("total"), 43 - sum(1 for i in bridged if i % 3 == 0))
+        points = sum((i // 32 + 1) * 100 for i in range(0, 128, 3) if i not in bridged)
         self.assertEqual(self.var("classic_score", Word), points)
         for slot in range(1, 4):
             self.api.prism_set_identity(slot, b"SLOT", slot)
@@ -173,9 +175,30 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(self.api.prism_select_profile(0), 82)
         for i in range(128):
             grid, cursor, choice = self.contents(i)
+            if i in bridged:
+                self.assertEqual((sum(grid), self.status[i]), (0, 0))
+                continue
             self.assertEqual((grid[0], grid[80], cursor, choice),
                              (9, 8, 25 if i % 3 == 0 else 12, 9))
             self.assertEqual(self.status[i], 3 if i % 3 == 0 else 2)
+
+    def test_bridge_drops_replaced_dawn_records_once(self):
+        self.assertEqual(self.api.prism_save_init(), 0)
+        for level in (15, 16, 31, 32):
+            self.api.prism_store(level, Grid(), Grid(), 0, 1, 1)
+            self.assertEqual(self.api.prism_submit_time(level, 0, 1, 90 + level), 1)
+        # Pretend this bank predates the bridge, then boot again.
+        bank = 3 * 8192
+        self.ram[bank + 0x1fd8:bank + 0x1fdc] = bytes(4)
+        self.api.prism_save_init()
+        self.assertEqual([self.status[i] for i in (15, 16, 31, 32)], [1, 0, 0, 1])
+        self.assertEqual([self.api.prism_best(i, 0, 1) for i in (15, 16, 31, 32)], [105, 0, 0, 122])
+        self.assertEqual(self.var("total"), 2)
+        # Progress on a new Dawn puzzle survives the next boot.
+        self.api.prism_store(20, Grid(), Grid(), 0, 1, 1)
+        self.api.prism_save_init()
+        self.assertEqual(self.status[20], 1)
+        self.assertEqual(self.var("total"), 3)
 
     def test_four_profiles_every_puzzle_and_style(self):
         self.assertEqual(self.api.prism_save_init(), 0)

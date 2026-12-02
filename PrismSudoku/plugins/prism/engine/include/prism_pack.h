@@ -5,5 +5,7 @@
 void prism_load_givens(UBYTE level, UBYTE *out) BANKED;
 UBYTE prism_box_ready(UBYTE level, const UBYTE *cells, UBYTE box) BANKED;
 UBYTE prism_unready_boxes(UBYTE level, const UBYTE *cells) BANKED;
+/* The answer digit (1-9) for one cell. */
+UBYTE prism_solution(UBYTE level, UBYTE cell) BANKED;
 
 #endif

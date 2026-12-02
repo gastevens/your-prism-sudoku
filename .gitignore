@@ -32,6 +32,10 @@ verification/accessibility/*
 verification/difficulty/*
 !verification/difficulty/*.png
 !verification/difficulty/*.json
+!verification/polish/
+verification/polish/*
+!verification/polish/*.png
+!verification/polish/*.json
 !verification/link/
 verification/link/*
 !verification/link/*.png

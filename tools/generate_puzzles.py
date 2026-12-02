@@ -3,6 +3,11 @@
 
 python3 tools/generate_puzzles.py          # regenerate the packed header
 python3 tools/generate_puzzles.py --check  # grade and count solutions in the header
+python3 tools/generate_puzzles.py --bridge # replace Dawn 017-032 with the bridge ramp
+
+The original Dawn puzzles all had 46 or 47 givens, while Tide starts at 37.
+The bridge keeps Dawn 001-016 and ramps 017-032 from 45 down to 38 givens,
+still solvable with naked singles alone, so the step into Tide is smaller.
 """
 import argparse
 from dataclasses import dataclass
@@ -12,6 +17,8 @@ import random
 import re
 
 SEED = 0xC010B10C
+BRIDGE_SEED = 0xB1D6E5EE
+BRIDGE_FIRST = 16
 PER_BOOK = 32
 BOOKS = ("naked singles", "hidden singles", "locked candidates", "subsets or wings")
 HEADER = (Path(__file__).resolve().parents[1] /
@@ -245,6 +252,53 @@ def carve(rng, solutions_seen, masks_seen, books):
             return
 
 
+def carve_to(rng, target):
+    """Remove symmetric clue pairs until target givens, keeping a naked-singles solve."""
+    solution = next(complete_grid([0] * 81, rng))
+    grid = list(solution)
+    pairs = list(range(41))
+    rng.shuffle(pairs)
+    for i in pairs:
+        if 81 - grid.count(0) <= target:
+            break
+        opposite = 80 - i
+        saved = grid[i], grid[opposite]
+        grid[i] = grid[opposite] = 0
+        rating = grade(grid) if unique_solution(grid) else None
+        if rating is None or rating.book != 0:
+            grid[i], grid[opposite] = saved
+    if 81 - grid.count(0) > target:
+        return None
+    return solution, tuple(grid)
+
+
+def bridge(grids):
+    """Replace Dawn 017-032 with a ramp from 45 to 38 givens."""
+    rng = random.Random(BRIDGE_SEED)
+    keep = grids[:BRIDGE_FIRST] + grids[PER_BOOK:]
+    solutions = {unique_solution(g) for g in keep}
+    shapes = {tuple(bool(d) for d in g) for g in keep}
+    floor = grade(grids[BRIDGE_FIRST - 1]).effort
+    targets = [45 - (n * 8) // (PER_BOOK - BRIDGE_FIRST) for n in range(PER_BOOK - BRIDGE_FIRST)]
+    chosen = []
+    for target in targets:
+        while True:
+            carved = carve_to(rng, target)
+            if carved is None:
+                continue
+            solution, grid = carved
+            shape = tuple(bool(d) for d in grid)
+            effort = grade(grid).effort
+            if solution in solutions or shape in shapes or effort < floor:
+                continue
+            solutions.add(solution)
+            shapes.add(shape)
+            chosen.append((effort, grid))
+            print(f"Bridge {BRIDGE_FIRST + len(chosen):03d}: {81 - grid.count(0)} givens", flush=True)
+            break
+    return grids[:BRIDGE_FIRST] + [g for _, g in sorted(chosen)] + grids[PER_BOOK:]
+
+
 def generate():
     rng = random.Random(SEED)
     books = [[] for _ in BOOKS]
@@ -327,9 +381,14 @@ def verify(header):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--check", action="store_true", help="verify packed shipped levels")
+    parser.add_argument("--bridge", action="store_true", help="replace Dawn 017-032 with the bridge ramp")
     options = parser.parse_args()
     if options.check:
         verify(HEADER.read_text())
+    elif options.bridge:
+        header = format_header(bridge([list(g) for g, _ in read_levels(HEADER.read_text())]))
+        verify(header)
+        HEADER.write_text(header)
     else:
         header = format_header(generate())
         verify(header)

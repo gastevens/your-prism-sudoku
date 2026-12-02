@@ -300,22 +300,29 @@ void prism_link_result(UBYTE mine, UWORD my_score, UBYTE theirs, UWORD their_sco
     label(1, 16, "B BACK", 18, 2);
 }
 
-void prism_block_records(void) BANKED {
+void prism_block_records(UBYTE practice_game, UBYTE result) BANKED {
+    static const char * const games[PRISM_CHALLENGE_COUNT] = {
+        "< MINESWEEPER >", "< BLOCK RUN >", "< PRISM SKI >"
+    };
     show_page(PAGE_BLOCK_RECORDS);
     avatar(2, 3, prism_icons[prism_active_profile]);
     label(5, 3, prism_names[prism_active_profile], 6, 0);
     char number[4];
     UBYTE bests = 0;
     draw_number(15, 7, prism_blocks_best, 5);
-    draw_number(2, 10, prism_blocks_total, 10);
+    draw_number(12, 9, prism_blocks_total, 8);
     three_digits(prism_total, number);
-    label(13, 12, number, 3, 3);
-    label(16, 12, "/128", 4, 0);
+    label(13, 11, number, 3, 3);
+    label(16, 11, "/128", 4, 0);
     /* A puzzle counts once for any Time Attack best: numbers, colors or Insane. */
     for (UBYTE level = 0; level < 128; ++level)
         if (prism_best(level, 0, 0) || prism_best(level, 1, 0) || prism_best(level, 0, 1)) ++bests;
     three_digits(bests, number);
-    label(16, 14, number, 3, 3);
+    label(16, 13, number, 3, 3);
+    label(10, 15, result == PRISM_PRACTICE_WON ? "CLEARED" : result == PRISM_PRACTICE_LOST ? "TRY AGAIN" : "",
+          9, 3);
+    label(1, 16, games[practice_game], 18, 2);
+    label(1, 17, "A PLAY     B BACK", 18, 0);
 }
 
 void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE unready_boxes) BANKED {
@@ -353,6 +360,7 @@ void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED {
 
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
                    UBYTE unnumbered, UBYTE timed, UWORD best) BANKED {
+    static const char * const insane_clock[] = { "4:00 CLOCK", "6:00 CLOCK", "8:00 CLOCK", "10:00 CLOCK" };
     uint8_t book = level >> 5;
     const char *status = "UNPLAYED";
     show_page(PAGE_DAWN + book);
@@ -371,6 +379,8 @@ void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
         label(9, 12, status, 11, book + 1);
         completion_count(9, 13, total, 0);
     }
+    /* Insane opens with 4, 6, 8 or 10 minutes, by book. */
+    label(9, 14, prism_insane ? insane_clock[book] : "", 11, 0);
 }
 
 void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED {
@@ -382,8 +392,13 @@ void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED {
     if (!prism_insane) label(1, 15, timed ? "RACE YOUR BEST TIME" : "PROGRESS AUTOSAVED", 19, 2);
 }
 
-void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best, UBYTE leave_armed) BANKED {
-    uint8_t i;
+void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best,
+                 UBYTE leave_armed, UBYTE helpers) BANKED {
+    static const char * const items[PRISM_ITEM_COUNT] = {
+        "RESUME", "CHECK", "NEXT STEP", "RESTART", "LEVEL SELECT", "HOW TO PLAY"
+    };
+    static const UBYTE plain[] = { PRISM_ITEM_RESUME, PRISM_ITEM_RESTART, PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE };
+    uint8_t i, count = helpers ? PRISM_ITEM_COUNT : 4, top = helpers ? 5 : 7;
     char number[4];
     show_page(timed ? PAGE_TIMED_PAUSE : PAGE_PAUSE);
     three_digits(level + 1, number);
@@ -392,13 +407,19 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
         clock_label(9, 5, elapsed, 0);
         clock_label(9, 6, best, 1);
     } else {
-        label(7, 4, number, 3, 2);
+        label(7, 3, number, 3, 2);
+        /* The untimed page lists its items itself, so Sane Classic can add
+           Check and Next step. Clear rows a longer list used before. */
+        for (i = 5; i < 17; ++i) label(2, i, "", 17, 0);
+        for (i = 0; i < count; ++i) label(4, top + i * 2, items[helpers ? i : plain[i]], 13, 0);
     }
     if (leave_armed == PRISM_ARMED_RESTART) label(1, 17, "A AGAIN TO RESTART", 19, 3);
+    else if (leave_armed == PRISM_NOTE_CLEAN) label(1, 17, "NO MISTAKES FOUND", 19, 3);
     else if (leave_armed) label(1, 17, "A AGAIN TO LEAVE", 19, 3);
     else if (timed) label(1, 17, "LEVEL SELECT ENDS RUN", 19, 2);
     else if (prism_insane) label(1, 17, "LEAVING ENDS RUN", 19, 3);
-    for (i = 0; i < 4; ++i) label(2, 8 + i * 2, i == item ? ">" : " ", 1, 2);
+    else label(1, 17, "A CHOOSE    B BACK", 19, 2);
+    for (i = 0; i < count; ++i) label(2, top + i * 2, i == item ? ">" : " ", 1, 2);
 }
 
 void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,

@@ -20,6 +20,11 @@
    signature is written after the table is cleared, so old saves start empty. */
 #define INSANE_TIMES 0x1ec0u
 #define INSANE_SIGN 0x1fd0u
+/* Dawn 017-032 were replaced to soften the step into Tide. A bank without
+   this signature drops those sixteen records and Insane bests once. */
+#define BRIDGE_SIGN 0x1fd8u
+#define BRIDGE_FIRST 16u
+#define BRIDGE_END 32u
 #define SECOND_COPY 0x20u
 #define PROFILE_MARK 0xa6u
 #define GLOBAL_MARK 0xabu
@@ -161,6 +166,24 @@ static volatile UBYTE *level_record(UBYTE level) {
     return PRISM_SRAM(LEVEL_BASE + (UWORD)level * RECORD_SIZE);
 }
 
+static const UBYTE bridge_sign[4] = { 'D', 'W', 'N', '2' };
+
+/* Runs after journal recovery, so a replayed write to an old puzzle is
+   dropped too. The signature is written last. */
+static void prepare_bridge(void) {
+    volatile UBYTE *sign = PRISM_SRAM(BRIDGE_SIGN);
+    for (UBYTE i = 0; i < 4; ++i) if (sign[i] != bridge_sign[i]) goto reset;
+    return;
+reset:
+    for (UBYTE level = BRIDGE_FIRST; level < BRIDGE_END; ++level) {
+        volatile UBYTE *best = PRISM_SRAM(INSANE_TIMES + ((UWORD)level << 1));
+        PRISM_WRITE(level_record(level), 0);
+        PRISM_WRITE(best, 0);
+        PRISM_WRITE(best + 1, 0);
+    }
+    for (UBYTE i = 0; i < 4; ++i) PRISM_WRITE(sign + i, bridge_sign[i]);
+}
+
 static UBYTE level_seed(UBYTE slot, UBYTE level) {
     return level + 1u + slot * 37u;
 }
@@ -233,6 +256,7 @@ static void load_active(UBYTE slot) {
     load_blocks(slot);
     prepare_insane_times();
     recover_journal(slot);
+    prepare_bridge();
     for (UBYTE level = 0; level < LEVELS; level++) {
         volatile UBYTE *rec = level_record(level);
         prism_status[level] = 0;

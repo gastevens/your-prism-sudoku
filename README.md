@@ -6,7 +6,7 @@
 
 <img src="media/title.png" width="320" alt="Prism Sudoku title screen: a stained-glass prism over the word PRISM, with A / Start underneath"> <img src="media/gameplay/sane.gif" width="320" alt="Sane mode. A duplicate is turned away, then the last pieces go in and the puzzle is cleared.">
 
-Nine pieces, nine rows, nine boxes. Play it calm on **Sane**, where the board won't let you repeat yourself. Or play it on **Insane**, with five minutes on the clock and a minigame waiting behind every mistake.
+Nine pieces, nine rows, nine boxes. Play it calm on **Sane**, where the board won't let you repeat yourself. Or play it on **Insane**, with four to ten minutes on the clock and a minigame waiting behind every mistake.
 
 ## What's inside
 
@@ -14,7 +14,7 @@ Nine pieces, nine rows, nine boxes. Play it calm on **Sane**, where the board wo
 
 | | Book | |
 | :---: | --- | --- |
-| <img src="media/art/book-dawn.png" alt="Dawn: a rising sun in a coral diamond"> | **Dawn** · Easy | Puzzles 001 to 032. |
+| <img src="media/art/book-dawn.png" alt="Dawn: a rising sun in a coral diamond"> | **Dawn** · Easy | Puzzles 001 to 032. The second half eases you toward Tide, from 44 clues down to 37. |
 | <img src="media/art/book-tide.png" alt="Tide: a teal wave in a diamond"> | **Tide** · Medium | Puzzles 033 to 064. |
 | <img src="media/art/book-ember.png" alt="Ember: an orange flame in a diamond"> | **Ember** · Hard | Puzzles 065 to 096. |
 | <img src="media/art/book-nova.png" alt="Nova: a violet star burst in a diamond"> | **Nova** · Expert | Puzzles 097 to 128. |
@@ -54,7 +54,7 @@ The three color-vision presets show color names or the digits 1 to 9. Every disp
 | **B** | Erase your piece, or close the picker. |
 | **Select** in the picker | Add or remove a note. Notes are small pips laid out like a phone keypad, 1 top left to 9 bottom right. |
 | **Select** | **Sane:** undo, up to your last 16 moves. **Insane:** submit the grid. |
-| **Start** | Pause. The guide and **Restart** live here. |
+| **Start** | Pause. The guide and **Restart** live here. In Sane Classic, **Check** jumps to your first wrong piece and **Next step** points at a cell you can fill by logic alone. |
 
 In the browser: arrow keys, **Z** for A, **X** for B, **Enter** for Start, **Shift** for Select.
 
@@ -68,7 +68,7 @@ Placing a piece wipes that piece from the notes in its row, column and box. Note
 
 **Sane** turns away any move that would repeat a piece in a row, column or box. The last legal piece finishes the puzzle.
 
-**Insane** accepts anything and checks nothing until you ask. You get **5:00** on each new or restarted puzzle, and the clock pauses only in the pause menu. Press **Select**, then **A**, to submit. The confirmation tells you how many cells are still empty, and **B** takes you back. A correct grid wins, even if the clock runs out before you submit it.
+**Insane** accepts anything and checks nothing until you ask. Each new or restarted puzzle gets **4:00** in Dawn, **6:00** in Tide, **8:00** in Ember and **10:00** in Nova, and the library shows the clock for the book you're in. The clock pauses only in the pause menu. Press **Select**, then **A**, to submit. The confirmation tells you how many cells are still empty, and **B** takes you back. A correct grid wins, even if the clock runs out before you submit it.
 
 Submit a wrong grid, or run out of time with a blank or wrong cell, and the game rolls a minigame. Each one has a one-in-three chance, and the same one can come up twice in a row. Win it and you go back to the same grid.
 
@@ -88,7 +88,7 @@ Win and your grid comes back with **2:00** to fix it. Every later win takes 15 s
 
 <img src="media/gameplay/insane-prism-ski.gif" width="320" alt="A 450 m Prism Ski run. The skier tucks between pine trees until the counter reaches the goal."> <img src="verification/difficulty/mines-cleared.png" width="320" alt="A finished Minesweeper round: 58 safe squares against a goal of 27, and CLEARED.">
 
-Press **Select** in Game Setup for your records: the most minigames won on one puzzle, your lifetime total, puzzles solved, and how many puzzles have a Time Attack best. Sane keeps a best time per tile style. Insane keeps its own best per puzzle, with the clock running through every minigame.
+Press **Select** in Game Setup for your records: the most minigames won on one puzzle, your lifetime total, puzzles solved, and how many puzzles have a Time Attack best. The same page lets you practise: pick a minigame with **Left / Right** and press **A** to play a three-box round that doesn't touch your records. Sane keeps a best time per tile style. Insane keeps its own best per puzzle, with the clock running through every minigame.
 
 ## Link Time Attack
 

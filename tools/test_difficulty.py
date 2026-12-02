@@ -50,7 +50,7 @@ def expect_grid(p, grid):
 def records(p, best, lifetime):
     p.menu("select")
     p.label(15, 7, str(best))
-    p.label(2, 10, str(lifetime))
+    p.label(12, 9, str(lifetime))
     p.menu("b")
 
 
@@ -189,16 +189,20 @@ def fill(p, puzzle, entries):
     expect_grid(p, entries)
 
 
+# Insane opens with 4, 6, 8 or 10 minutes by book. These checks use Dawn.
+OPENING = 240
+
+
 def opening_timeout(p, board, answer, timed):
     """Run the first deadline on real buttons and LCD pixels, including its last second."""
-    require(stopwatch(p) == 300, "A fresh Insane run must open at 05:00")
+    require(stopwatch(p) == OPENING, "A fresh Dawn Insane run must open at 04:00")
     p.picture("opening-time-attack" if timed else "opening-classic")
     p.press("a")
     p.read_rail(False)
     p.wait(130)
     p.press("b")
     remaining = stopwatch(p)
-    require(297 <= remaining <= 298, "The opening countdown stopped in the picker")
+    require(OPENING - 3 <= remaining <= OPENING - 2, "The opening countdown stopped in the picker")
     p.menu("start")
     paused = p.image().tobytes()
     p.wait(300)
@@ -211,7 +215,7 @@ def opening_timeout(p, board, answer, timed):
     p.menu("a")
     p.label(1, 17, "A AGAIN TO RESTART")
     p.menu("a")
-    require(stopwatch(p) == 300, "Restart must restore the full five-minute opening")
+    require(stopwatch(p) == OPENING, "Restart must restore the full four-minute Dawn opening")
     p.cursor = board.index(0)
     expect_grid(p, board)
 
@@ -224,7 +228,7 @@ def opening_timeout(p, board, answer, timed):
     if timed:
         # Decide between submitting and letting an identical solved board expire.
         solved = p.checkpoint()
-        elapsed = 300 - stopwatch(p)
+        elapsed = OPENING - stopwatch(p)
         submit(p)
         p.label(2, 3, "NEW BEST TIME")
         require(any(has_label(p, 9, 8, f"{t//60:02}:{t%60:02}") for t in range(elapsed, elapsed+2)),
@@ -241,7 +245,7 @@ def opening_timeout(p, board, answer, timed):
         watched += 12
         require(p.image().crop((0, 0, 144, 144)).tobytes() == steady,
                 "The first Insane period changed the board lighting or artwork")
-        require(watched < 300 * 60, "The opening countdown never reached its deadline")
+        require(watched < OPENING * 60, "The opening countdown never reached its deadline")
     require(abs(watched / 59.73 - (start - 2)) <= 1, "Opening countdown drifted")
     before_expiry = p.checkpoint()
     for _ in range(65):
@@ -250,9 +254,9 @@ def opening_timeout(p, board, answer, timed):
         p.wait(1)
     require(stopwatch(p) == 1, "Opening timer skipped its last second")
     p.wait(100)
-    observations = {"start_seconds": 300, "last_second_seen": 1,
+    observations = {"start_seconds": OPENING, "last_second_seen": 1,
                     "steady_board_frames_sampled": watched, "picker_kept_counting": True,
-                    "pause_froze_countdown": True, "restart_restored_five_minutes": True}
+                    "pause_froze_countdown": True, "restart_restored_full_opening": True}
     if timed:
         # An already-correct grid wins even when the player lets the clock expire.
         p.label(2, 3, "NEW BEST TIME")
@@ -802,7 +806,7 @@ def exercise(p):
     p.menu("b")
     p.menu("select")
     p.label(15, 7, "2")
-    p.label(2, 10, "3")
+    p.label(12, 9, "3")
     p.picture("block-records")
     p.menu("b")
     p.menu("up")

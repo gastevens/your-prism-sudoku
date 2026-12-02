@@ -9,6 +9,7 @@
 #include "prism_mines.h"
 #include "prism_ski.h"
 #include "prism_pack.h"
+#include "prism_render.h"
 #include "prism_screens.h"
 #include "prism_save.h"
 #include "prism_transition.h"
@@ -36,9 +37,14 @@ static uint32_t subsecond, countdown_fraction;
 static UWORD seconds_left;
 static UBYTE seconds_to_dim, dim_interval, dim_frames, challenge_boxes;
 static UBYTE link_role, solo_level, next_puzzle_delay;
+/* Practice plays one minigame from the Records page with nothing at stake. */
+static UBYTE practice_game, practicing;
 
-/* Solo Insane starts at full brightness. Only win-back rounds dim the board. */
-#define INSANE_OPENING_SECONDS 300u
+/* Solo Insane starts at full brightness. Only win-back rounds dim the board.
+   Harder books get longer: Dawn 4:00, Tide 6:00, Ember 8:00, Nova 10:00. */
+static UWORD insane_opening(void) {
+    return 240u + (UWORD)(level >> 5) * 120u;
+}
 
 static void start_countdown(UWORD seconds, UBYTE light_interval) {
     seconds_left = seconds;
@@ -171,7 +177,7 @@ static void play_level(void) {
     elapsed = 0;
     subsecond = 0;
     challenge_clears = 0;
-    start_countdown(prism_insane ? INSANE_OPENING_SECONDS : 0, 0);
+    start_countdown(prism_insane ? insane_opening() : 0, 0);
     if (!prism_time_attack && !prism_insane) prism_restore(level, cells, &cursor, &choice);
     prism_remember_level(level);
     board();
@@ -186,9 +192,14 @@ static UBYTE run_at_risk(void) {
     return prism_insane || prism_time_attack;
 }
 
+/* Check and Next step help in Sane Classic only, so records stay fair. */
+static UBYTE helpers(void) {
+    return !prism_insane && !prism_time_attack;
+}
+
 static void pause_menu(void) {
     screen = PAUSE;
-    prism_pause(level, pause_item, prism_time_attack, elapsed, current_best(), leave_armed);
+    prism_pause(level, pause_item, prism_time_attack, elapsed, current_best(), leave_armed, helpers());
 }
 
 static void move_cursor(UBYTE dir) {
@@ -372,6 +383,8 @@ static void update_board(UBYTE dir) {
         draw_board();
     } else if (flash && !--flash) draw_board();
 }
+
+static void records(UBYTE result);
 
 static void profiles(void) {
     screen = PROFILES;
@@ -560,7 +573,7 @@ static void update_editor(UBYTE dir) {
 static void update_setup(UBYTE dir) {
     UBYTE row = setup_row == SETUP_LINK ? SETUP_SOLO : setup_row;
     if (INPUT_B_PRESSED) { profiles(); return; }
-    if (INPUT_SELECT_PRESSED) { screen = BLOCK_RECORDS; prism_block_records(); return; }
+    if (INPUT_SELECT_PRESSED) { records(PRISM_PRACTICE_NONE); return; }
     if (row == SETUP_SOLO && (INPUT_A_PRESSED || INPUT_START_PRESSED)) {
         if (setup_row == SETUP_SOLO) library();
         else {
@@ -630,24 +643,114 @@ static void restart_level(void) {
     elapsed = 0;
     subsecond = 0;
     challenge_clears = 0;
-    start_countdown(prism_insane ? INSANE_OPENING_SECONDS : 0, 0);
+    start_countdown(prism_insane ? insane_opening() : 0, 0);
     if (!prism_time_attack && !prism_insane) prism_store(level, cells, givens, cursor, choice, 0);
     tone(1518, 0x51);
     board();
 }
 
+/* Mistakes are pieces that differ from the answer. Show the first one with
+   the same flash a rejected move uses. */
+static void check_mistakes(void) {
+    for (UBYTE i = 0; i < 81; ++i) {
+        if (cells[i] && !givens[i] && cells[i] != prism_solution(level, i)) {
+            cursor = i;
+            board();
+            reject();
+            return;
+        }
+    }
+    leave_armed = PRISM_NOTE_CLEAN;
+    tone(1750, 0x41);
+    pause_menu();
+}
+
+static UBYTE bit_count(UWORD mask) {
+    UBYTE n = 0;
+    for (; mask; mask &= mask - 1u) ++n;
+    return n;
+}
+
+/* Next step moves the cursor to a cell the player can fill by logic alone:
+   first a cell with one possible piece, then a piece with one possible cell
+   in a row, column or box. Only correct pieces narrow the choices, so a
+   mistake can neither hide a step nor invent one. The work masks borrow the
+   board's render memory, which the board rebuilds when it reopens. */
+static void next_step(void) {
+    UWORD *cand = (UWORD *)&prism_render, *used = cand + 81;
+    UBYTE i, unit, found = 81, fewest = 10;
+    memset(used, 0, 27 * sizeof(UWORD));
+    for (i = 0; i < 81; ++i) {
+        UBYTE answer = prism_solution(level, i), row = i / 9, col = i % 9;
+        /* Remember the answer in the mask slot until the second pass. */
+        cand[i] = answer;
+        if (cells[i] == answer) {
+            UWORD bit = 1u << (answer - 1u);
+            used[row] |= bit;
+            used[9 + col] |= bit;
+            used[18 + (row / 3) * 3 + col / 3] |= bit;
+        }
+    }
+    for (i = 0; i < 81; ++i) {
+        UBYTE row = i / 9, col = i % 9;
+        UBYTE answer = (UBYTE)cand[i];
+        cand[i] = 0;
+        if (!givens[i] && cells[i] != answer)
+            cand[i] = ~(used[row] | used[9 + col] | used[18 + (row / 3) * 3 + col / 3]) & 0x1ffu;
+    }
+    for (i = 0; i < 81 && found == 81; ++i)
+        if (!cells[i] && bit_count(cand[i]) == 1) found = i;
+    for (unit = 0; unit < 27 && found == 81; ++unit) {
+        for (UBYTE digit = 0; digit < 9 && found == 81; ++digit) {
+            UWORD bit = 1u << digit;
+            UBYTE count = 0, last = 0;
+            for (UBYTE k = 0; k < 9; ++k) {
+                UBYTE cell = unit < 9 ? unit * 9 + k : unit < 18 ? k * 9 + unit - 9 :
+                             ((unit - 18) / 3) * 27 + ((unit - 18) % 3) * 3 + (k / 3) * 9 + k % 3;
+                if (cand[cell] & bit) { ++count; last = cell; }
+            }
+            if (count == 1 && !cells[last]) found = last;
+        }
+    }
+    /* Harder books may need a deeper idea: point at the most constrained cell. */
+    if (found == 81) {
+        for (i = 0; i < 81; ++i) {
+            UBYTE n = bit_count(cand[i]);
+            if (!cells[i] && n && n < fewest) { fewest = n; found = i; }
+        }
+    }
+    if (found == 81) {
+        /* Every empty cell is blocked by a mistake: show it instead. */
+        check_mistakes();
+        return;
+    }
+    cursor = found;
+    board();
+    tone(1949, 0x61);
+}
+
+/* Without helpers the menu skips Check and Next step. */
+static UBYTE pause_action(void) {
+    static const UBYTE plain[] = { PRISM_ITEM_RESUME, PRISM_ITEM_RESTART, PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE };
+    return helpers() ? pause_item : plain[pause_item];
+}
+
 static void update_pause(UBYTE dir) {
+    UBYTE last = helpers() ? PRISM_ITEM_COUNT - 1u : 3u;
     if (INPUT_B_PRESSED || INPUT_START_PRESSED) board();
     else if (INPUT_A_PRESSED) {
-        if (pause_item == 0) board();
-        else if (pause_item == 1) {
+        UBYTE action = pause_action();
+        if (action == PRISM_ITEM_RESUME) board();
+        else if (action == PRISM_ITEM_CHECK) check_mistakes();
+        else if (action == PRISM_ITEM_STEP) next_step();
+        else if (action == PRISM_ITEM_RESTART) {
             /* Restart always asks for a second press. */
             if (leave_armed != PRISM_ARMED_RESTART) {
                 leave_armed = PRISM_ARMED_RESTART;
                 tone(1120, 0x62);
                 pause_menu();
             } else restart_level();
-        } else if (pause_item == 2) {
+        } else if (action == PRISM_ITEM_LIBRARY) {
             /* A run that would be lost asks for a second press. */
             if (run_at_risk() && leave_armed != PRISM_ARMED_LEAVE) {
                 leave_armed = PRISM_ARMED_LEAVE;
@@ -657,10 +760,60 @@ static void update_pause(UBYTE dir) {
         }
         else guide(PAUSE);
     } else if (dir & (J_UP | J_DOWN)) {
-        if (dir & J_UP) pause_item = pause_item ? pause_item - 1 : 3;
-        else pause_item = pause_item < 3 ? pause_item + 1 : 0;
+        if (dir & J_UP) pause_item = pause_item ? pause_item - 1 : last;
+        else pause_item = pause_item < last ? pause_item + 1 : 0;
         leave_armed = 0;
         pause_menu();
+    }
+}
+
+static void open_challenge(void) {
+    prism_screens_leave();
+    switch (challenge_kind) {
+        case PRISM_CHALLENGE_MINES:
+            prism_mines_open(prism_mine_goal(challenge_boxes, challenge_clears), prism_vision, challenge_seed);
+            break;
+        case PRISM_CHALLENGE_BLOCKS:
+            prism_blocks_open(challenge_clears, prism_vision, challenge_boxes);
+            break;
+        case PRISM_CHALLENGE_SKI:
+            prism_ski_open(prism_ski_goal(challenge_boxes, challenge_clears), prism_vision, challenge_seed);
+            break;
+    }
+    screen = CHALLENGE_GAME;
+    clock_arm = 1;
+}
+
+static void records(UBYTE result) {
+    screen = BLOCK_RECORDS;
+    prism_block_records(practice_game, result);
+}
+
+/* A practice round asks what three unfinished boxes would on a first try:
+   three lines, nine safe squares or 150 meters. */
+static void start_practice(void) {
+    practicing = 1;
+    challenge_kind = practice_game;
+    challenge_seed = challenge_rng;
+    challenge_boxes = 3;
+    challenge_clears = 0;
+    open_challenge();
+}
+
+static void end_practice(UBYTE won) {
+    practicing = 0;
+    tone(won ? 1881 : 1120, won ? 0x83 : 0x62);
+    records(won ? PRISM_PRACTICE_WON : PRISM_PRACTICE_LOST);
+}
+
+static void update_records(UBYTE dir) {
+    if (INPUT_A_PRESSED) start_practice();
+    else if (INPUT_B_PRESSED || INPUT_SELECT_PRESSED || INPUT_START_PRESSED) setup();
+    else if (dir & (J_LEFT | J_RIGHT)) {
+        if (dir & J_LEFT) practice_game = practice_game ? practice_game - 1 : PRISM_CHALLENGE_COUNT - 1;
+        else practice_game = practice_game + 1 == PRISM_CHALLENGE_COUNT ? 0 : practice_game + 1;
+        tone(1750, 0x41);
+        records(PRISM_PRACTICE_NONE);
     }
 }
 
@@ -678,7 +831,7 @@ void prism_init(void) BANKED {
     camera_x = PX_TO_SUBPX(80);
     camera_y = PX_TO_SUBPX(72);
     challenge_rng = 0;
-    initialized = held_direction = repeat_wait = clock_arm = 0;
+    initialized = held_direction = repeat_wait = clock_arm = practicing = 0;
     prism_match_active = 0;
     screen = TITLE;
 }
@@ -722,22 +875,7 @@ void prism_update(void) BANKED {
             else update_board(dir);
             break;
         case CHALLENGE_NOTICE:
-            if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
-                prism_screens_leave();
-                switch (challenge_kind) {
-                    case PRISM_CHALLENGE_MINES:
-                        prism_mines_open(prism_mine_goal(challenge_boxes, challenge_clears), prism_vision, challenge_seed);
-                        break;
-                    case PRISM_CHALLENGE_BLOCKS:
-                        prism_blocks_open(challenge_clears, prism_vision, challenge_boxes);
-                        break;
-                    case PRISM_CHALLENGE_SKI:
-                        prism_ski_open(prism_ski_goal(challenge_boxes, challenge_clears), prism_vision, challenge_seed);
-                        break;
-                }
-                screen = CHALLENGE_GAME;
-                clock_arm = 1;
-            }
+            if (INPUT_A_PRESSED || INPUT_START_PRESSED) open_challenge();
             break;
         case CHALLENGE_GAME: {
             UBYTE goal_met, cleared, lost;
@@ -759,6 +897,10 @@ void prism_update(void) BANKED {
                 cleared = result == PRISM_SKI_CLEARED;
                 lost = result == PRISM_SKI_LOST;
             }
+            if (practicing) {
+                if (cleared || lost) end_practice(cleared);
+                break;
+            }
             if (goal_met && challenge_clears < 65535u) {
                 ++challenge_clears;
                 prism_record_challenge_win(challenge_clears);
@@ -777,9 +919,7 @@ void prism_update(void) BANKED {
             if (INPUT_A_PRESSED || INPUT_SELECT_PRESSED) check_grid(PRISM_GRID_ERROR);
             else if (INPUT_B_PRESSED || INPUT_START_PRESSED) board();
             break;
-        case BLOCK_RECORDS:
-            if (INPUT_B_PRESSED || INPUT_A_PRESSED || INPUT_SELECT_PRESSED || INPUT_START_PRESSED) setup();
-            break;
+        case BLOCK_RECORDS: update_records(dir); break;
         case PAUSE: update_pause(dir); break;
         case GUIDE:
             if (INPUT_A_PRESSED || INPUT_B_PRESSED || INPUT_START_PRESSED || INPUT_SELECT_PRESSED) {

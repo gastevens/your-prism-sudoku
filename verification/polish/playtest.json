@@ -1,0 +1,14 @@
+{
+  "profile": "new",
+  "practice": {
+    "ski_goal": 150
+  },
+  "helpers": {
+    "next_step_cells": 3,
+    "check_cell": 6
+  },
+  "keys": 68,
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "6d12937dc5d0e7bdd968985aebade7269ee5306ae16369de6852ae9f48ad635f",
+  "result": "passed"
+}

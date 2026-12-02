@@ -14,7 +14,7 @@ Press **Start** and choose one of four profiles. Pick an empty slot to create a 
 
 **Game Setup** opens with **Solo Play** highlighted. Press **A** to open the puzzle library, or use **Up / Down** to highlight a setting. In **Original**, set **Tiles** to **Colors** for a plain, number-free puzzle and picker. Set **Game** to **Classic** or **Time Attack** with **Left / Right**, then press **Start** to highlight Solo Play and **A** to confirm. Both tile styles work in both games. Each player keeps their own settings and scores.
 
-**Difficulty** defaults to **Sane**, which blocks illegal moves. **Insane** allows them and gives you **5:00** for each new or restarted Sudoku in Classic and Time Attack. Press **Select**, then **A**, to submit your grid. If the countdown expires on a correct grid, you win. If it expires with a blank or mistake, or you submit a bad grid, Block Run, Minesweeper and Prism Ski each have a one-in-three chance. Each unfinished or incorrect 3×3 box costs one line in Block Run, three safe squares in Minesweeper or 50 meters in Prism Ski. Each earlier challenge win adds one line, two safe squares or 25 meters respectively. The minefield target caps at 36 safe squares and the ski course at 600 meters. The first win returns you to the grid with **2:00**. Later retries are 15 seconds shorter, down to **0:45**. In Game Setup, **Select** shows the active profile’s most challenges won in one attempt and its lifetime total. [Difficulty rules and controls](../README.md#sane-and-insane)
+**Difficulty** defaults to **Sane**, which blocks illegal moves. **Insane** allows them and gives you **4:00** in Dawn, **6:00** in Tide, **8:00** in Ember or **10:00** in Nova for each new or restarted Sudoku in Classic and Time Attack. The library shows the clock under the puzzle status. Press **Select**, then **A**, to submit your grid. If the countdown expires on a correct grid, you win. If it expires with a blank or mistake, or you submit a bad grid, Block Run, Minesweeper and Prism Ski each have a one-in-three chance. Each unfinished or incorrect 3×3 box costs one line in Block Run, three safe squares in Minesweeper or 50 meters in Prism Ski. Each earlier challenge win adds one line, two safe squares or 25 meters respectively. The minefield target caps at 36 safe squares and the ski course at 600 meters. The first win returns you to the grid with **2:00**. Later retries are 15 seconds shorter, down to **0:45**. In Game Setup, **Select** shows the active profile’s most challenges won in one attempt and its lifetime total. **Left / Right** on that page picks a minigame and **A** starts a practice round sized for three unfinished boxes. Practice never changes records or scores. [Difficulty rules and controls](../README.md#sane-and-insane)
 
 **Display** chooses how the pieces look. Highlight it and choose a setting with **Left / Right**. **Original** uses the glass tiles. For **Deuteranopia**, **Protanopia** and **Tritanopia**, the **Tiles** row lets you choose **Words** (color names) or **Numbers** (1–9). Each piece carries the same label on the board and in the picker. **Grayscale** always uses nine distinct symbols. Switching back restores the label choice you used before.
 
@@ -30,7 +30,7 @@ In the library, use **Left / Right** to browse levels and **Up / Down** to switc
 | A with the rail open | Place the piece. In Sane, an X flags a duplicate. Choose another piece or press B. |
 | Select | Ask to submit your Insane grid while the rail is closed. **A** confirms. |
 | B | Cancel the picker, or erase your entry when the picker is closed. |
-| Start | Pause, return to the library or open the guide. |
+| Start | Pause, return to the library or open the guide. Sane Classic adds **Check**, which moves the cursor to the first wrong piece, and **Next step**, which moves it to a cell that a single or hidden single fills. |
 
 The starting clues stay fixed. A pearl in the corner marks pieces you add. After a win, **A** advances and **B** returns to the library.
 
@@ -42,7 +42,7 @@ The starting clues stay fixed. A pearl in the corner marks pieces you add. After
 
 | Book | Levels | Solving techniques |
 | --- | --- | --- |
-| Dawn | 001–032 | Naked singles |
+| Dawn | 001–032 | Naked singles. 001–016 give 46 or 47 clues, then 017–032 step down to 37 to meet Tide. |
 | Tide | 033–064 | Hidden singles |
 | Ember | 065–096 | Locked candidates |
 | Nova | 097–128 | Naked pairs or triples, or wing patterns |
@@ -70,13 +70,17 @@ python3 tools/test_difficulty.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/test_review_fixes.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/review
 python3 tools/test_board_features.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/board
 python3 tools/test_accessibility.py PrismSudoku/build/Prism-Sudoku-v3.gbc
+python3 tools/test_polish.py PrismSudoku/build/Prism-Sudoku-v3.gbc
+python3 tools/test_insane_campaign.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/check_display_palettes.py
 ```
 
 The [display test](../verification/accessibility/playtest.json) checks the words, digits and symbols on the board and in the picker, grayscale menus, the timer and per-profile settings. The [palette comparison](../verification/accessibility/palette-check.json) measures how closely the nearest pair of swatches matches under each [Machado et al. color-vision simulation](https://www.inf.ufrgs.br/~oliveira/pubs_files/CVD_Simulation/CVD_Simulation.html).
 
-The [difficulty playtest](../verification/difficulty/playtest.json) checks one-, two- and nine-line opening goals, repeat-run modifiers and the light dips. It swaps two tiles inside a completed box, lets a countdown expire after changing the grid, and reads the resulting targets off the game screen. It plays a Minesweeper–Block Run–Minesweeper sequence, counts new squares in a cascade, reaches the 36-square cap in grayscale, and checks both challenge records after a cold boot. A correct grid wins when its countdown ends. The ski tests steer using the trees visible on screen, compare gliding with tucking, and check the finished distance, the crash screen and the return to a timed Sudoku board. The Sane campaign test plays all 128 puzzles. [Grayscale minefield](../verification/difficulty/mines-grayscale.png) · [Ski finish](../verification/difficulty/ski-finish.png) · [Sane campaign results](../verification/difficulty/campaign.json)
+The [difficulty playtest](../verification/difficulty/playtest.json) checks one-, two- and nine-line opening goals, repeat-run modifiers and the light dips. It swaps two tiles inside a completed box, lets a countdown expire after changing the grid, and reads the resulting targets off the game screen. It plays a Minesweeper–Block Run–Minesweeper sequence, counts new squares in a cascade, reaches the 36-square cap in grayscale, and checks both challenge records after a cold boot. A correct grid wins when its countdown ends. The ski tests steer using the trees visible on screen, compare gliding with tucking, and check the finished distance, the crash screen and the return to a timed Sudoku board. The Sane campaign test plays all 128 puzzles, and the Insane campaign test clears all 128 in Classic and Time Attack after checking each book's opening clock. [Grayscale minefield](../verification/difficulty/mines-grayscale.png) · [Ski finish](../verification/difficulty/ski-finish.png) · [Sane campaign results](../verification/difficulty/campaign.json)
 
 The [review fixes playtest](../verification/review/playtest.json) checks the Select confirmation and its empty-cell count, the second **A** needed to leave a run, an Insane Time Attack clock that keeps counting through Block Run, and Insane bests stored apart from Sane bests.
+
+The [polish playtest](../verification/polish/playtest.json) checks the Insane clock shown for each book, practice rounds won and lost from Records without changing them, **Next step** against a Python copy of its search, and **Check** finding a wrong piece placed elsewhere on the board.
 
 In a [nine-line first run](../verification/difficulty/nine-line-clear.png), a double took the total from seven lines to nine and sent the player back to Sudoku. The [Pocket playtest](../verification/difficulty/pocket.json) covers both difficulties, all three Insane challenges, countdowns and profile records using the native `.pocket` image in a Pocket-aware SameBoy emulator.
