@@ -37,6 +37,9 @@ static uint32_t subsecond, countdown_fraction;
 static UWORD seconds_left;
 static UBYTE seconds_to_dim, dim_interval, dim_frames, challenge_boxes;
 static UBYTE link_role, solo_level, next_puzzle_delay;
+/* The host's race options (see prism_link.h) and the puzzle count within a
+   race, which seeds remixes so both consoles build the same grids. */
+static UBYTE link_race, race_puzzle;
 /* Practice plays one minigame from the Records page with nothing at stake. */
 static UBYTE practice_game, practicing;
 static UBYTE glow, glow_cell, glow_units;
@@ -467,28 +470,44 @@ static void focus_solo(void) {
 
 static void link_roles(void) {
     screen = LINK_ROLE;
-    prism_link_menu(PRISM_MATCH_ROLE, link_role);
+    prism_link_menu(PRISM_MATCH_ROLE, link_role, link_race);
 }
 
 static void update_link_roles(UBYTE dir) {
     if (INPUT_B_PRESSED) { focus_solo(); return; }
     if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
         screen = LINK_WAITING;
-        prism_link_menu(PRISM_MATCH_WAIT, link_role);
-        prism_link_open(link_role == 0, PRISM_MATCH_SECONDS);
+        prism_link_menu(PRISM_MATCH_WAIT, link_role, link_race);
+        prism_link_open(link_role == 0, PRISM_MATCH_SECONDS, link_race);
     } else if (dir & (J_UP | J_DOWN)) {
         link_role ^= 1;
+        link_roles();
+    } else if (dir && link_role == 0) {
+        /* Ten races: each book from its first puzzle, shipped or remixed.
+           The original race, Dawn as shipped, comes first. */
+        UBYTE option = PRISM_RACE_BOOK(link_race) * 2u + (link_race >> 3);
+        option = dir & J_LEFT ? (option ? option - 1u : 2u * PRISM_RACE_BOOKS - 1u)
+                              : (option + 1u == 2u * PRISM_RACE_BOOKS ? 0 : option + 1u);
+        link_race = (option >> 1) | ((option & 1u) ? PRISM_RACE_REMIX : 0);
         link_roles();
     }
 }
 
-static void start_link_board(void) {
-    /* Link races use the shipped puzzles in order. */
-    daily = 0;
-    prism_remix(0);
-    level = 0;
-    next_puzzle_delay = 0;
+/* Remixed races seed each puzzle from the session and its place in the race. */
+static void race_grid(void) {
+    prism_remix(prism_link_race & PRISM_RACE_REMIX
+                ? prism_daily_seed(((UWORD)prism_link_session << 8) + race_puzzle + 1u) : 0);
     fresh_grid();
+}
+
+static void start_link_board(void) {
+    /* The original race plays the shipped puzzles from Dawn 001. */
+    static const UBYTE firsts[PRISM_RACE_BOOKS] = { 0, 32, 64, 96, PRISM_STARTER_FIRST };
+    daily = 0;
+    level = firsts[PRISM_RACE_BOOK(prism_link_race)];
+    race_puzzle = 0;
+    next_puzzle_delay = 0;
+    race_grid();
     screen = LINK_BOARD;
     prism_match_begin();
     prism_screens_leave();
@@ -509,8 +528,10 @@ static void update_link_board(UBYTE dir) {
     if (next_puzzle_delay) {
         if (ticks >= next_puzzle_delay) {
             next_puzzle_delay = 0;
-            level = (level + 1) & 127;
-            fresh_grid();
+            /* Races follow the shelf; after Nova 128 they wrap to Dawn 001. */
+            level = level == 127u ? 0 : shelf_step(level, 1);
+            ++race_puzzle;
+            race_grid();
             prism_match_new_board();
             redraw = 1;
         } else next_puzzle_delay -= (UBYTE)ticks;
@@ -545,7 +566,7 @@ static void update_link(UBYTE dir) {
             if (screen != LINK_SETTLING) {
                 prism_match_active = 0;
                 screen = LINK_SETTLING;
-                prism_link_menu(PRISM_MATCH_SETTLING, link_role);
+                prism_link_menu(PRISM_MATCH_SETTLING, link_role, link_race);
             }
             break;
         case PRISM_LINK_RESULT:
@@ -560,7 +581,7 @@ static void update_link(UBYTE dir) {
             if (screen != LINK_LOST) {
                 prism_match_active = 0;
                 screen = LINK_LOST;
-                prism_link_menu(PRISM_MATCH_LOST, link_role);
+                prism_link_menu(PRISM_MATCH_LOST, link_role, link_race);
             } else if (INPUT_A_PRESSED || INPUT_B_PRESSED || INPUT_START_PRESSED) leave_link();
             break;
     }

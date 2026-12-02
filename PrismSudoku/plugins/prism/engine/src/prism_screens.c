@@ -9,6 +9,7 @@
 #include "prism_mines.h"
 #include "prism_ski.h"
 #include "prism_screens.h"
+#include "prism_link.h"
 #include "prism_transition.h"
 #include "prism_face.h"
 
@@ -112,6 +113,7 @@ static uint8_t glyph(char ch) {
     if (ch == '<') return SMALL_FIRST + 38;
     if (ch == '>') return SMALL_FIRST + 39;
     if (ch == '-') return SMALL_FIRST + 40;
+    if (ch == '.') return SMALL_FIRST + 41;
     if (ch == ':') return SMALL_FIRST + 42;
     if (ch == '^') return SMALL_FIRST + 43;
     return SMALL_FIRST;
@@ -269,6 +271,8 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     show_page(PAGE_SETUP);
     avatar(2, 3, prism_icons[prism_active_profile]);
     label(5, 3, prism_names[prism_active_profile], 6, 0);
+    /* The release this cartridge was built from, for bug reports. */
+    label(15, 3, PRISM_VERSION, 4, 3);
     label(1, 5, timed ? "HIGH SCORE" : "CLASSIC SCORE", 14, 0);
     draw_number(15, 5, timed ? prism_high_score : prism_classic_score, 5);
     for (i = SETUP_SOLO; i <= SETUP_DIFFICULTY; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
@@ -281,13 +285,21 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     label(8, 15, prism_insane ? "INSANE" : "SANE", 11, 2);
 }
 
-void prism_link_menu(UBYTE page, UBYTE selection) BANKED {
+void prism_link_menu(UBYTE page, UBYTE selection, UBYTE race) BANKED {
+    static const char * const races[PRISM_RACE_BOOKS * 2] = {
+        "< DAWN 001 >", "< DAWN REMIX >", "< TIDE 033 >", "< TIDE REMIX >",
+        "< EMBER 065 >", "< EMBER REMIX >", "< NOVA 097 >", "< NOVA REMIX >",
+        "< STARTER S01 >", "< STARTER REMIX >"
+    };
     show_page(PAGE_LINK_ROLE + page);
     if (page == PRISM_MATCH_ROLE) {
         label(1, 3, "HOST ON ONE SYSTEM", 18, 0);
         label(1, 5, "GUEST ON THE OTHER", 18, 0);
         label(2, 7, selection ? "  HOST" : "> HOST", 16, 2);
         label(2, 9, selection ? "> GUEST" : "  GUEST", 16, 2);
+        /* The host picks where the race starts; the guest follows. */
+        label(1, 11, selection ? "HOST PICKS RACE" : races[PRISM_RACE_BOOK(race) * 2u + (race >> 3)], 18,
+              selection ? 0 : 3);
         label(1, 12, "05:00  MOST SOLVED", 18, 3);
         label(1, 14, "TIES USE BOX SCORE", 18, 0);
         label(1, 16, "A CHOOSE   B BACK", 18, 0);

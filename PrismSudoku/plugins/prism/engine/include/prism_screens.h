@@ -3,6 +3,9 @@
 
 #include <gbdk/platform.h>
 
+/* Shown on Game Setup. Bump it with each release. */
+#define PRISM_VERSION "V3.1"
+
 void prism_title(void) BANKED;
 void prism_profiles(UBYTE slot) BANKED;
 /* remove: 0 when the profile cannot be deleted, 1 offers it, 2 is armed. */
@@ -10,7 +13,8 @@ void prism_editor(const char *name, UBYTE icon, UBYTE field, UBYTE remove) BANKE
 enum { SETUP_SOLO, SETUP_TILES, SETUP_GAME, SETUP_DISPLAY, SETUP_DIFFICULTY, SETUP_LINK };
 void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED;
 enum { PRISM_MATCH_ROLE, PRISM_MATCH_WAIT, PRISM_MATCH_LOST, PRISM_MATCH_SETTLING };
-void prism_link_menu(UBYTE page, UBYTE selection) BANKED;
+/* race: the host's race options from prism_link.h, shown on the role page. */
+void prism_link_menu(UBYTE page, UBYTE selection, UBYTE race) BANKED;
 void prism_link_result(UBYTE mine, UWORD my_score, UBYTE theirs, UWORD their_score) BANKED;
 /* Records also choose a minigame to practise. result shows how the last
    practice round ended. */

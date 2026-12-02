@@ -1,13 +1,15 @@
 #!/usr/bin/env python3
 """Verify the Starter book on a fresh copy of the supplied ROM.
 
-A new profile opens on Starter S01, the shelf before Dawn. The test reads the
+Game Setup shows the build's version. A new profile opens on Starter S01, the
+shelf before Dawn. The test reads the
 Starter cover against its authored drawing, walks the shelf order and its
 wraparound, clears S01 for 50 points, follows A into S02, and checks that the
 bookmark and clear survive a cold boot.
 """
 import argparse
 import json
+import re
 import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -16,6 +18,9 @@ import draw_screens
 from playtest import STARTER_FIRST, require, shipped_boards, unique_solution, verify_rom_header
 from test_daily import solve
 from test_difficulty import DifficultyPlayer, expect_grid
+
+HEADER = Path(__file__).resolve().parents[1] / "PrismSudoku/plugins/prism/engine/include/prism_screens.h"
+VERSION = re.search(r'#define PRISM_VERSION "([^"]+)"', HEADER.read_text()).group(1)
 
 
 def page(p, name, status):
@@ -26,9 +31,12 @@ def page(p, name, status):
 def exercise(p):
     boards = shipped_boards()
     first, second = boards[STARTER_FIRST], boards[STARTER_FIRST + 1]
-    report = {"starter_puzzles": 32, "givens": [81 - boards[i].count(0) for i in range(STARTER_FIRST, STARTER_FIRST + 32)]}
+    report = {"version": VERSION, "starter_puzzles": 32, "givens": [81 - boards[i].count(0) for i in range(STARTER_FIRST, STARTER_FIRST + 32)]}
     p.menu("start")
     p.menu("a")
+    # Game Setup names the release, so a bug report can quote it.
+    p.label(15, 3, VERSION)
+    p.picture("setup-version")
     p.menu("a")
     p.artwork(draw_screens.library(4))
     page(p, "S01", "UNPLAYED")

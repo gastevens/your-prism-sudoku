@@ -36,4 +36,6 @@ Both native builds showed a 121-frame fuse and a 301-frame edit lock, measured f
 
 The Game Boy Color and Pocket builds also played each other in emulation, with each taking a turn as host. Both pairings started at 5:00 and sent the bomb to the matching square. In a separate match, a grayscale player faced a player using Deuteranopia color words. Both recovered their previous solo puzzle, score and display preference after restarting. [Mixed-platform results](mixed-platforms.json) · [Profile results](mixed-profiles.json) · [Grayscale and word displays](mixed-lock.png)
 
+A further pair of rematches covers the race options. The host picks Tide remixed. Both systems show the same remix of Tide 033, built from the session byte the host sent in the handshake, and solving it moves the host on to the matching remix of Tide 034. The choice is kept for the next rematch, where the host steps left past Dawn to Starter and both systems open the shipped S01. [Race options](race-options.png) · [Remixed race](race-remix.png) · [Starter race](race-starter.png)
+
 The host is on the left in paired captures. In the JSON reports, cell 0 is the top-left square and cell 80 is the bottom-right square.

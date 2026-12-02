@@ -16,6 +16,14 @@ enum { HELLO, READY, ARMED, RACING, FROZEN, COMMIT, RECEIPT, FINAL };
 
 UBYTE prism_link_state, prism_link_local_solved, prism_link_peer_solved;
 UWORD prism_link_seconds, prism_link_local_score, prism_link_peer_score;
+UBYTE prism_link_race, prism_link_session;
+
+/* Before the race the bomb byte carries the race options: the host offers
+   them in HELLO and the guest echoes them in READY. The original race sends
+   NO_BOMB there, exactly as before, so an older guest can still join it. A
+   guest that does not echo other options never lets the host arm. Option
+   bytes sit above the 81 board cells, so they can never read as a bomb. */
+#define RACE_BYTE(race) ((race) ? (UBYTE)(0x60u | (race)) : (UBYTE)NO_BOMB)
 
 /* GB Studio's unused serial packet buffer is 32 bytes. While this driver
    owns SIO we use it for the outgoing frame and two receive buffers, keeping
@@ -30,7 +38,7 @@ UWORD prism_link_seconds, prism_link_local_score, prism_link_peer_score;
 static UBYTE active, host, saved_sio_ie, session_number;
 static volatile UBYTE phase, nonce, tx_index, rx_index, received, skip_tick;
 static volatile UWORD ticks_left, header_at, mailbox_at;
-static volatile UBYTE out_solved, out_ack, out_sequence, out_cell;
+static volatile UBYTE out_solved, out_ack, out_sequence, out_cell, race_byte;
 static volatile UWORD out_score;
 static UBYTE queued[QUEUE], first, count, pending_cell;
 static UWORD duration, last_peer, receipt_at;
@@ -136,9 +144,10 @@ void prism_link_close(void) BANKED {
     }
 }
 
-void prism_link_open(UBYTE is_host, UWORD seconds) BANKED {
+void prism_link_open(UBYTE is_host, UWORD seconds, UBYTE race) BANKED {
     prism_link_close();
     host = !!is_host;
+    prism_link_race = host && PRISM_RACE_BOOK(race) < PRISM_RACE_BOOKS ? race & 15u : 0;
     if (seconds < 1) seconds = 1;
     if (seconds > 1000) seconds = 1000;
     duration = host ? seconds_to_ticks(seconds) : 0;
@@ -157,7 +166,8 @@ void prism_link_open(UBYTE is_host, UWORD seconds) BANKED {
     tx_index = received = skip_tick = first = count = 0;
     out_solved = out_score = out_sequence = out_ack = 0;
     rx_index = pending_cell = EMPTY;
-    out_cell = NO_BOMB;
+    out_cell = race_byte = RACE_BYTE(prism_link_race);
+    prism_link_session = nonce;
     last_peer = now();
     __critical {
         saved_sio_ie = IE_REG & SIO_IFLAG;
@@ -213,14 +223,21 @@ static void peer_frame(const UBYTE *p, UWORD at, UWORD tick) {
     if (!p[0] || (p[4] & 0x70u)) return;
 
     if (!host && (phase == HELLO || phase == READY) && peer_phase == HELLO) {
+        UBYTE race = p[8] >= 0x60u && p[8] < 0x70u ? p[8] & 15u : 0;
         if (!remaining || remaining > seconds_to_ticks(1000)) return;
+        if (p[8] != NO_BOMB && (!race || PRISM_RACE_BOOK(race) >= PRISM_RACE_BOOKS)) return;
         duration = remaining;
-        __critical { nonce = p[0]; ticks_left = duration; phase = READY; }
+        prism_link_race = race;
+        prism_link_session = p[0];
+        __critical {
+            nonce = p[0]; ticks_left = duration; phase = READY;
+            out_cell = race_byte = RACE_BYTE(race);
+        }
     }
     if (p[0] != nonce || (phase >= RACING && peer_phase < ARMED)) return;
     last_peer = tick;
 
-    if (host && phase == HELLO && peer_phase == READY) {
+    if (host && phase == HELLO && peer_phase == READY && p[8] == race_byte) {
         __critical { ticks_left = duration + LEAD_IN; phase = ARMED; }
     }
     if (!host && peer_phase >= ARMED && (phase == READY || phase == ARMED || phase == RACING)) {
@@ -277,7 +294,11 @@ void prism_link_poll(void) BANKED {
     if (available) peer_frame(packet, at, tick);
     __critical { remaining = ticks_left; }
     if (phase == ARMED && remaining <= duration) {
-        phase = RACING;
+        __critical {
+            phase = RACING;
+            /* The race options have done their job; the byte is for bombs now. */
+            if (!count) out_cell = NO_BOMB;
+        }
         prism_link_state = PRISM_LINK_PLAY;
     }
     if (phase == RACING && !remaining) settle();
