@@ -72,9 +72,9 @@ def exercise(p):
     # Records list puzzles cleared and Time Attack bests for a new profile.
     p.menu("select")
     p.label(15, 7, "0")
-    p.label(13, 12, "000")
-    p.label(16, 12, "/128")
-    p.label(16, 14, "000")
+    p.label(13, 11, "000")
+    p.label(16, 11, "/128")
+    p.label(16, 13, "000")
     p.picture("records")
     p.menu("b")
     p.menu("start")
@@ -136,8 +136,10 @@ def exercise(p):
     p.press("a")
     Console.select_digit(p, digit)
     p.press("a")
+    # Sane Classic lists Check and Next step before Restart.
     p.menu("start")
-    p.menu("down")
+    for _ in range(3):
+        p.menu("down")
     p.menu("a")
     p.label(1, 17, "A AGAIN TO RESTART")
     p.picture("restart-confirm")
@@ -154,8 +156,8 @@ def exercise(p):
     # Insane: notes on the board survive a Block Run win. One unfinished box
     # asks for one line.
     p.menu("start")
-    p.menu("down")
-    p.menu("down")
+    for _ in range(4):
+        p.menu("down")
     p.menu("a")
     p.menu("b")
     for _ in range(4):

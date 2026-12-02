@@ -5,14 +5,14 @@
   "multiple_solutions": 0,
   "method": "Exhaustive exact-cover search starting from only the visible clues; each solution matched the ROM answer and all 27 Sudoku units. The project logic grader also verified every book.",
   "solver_controls": "0, 1, and 2-solution controls passed",
-  "packed_puzzles_sha256": "f4215795250fd9f0272728b0556ec4578b54d3e09ba43bb11538931c61b449d7",
+  "packed_puzzles_sha256": "46c1bccd7cbd4847bdfdb9f67e111a9f6d7b9eba5f307f067eeccf01eb8f10cf",
   "books": [
     {
       "book": "Dawn",
       "first_level": 1,
       "last_level": 32,
       "unique_solutions": 32,
-      "clues_min": 46,
+      "clues_min": 37,
       "clues_max": 47,
       "technique": "naked singles"
     },
@@ -83,6 +83,16 @@
       "pocket": {
         "sha256": "42e4a3c25b7bcaf905fbb89a1478d1f15d56a5341ad90412ef488dbb71bed411",
         "puzzle_table_offset": 106231
+      }
+    },
+    "dawn_ramp_and_helpers": {
+      "gbc": {
+        "sha256": "21d312e263e78ccbede5432496470501d534fee71254371a7e1a224dee8f41c1",
+        "puzzle_table_offset": 114708
+      },
+      "pocket": {
+        "sha256": "2766fcf794b4e3cca117cabe7a5ed40a6963193eecdc8473851366a510c60bc2",
+        "puzzle_table_offset": 114708
       }
     }
   }

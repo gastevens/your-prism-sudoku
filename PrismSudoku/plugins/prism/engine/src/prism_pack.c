@@ -29,6 +29,10 @@ UBYTE prism_box_ready(UBYTE level, const UBYTE *cells, UBYTE box) BANKED {
     return box_ready(prism_levels[level], cells, box);
 }
 
+UBYTE prism_solution(UBYTE level, UBYTE cell) BANKED {
+    return solution_digit(prism_levels[level], cell);
+}
+
 UBYTE prism_unready_boxes(UBYTE level, const UBYTE *cells) BANKED {
     const UBYTE *packed = prism_levels[level];
     UBYTE count = 0;

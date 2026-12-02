@@ -262,9 +262,11 @@ def library(book):
     page.text(17,41,BOOKS[book],3,2)
     page.text(18,60,DIFFICULTY[book],2)
     emblem(page,121,48,book)
-    page.text(9,81,'LEVEL',2)
-    page.text(9,115,'< > LEVEL    ^ v BOOK',2)
-    page.text(8,137,'SELECT GUIDE START RANDOM',2)
+    # Dynamic labels use whole tile rows: 10, 12, 13 and 16. Keep the fixed
+    # hints on rows 15 and 17 so nothing touches or runs off the bottom.
+    page.text(9,80,'LEVEL',2)
+    page.text(9,120,'< > LEVEL    ^ v BOOK',2)
+    page.text(8,136,'SELECT GUIDE START RANDOM',2)
     return page
 
 
@@ -274,31 +276,32 @@ def guide():
     page.text(8,46,'AND THREE BY THREE BOX.',3)
     p.line((8,58,151,58),fill=1)
     for i,(key,action) in enumerate([('D-PAD','MOVE / PICK'),('A','PICK / PLACE'),('B','CANCEL / ERASE'),
-                                       ('SELECT','UNDO'),('START','PAUSE')]):
+                                       ('SELECT','UNDO'),('START','PAUSE AND HELP')]):
         y=64+i*8
         page.text(8,y,key,3); page.text(50,y,action,3)
         page.tint((8,y,39,y+6),2)
     p.line((8,108,151,108),fill=1)
     page.text(8,112,'PICK, THEN SELECT: NOTE.',3)
-    page.text(8,131,'B BACK',2)
+    page.text(8,134,'B BACK',2)
     return page
 
 
 def insane_guide():
     page = Page('insane_guide')
     header(page, 'INSANE RULES')
-    page.text(8, 24, '5:00 ON EACH NEW PUZZLE', 3)
+    # Row 3 holds the piece rule, drawn by the game.
     page.text(8, 35, 'ONCE IN EVERY ROW, COLUMN', 3)
     page.text(8, 45, 'AND THREE BY THREE BOX.', 3)
     page.pen.line((8, 56, 151, 56), fill=1)
-    for row, key, action in ((8, 'A', 'PLACE  B ERASE'), (10, 'SELECT', 'SUBMIT'),
-                             (12, 'START', 'PAUSE')):
-        page.text(8, 8 * row, key, 3, track=8)
-        page.tint((8, 8 * row, 55, 8 * row + 7), 2)
-        page.text(64, 8 * row, action, 3, track=8)
-    page.pen.line((8, 110, 151, 110), fill=1)
-    page.text(8, 115, 'ERRORS START A CHALLENGE.', 3)
-    page.text(8, 125, 'PICK, THEN SELECT: NOTE.', 2)
+    for y, key, action in ((64, 'A', 'PLACE'), (72, 'B', 'ERASE'), (80, 'SELECT', 'SUBMIT'),
+                           (88, 'START', 'PAUSE')):
+        page.text(8, y, key, 3)
+        page.tint((8, y, 47, y + 6), 2)
+        page.text(56, y, action, 3)
+    page.pen.line((8, 100, 151, 100), fill=1)
+    page.text(8, 104, 'CLOCK: 4, 6, 8 OR 10 MIN.', 3)
+    page.text(8, 112, 'ERRORS START A CHALLENGE.', 3)
+    page.text(8, 120, 'PICK, THEN SELECT: NOTE.', 2)
     page.text(8, 136, 'B BACK', 3)
     return page
 
@@ -311,7 +314,7 @@ def challenge_notice(mines=False):
     page.pen.line((8, 83, 151, 83), fill=1)
     if mines:
         page.text(8, 88, 'DIGITS COUNT NEARBY MINES', 3)
-        page.text(8, 99, 'A REVEAL   B FLAG', 3)
+        page.text(8, 99, 'A DIG   B FLAG', 3)
         page.text(8, 110, 'CASCADES COUNT TOO.', 2)
         page.text(8, 134, 'A START MINESWEEPER', 3)
     else:
@@ -355,15 +358,15 @@ def block_end():
 def block_records():
     page = Page('block_records')
     header(page, 'RECORDS')
-    page.pen.line((8, 44, 151, 44), fill=1)
-    page.text(16, 49, 'MOST CHALLENGES WON', 2)
-    page.text(16, 57, 'IN ONE PUZZLE', 2)
-    page.text(16, 73, 'TOTAL CHALLENGES WON', 2)
-    page.pen.line((8, 92, 151, 92), fill=1)
-    page.text(16, 97, 'PUZZLES SOLVED', 2)
-    page.text(16, 113, 'TIME ATTACK BESTS', 2)
-    page.pen.line((8, 124, 151, 124), fill=1)
-    page.text(16, 132, 'B BACK TO SETUP', 3)
+    # Values sit on tile rows 7, 9, 11 and 13; practice uses rows 15 to 17.
+    page.text(16, 41, 'CHALLENGES WON', 3)
+    page.text(16, 57, 'ONE PUZZLE', 2)
+    page.text(16, 73, 'ALL PUZZLES', 2)
+    page.pen.line((8, 84, 151, 84), fill=1)
+    page.text(16, 89, 'PUZZLES SOLVED', 2)
+    page.text(16, 105, 'TIME ATTACK BESTS', 2)
+    page.pen.line((8, 116, 151, 116), fill=1)
+    page.text(16, 121, 'PRACTICE', 3)
     return page
 
 
@@ -389,14 +392,11 @@ def link():
 
 
 def pause():
+    # The game draws the menu items, so Sane Classic can list Check and Next step.
     page=Page('pause'); header(page,'PAUSED'); p=page.pen
-    page.text(16,31,'LEVEL',2)
-    gem(page,126,42,17); page.tint((108,24,146,63),2)
-    p.line((16,59,143,59),fill=1)
-    for n,title in enumerate(('RESUME','RESTART','LEVEL SELECT','HOW TO PLAY')):
-        page.text(35,66+n*16,title)
-    p.line((16,124,143,124),fill=1)
-    page.text(16,127,'A CHOOSE      B BACK',2)
+    page.text(16,25,'LEVEL',2)
+    gem(page,128,27,9); page.tint((112,16,143,39),2)
+    p.line((16,36,143,36),fill=1)
     return page
 
 
