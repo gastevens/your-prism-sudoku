@@ -178,11 +178,30 @@ def practice(p):
     return {"ski_goal": goal}
 
 
+def timed_pause(p, board):
+    # Time Attack keeps the drawn four-item menu; the cursor must sit beside it.
+    setup = p.checkpoint()
+    p.menu("down")
+    p.menu("down")
+    p.menu("right")
+    p.label(8, 11, "TIME ATTACK")
+    confirm_solo_from_setting(p)
+    p.open_level(board)
+    p.menu("start")
+    for row in (8, 10, 12, 14):
+        p.label(2, row, ">")
+        p.menu("down")
+    p.label(2, 8, ">")
+    p.picture("timed-pause")
+    p.restore_checkpoint(setup)
+
+
 def exercise(p):
     board = shipped_boards()[0]
     p.menu("start")
     p.menu("a")
     report = {"profile": "new"}
+    timed_pause(p, board)
     insane_clocks(p)
     report["practice"] = practice(p)
     report["helpers"] = check_and_step(p, board)

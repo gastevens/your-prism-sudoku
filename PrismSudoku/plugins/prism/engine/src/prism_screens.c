@@ -398,7 +398,8 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
         "RESUME", "CHECK", "NEXT STEP", "RESTART", "LEVEL SELECT", "HOW TO PLAY"
     };
     static const UBYTE plain[] = { PRISM_ITEM_RESUME, PRISM_ITEM_RESTART, PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE };
-    uint8_t i, count = helpers ? PRISM_ITEM_COUNT : 4, top = helpers ? 5 : 7;
+    /* The timed page keeps its drawn items on rows 8 to 14. */
+    uint8_t i, count = helpers ? PRISM_ITEM_COUNT : 4, top = timed ? 8 : helpers ? 5 : 7;
     char number[4];
     show_page(timed ? PAGE_TIMED_PAUSE : PAGE_PAUSE);
     three_digits(level + 1, number);

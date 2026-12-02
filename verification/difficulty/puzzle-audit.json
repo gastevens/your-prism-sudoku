@@ -87,11 +87,11 @@
     },
     "dawn_ramp_and_helpers": {
       "gbc": {
-        "sha256": "6d12937dc5d0e7bdd968985aebade7269ee5306ae16369de6852ae9f48ad635f",
+        "sha256": "21d312e263e78ccbede5432496470501d534fee71254371a7e1a224dee8f41c1",
         "puzzle_table_offset": 114708
       },
       "pocket": {
-        "sha256": "009922f17748b5a9206ad79a28daf5aac87b7e87dc7589c3b73be79555f337e9",
+        "sha256": "2766fcf794b4e3cca117cabe7a5ed40a6963193eecdc8473851366a510c60bc2",
         "puzzle_table_offset": 114708
       }
     }

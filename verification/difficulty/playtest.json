@@ -161,6 +161,6 @@
   ],
   "sane_partial_preserved_after_insane_win": true,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "6d12937dc5d0e7bdd968985aebade7269ee5306ae16369de6852ae9f48ad635f",
+  "sha256": "21d312e263e78ccbede5432496470501d534fee71254371a7e1a224dee8f41c1",
   "result": "passed"
 }
