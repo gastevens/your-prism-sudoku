@@ -1,6 +1,6 @@
 {
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "21d312e263e78ccbede5432496470501d534fee71254371a7e1a224dee8f41c1",
+  "sha256": "3895b31119c5674d8fa2a1900760ae37541f7ef31cd25362fd6f81279e62d8d3",
   "emulator": "PyBoy 2.9.0",
   "board": "Numbered",
   "mode": "Classic",

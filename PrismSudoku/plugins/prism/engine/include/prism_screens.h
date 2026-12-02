@@ -27,11 +27,15 @@ void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED;
 #define PRISM_ARMED_RESTART 2u
 /* Check found nothing wrong. Shown on the same line as the armed prompts. */
 #define PRISM_NOTE_CLEAN 3u
-/* Sane Classic lists every item. Other modes skip Check and Next step. */
-enum { PRISM_ITEM_RESUME, PRISM_ITEM_CHECK, PRISM_ITEM_STEP, PRISM_ITEM_RESTART,
+/* Pause menus by mode: Time Attack keeps its drawn four items, Insane
+   Classic adds Fill notes, and Sane Classic also adds Check and Next step. */
+enum { PRISM_ITEM_RESUME, PRISM_ITEM_CHECK, PRISM_ITEM_STEP, PRISM_ITEM_FILL, PRISM_ITEM_RESTART,
        PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE, PRISM_ITEM_COUNT };
+enum { PRISM_MENU_TIMED, PRISM_MENU_INSANE, PRISM_MENU_SANE };
+UBYTE prism_pause_count(UBYTE menu) BANKED;
+UBYTE prism_pause_action(UBYTE menu, UBYTE index) BANKED;
 void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best,
-                 UBYTE leave_armed, UBYTE helpers) BANKED;
+                 UBYTE leave_armed, UBYTE menu) BANKED;
 /* Ask before an Insane grid is checked. */
 void prism_submit_confirm(UBYTE empty_cells) BANKED;
 void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,

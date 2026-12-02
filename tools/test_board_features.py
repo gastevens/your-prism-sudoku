@@ -14,15 +14,21 @@ from tempfile import TemporaryDirectory
 from playtest import Console, require, shipped_boards, steps, unique_solution, verify_rom_header
 from test_difficulty import DifficultyPlayer, expect_grid, fill, has_label, pick_challenge, winning_drop
 
+# Centers of the 3x3 pips at cell pixels 1-3, 5-7 and 9-11.
 PIP = (2, 6, 10)
 
 
 def has_note(p, cell, digit):
     row, col = divmod(cell, 9)
     pixels = p.image().load()
-    pip = pixels[col * 16 + PIP[(digit - 1) % 3], row * 16 + PIP[(digit - 1) // 3]]
+    x, y = col * 16 + PIP[(digit - 1) % 3], row * 16 + PIP[(digit - 1) // 3]
+    pip = pixels[x, y]
     # The gap between the first two pips is always bare cell background.
-    return pip != pixels[col * 16 + 4, row * 16 + 4]
+    if pip == pixels[col * 16 + 4, row * 16 + 4]:
+        return False
+    square = {pixels[x + dx, y + dy] for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    require(square == {pip}, f"Note {digit} in cell {cell} is not a solid 3x3 pip")
+    return True
 
 
 def notes(p, cell):
@@ -136,9 +142,9 @@ def exercise(p):
     p.press("a")
     Console.select_digit(p, digit)
     p.press("a")
-    # Sane Classic lists Check and Next step before Restart.
+    # Sane Classic lists Check, Next step and Fill notes before Restart.
     p.menu("start")
-    for _ in range(3):
+    for _ in range(4):
         p.menu("down")
     p.menu("a")
     p.label(1, 17, "A AGAIN TO RESTART")
@@ -156,7 +162,7 @@ def exercise(p):
     # Insane: notes on the board survive a Block Run win. One unfinished box
     # asks for one line.
     p.menu("start")
-    for _ in range(4):
+    for _ in range(5):
         p.menu("down")
     p.menu("a")
     p.menu("b")

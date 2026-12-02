@@ -20,8 +20,13 @@ void prism_board_clock(UWORD seconds) BANKED;
    the masks live there too, so notes cost almost no work RAM. */
 void prism_notes_clear(void) BANKED;
 UWORD prism_note_get(UINT8 cell) BANKED;
+/* Replace all 81 masks at once from an array of at least 88 words. */
+void prism_notes_replace(UWORD *masks) BANKED;
 /* Store a cell's mask and redraw that cell on the next board draw. */
 void prism_note_set(UINT8 cell, UWORD mask) BANKED;
+/* Light (on) or restore the finished units of a cell: bit 0 its row,
+   bit 1 its column, bit 2 its box. */
+void prism_board_glow(const UINT8 *cells, UINT8 cell, UINT8 units, UINT8 on) BANKED;
 /* Set the board lighting from full brightness (0) to a gentle low (3). */
 void prism_board_shade(UBYTE shade) BANKED;
 

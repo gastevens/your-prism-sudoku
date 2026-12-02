@@ -16,7 +16,7 @@ Press **Start** and choose one of four profiles. Pick an empty slot to create a 
 
 **Difficulty** defaults to **Sane**, which blocks illegal moves. **Insane** allows them and gives you **4:00** in Dawn, **6:00** in Tide, **8:00** in Ember or **10:00** in Nova for each new or restarted Sudoku in Classic and Time Attack. The library shows the clock under the puzzle status. Press **Select**, then **A**, to submit your grid. If the countdown expires on a correct grid, you win. If it expires with a blank or mistake, or you submit a bad grid, Block Run, Minesweeper and Prism Ski each have a one-in-three chance. Each unfinished or incorrect 3×3 box costs one line in Block Run, three safe squares in Minesweeper or 50 meters in Prism Ski. Each earlier challenge win adds one line, two safe squares or 25 meters respectively. The minefield target caps at 36 safe squares and the ski course at 600 meters. The first win returns you to the grid with **2:00**. Later retries are 15 seconds shorter, down to **0:45**. In Game Setup, **Select** shows the active profile’s most challenges won in one attempt and its lifetime total. **Left / Right** on that page picks a minigame and **A** starts a practice round sized for three unfinished boxes. Practice never changes records or scores. [Difficulty rules and controls](../README.md#sane-and-insane)
 
-**Display** chooses how the pieces look. Highlight it and choose a setting with **Left / Right**. **Original** uses the glass tiles. For **Deuteranopia**, **Protanopia** and **Tritanopia**, the **Tiles** row lets you choose **Words** (color names) or **Numbers** (1–9). Each piece carries the same label on the board and in the picker. **Grayscale** always uses nine distinct symbols. Switching back restores the label choice you used before.
+**Display** chooses how the pieces look. Highlight it and choose a setting with **Left / Right**. **Original** uses the glass tiles. For **Deuteranopia**, **Protanopia** and **Tritanopia**, the **Tiles** row lets you choose **Words** (three-letter color names) or **Numbers** (1–9). Each piece carries the same label on the board and in the picker. **Grayscale** always uses nine distinct symbols. Switching back restores the label choice you used before.
 
 For two players, press **Right** on the top row of **Game Setup** to highlight **Link 2P** and press **A** to confirm. Choose **Host** on one copy and **Guest** on the other. Solve the most puzzles in five minutes. Each correctly completed box sends a bomb to the other grid. [Link Time Attack rules and controls](../README.md#link-time-attack)
 
@@ -30,7 +30,7 @@ In the library, use **Left / Right** to browse levels and **Up / Down** to switc
 | A with the rail open | Place the piece. In Sane, an X flags a duplicate. Choose another piece or press B. |
 | Select | Ask to submit your Insane grid while the rail is closed. **A** confirms. |
 | B | Cancel the picker, or erase your entry when the picker is closed. |
-| Start | Pause, return to the library or open the guide. Sane Classic adds **Check**, which moves the cursor to the first wrong piece, and **Next step**, which moves it to a cell that a single or hidden single fills. |
+| Start | Pause, return to the library or open the guide. Sane Classic adds **Check**, which moves the cursor to the first wrong piece, and **Next step**, which moves it to a cell that a single or hidden single fills. Sane and Insane Classic add **Fill notes**, which replaces every note with the candidates the board allows. |
 
 The starting clues stay fixed. A pearl in the corner marks pieces you add. After a win, **A** advances and **B** returns to the library.
 
@@ -71,6 +71,7 @@ python3 tools/test_review_fixes.py PrismSudoku/build/Prism-Sudoku-v3.gbc --outpu
 python3 tools/test_board_features.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/board
 python3 tools/test_accessibility.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/test_polish.py PrismSudoku/build/Prism-Sudoku-v3.gbc
+python3 tools/test_board_feel.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/test_insane_campaign.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/check_display_palettes.py
 ```
@@ -82,5 +83,7 @@ The [difficulty playtest](../verification/difficulty/playtest.json) checks one-,
 The [review fixes playtest](../verification/review/playtest.json) checks the Select confirmation and its empty-cell count, the second **A** needed to leave a run, an Insane Time Attack clock that keeps counting through Block Run, and Insane bests stored apart from Sane bests.
 
 The [polish playtest](../verification/polish/playtest.json) checks the Insane clock shown for each book, practice rounds won and lost from Records without changing them, **Next step** against a Python copy of its search, and **Check** finding a wrong piece placed elsewhere on the board.
+
+The [board feel playtest](../verification/feel/playtest.json) checks the corner tabs on every copy of the piece under the cursor and in the picker, the row and column arrows, **Fill notes** against the candidates computed in Python on both pause menus, the 3×3 note pips, and the glow on a finished row and its fade.
 
 In a [nine-line first run](../verification/difficulty/nine-line-clear.png), a double took the total from seven lines to nine and sent the player back to Sudoku. The [Pocket playtest](../verification/difficulty/pocket.json) covers both difficulties, all three Insane challenges, countdowns and profile records using the native `.pocket` image in a Pocket-aware SameBoy emulator.

@@ -210,8 +210,11 @@ def opening_timeout(p, board, answer, timed):
     p.menu("b")
     require(abs(stopwatch(p) - remaining) <= 1, "The opening countdown ran during pause")
 
+    # Insane Classic lists Fill notes before Restart; Time Attack does not.
     p.menu("start")
     p.menu("down")
+    if not timed:
+        p.menu("down")
     p.menu("a")
     p.label(1, 17, "A AGAIN TO RESTART")
     p.menu("a")
@@ -235,6 +238,8 @@ def opening_timeout(p, board, answer, timed):
                 "Time Attack result did not use elapsed solving time")
         p.restore_checkpoint(solved)
 
+    # Let the short glow for a finished row, column or box fade first.
+    p.wait(20)
     start = stopwatch(p)
     steady = p.image().crop((0, 0, 144, 144)).tobytes()
     # The retry pulses last 48 VBlanks. Sampling every 12 throughout the
