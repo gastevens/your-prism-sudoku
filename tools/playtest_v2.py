@@ -6,8 +6,18 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from playtest import (Console, ROOT, current_record, require, shipped_boards,
+from playtest import (Console, ROOT, STARTER_FIRST, current_record, require, shipped_boards,
                       steps, to_library, unique_solution, verify_rom_header)
+
+STARTER_BOARD = shipped_boards()[STARTER_FIRST]
+
+
+def showing_first_starter(p):
+    try:
+        p.label(1, 12, "S01", large=True)
+    except (AssertionError, IndexError):
+        return False
+    return True
 
 
 class Player(Console):
@@ -31,6 +41,9 @@ class Player(Console):
         self.menu("a")
 
     def open_level(self, board):
+        # A new profile opens on Starter S01, the shelf just above Dawn.
+        if board != STARTER_BOARD and showing_first_starter(self):
+            self.menu("down")
         self.menu("a")
         self.cursor = board.index(0)
 
@@ -85,12 +98,15 @@ class Player(Console):
 
 
 def record(data, slot, level=0):
-    offset = ((slot + 3) % 4) * 8192 + 0x100 + level * 54
-    raw = data[offset:offset + 54]
-    if raw[0] != 0xd2:
+    # Banks signed REC4 use 41-byte records; older builds used 54 bytes.
+    bank = ((slot + 3) % 4) * 8192
+    compact = data[bank + 0x1fe8:bank + 0x1fec] == b"REC4"
+    size, mark, fields = (41, 0xd4, (33, 35, 37)) if compact else (54, 0xd2, (46, 48, 50))
+    raw = data[bank + 0x100 + level * size:bank + 0x100 + (level + 1) * size]
+    if raw[0] != mark:
         return 0, 0, 0, 0
     require(raw[1] == level, "Record belongs to wrong puzzle")
-    return (raw[2], *(int.from_bytes(raw[i:i+2], "little") for i in (46, 48, 50)))
+    return (raw[2], *(int.from_bytes(raw[i:i+2], "little") for i in fields))
 
 
 def edit_name(p, old, new, icon_steps):

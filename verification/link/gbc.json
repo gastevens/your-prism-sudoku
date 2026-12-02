@@ -60,9 +60,13 @@
   "disconnect_and_rematch": true,
   "overlapping_locks_restored": true,
   "serial_clock_edges": [
-    227760,
+    444024,
     0
   ],
-  "rom_sha256": "429b153797dfd20dea7ab98e47fefa465795aadad910473b33f22a88383e206b",
+  "remix_race": "Tide 033 and 034 remixed from the session byte on both systems",
+  "remix_session_candidates": 1,
+  "starter_race": "S01 shipped on both systems",
+  "race_choice_kept_between_rematches": true,
+  "rom_sha256": "9e6e2f8101abf1f7bef4682b0b2e062471ff29e444e4382fc406f58f9fa6a183",
   "sameboy_revision": "ea667ad79aa28409f034b1fd6da7304e1844750d"
 }

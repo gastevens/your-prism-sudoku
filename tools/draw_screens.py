@@ -47,8 +47,9 @@ GLYPHS = {
     '<':(0,2,4,8,4,2,0), '>':(0,8,4,2,4,8,0),
     '^':(4,14,21,4,4,0,0), 'v':(0,0,4,4,21,14,4),
 }
-BOOKS = ('DAWN', 'TIDE', 'EMBER', 'NOVA')
-DIFFICULTY = ('EASY', 'MEDIUM', 'HARD', 'EXPERT')
+# The Starter book (index 4) is shelved before Dawn.
+BOOKS = ('DAWN', 'TIDE', 'EMBER', 'NOVA', 'STARTER')
+DIFFICULTY = ('EASY', 'MEDIUM', 'HARD', 'EXPERT', 'GENTLE')
 
 
 def lettering(image, xy, value, color=3, scale=1, track=None):
@@ -209,10 +210,24 @@ def emblem(page,x,y,book):
         p.polygon([(x-6,y+8),(x-10,y+3),(x-9,y-4),(x-5,y-2),(x-3,y-8),
                    (x+1,y-14),(x+2,y-5),(x+5,y-2),(x+8,y-5),(x+9,y+2),(x+6,y+8),(x,y+11)],fill=2)
         p.polygon([(x-3,y+7),(x-4,y+3),(x,y-4),(x+1,y+1),(x+4,y+3),(x+2,y+7),(x,y+8)],fill=3)
-    else:
+    elif book==3:
         page.star(x,y,13)
         for dx,dy in [(-8,-8),(8,-8),(-8,8),(8,8)]:
             p.line((x+dx,y+dy,x+dx//2,y+dy//2),fill=2)
+    elif book==4:
+        # The Starter sprout: two leaves on a stem above a mound.
+        p.line((x,y+9,x,y-3),fill=3)
+        p.polygon([(x,y-2),(x-4,y-8),(x-10,y-10),(x-9,y-5),(x-5,y-2)],fill=2,outline=3)
+        p.polygon([(x,y-4),(x+4,y-11),(x+11,y-13),(x+10,y-7),(x+5,y-4)],fill=2,outline=3)
+        p.chord((x-12,y+6,x+12,y+18),180,360,fill=1)
+        p.line((x-12,y+12,x+12,y+12),fill=2)
+    else:
+        # The daily sun: a disc with eight short rays.
+        p.ellipse((x-6,y-6,x+6,y+6),fill=2,outline=3)
+        p.arc((x-6,y-6,x+6,y+6),200,290,fill=3)
+        for dx,dy in [(0,-1),(1,-1),(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1)]:
+            length=3 if dx and dy else 4
+            p.line((x+dx*9,y+dy*9,x+dx*(9+length),y+dy*(9+length)),fill=3)
 
 
 def profiles():
@@ -252,14 +267,15 @@ def setup():
 
 
 def library(book):
-    page=Page('library_'+str(book)); header(page,'LEVEL SELECT'); p=page.pen
+    page=Page('library_'+('starter' if book==4 else str(book))); header(page,'LEVEL SELECT'); p=page.pen
     slot=1+book
     # The faceted binding and the chapter illustrations give each volume a cover.
     for line in [((8,23),(145,23),(151,29),(151,73),(14,73),(8,67),(8,23)),
                  ((11,27),(11,65),(16,70),(146,70))]: p.line(line,fill=1)
     page.tint((8,18,151,79),slot)
-    page.text(18,29,'BOOK '+('I','II','III','IV')[book],2)
-    page.text(17,41,BOOKS[book],3,2)
+    page.text(18,29,'FIRST STEPS' if book==4 else 'BOOK '+('I','II','III','IV')[book],2)
+    # STARTER has seven letters, so it closes up to clear the emblem.
+    page.text(17,41,BOOKS[book],3,2,11 if book==4 else None)
     page.text(18,60,DIFFICULTY[book],2)
     emblem(page,121,48,book)
     # Dynamic labels use whole tile rows: 10, 12, 13 and 16. Keep the fixed
@@ -388,6 +404,23 @@ def submit():
 def link():
     page = Page('link')
     header(page, 'LINK MATCH')
+    return page
+
+
+def daily():
+    page=Page('library_daily'); header(page,'LEVEL SELECT'); p=page.pen
+    slot=7
+    for line in [((8,23),(145,23),(151,29),(151,73),(14,73),(8,67),(8,23)),
+                 ((11,27),(11,65),(16,70),(146,70))]: p.line(line,fill=1)
+    page.tint((8,18,151,79),slot)
+    page.text(18,29,'EVERY DAY',2)
+    page.text(17,41,'DAILY',3,2)
+    page.text(18,60,'REMIX',2)
+    emblem(page,121,48,5)
+    # Dynamic labels sit on rows 10, 12, 13, 14 and 16, as on the books.
+    page.text(9,80,'DAY',2)
+    page.text(9,120,'< > DAY      ^ v BOOK',2)
+    page.text(8,136,'SELECT GUIDE START NEXT',2)
     return page
 
 
@@ -532,6 +565,15 @@ def write_font():
         im=Image.new('L',(16,16)); lettering(im,(2,1),ch,scale=2)
         for y in (0,8):
             for x in (0,8): big.extend(bitplanes(im.crop((x,y,x+8,y+8))))
+    # Starter puzzles are S01-S32. Only the top half of the large S is new:
+    # its lower half matches the 3, so it fits the two tiles left in VRAM.
+    GLYPHS['$']=(15,16,16,14,1,1,30)
+    im=Image.new('L',(16,16)); lettering(im,(2,1),'$',scale=2)
+    three=Image.new('L',(16,16)); lettering(three,(2,1),'3',scale=2)
+    if im.crop((0,8,16,16)).tobytes()!=three.crop((0,8,16,16)).tobytes():
+        raise ValueError('The large S no longer shares the lower half of the 3')
+    for x in (0,8): big.extend(bitplanes(im.crop((x,0,x+8,8))))
+    del GLYPHS['$']
     packed=[]
     for ramp in PALETTES:
         for entry in ramp:
@@ -588,7 +630,7 @@ if __name__=='__main__':
             'menus':[guide(),pause(),win(),insane_guide()],
             'profiles':[profiles(),editor(),setup(),block_records()],
             'trials':[timed_pause(),timed_win(),challenge_notice(),challenge_notice(True),block_end(),ski_notice()],
-            'confirm':[submit(),link()]}
+            'confirm':[submit(),link()],'daily':[daily()],'starter':[library(4)]}
     for bundle,pages in groups.items():
         write_art(pages,bundle)
         if options.preview:

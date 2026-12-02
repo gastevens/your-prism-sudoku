@@ -1,7 +1,7 @@
 {
   "glow_row": 1,
-  "keys": 97,
+  "keys": 99,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "429b153797dfd20dea7ab98e47fefa465795aadad910473b33f22a88383e206b",
+  "sha256": "9e6e2f8101abf1f7bef4682b0b2e062471ff29e444e4382fc406f58f9fa6a183",
   "result": "passed"
 }

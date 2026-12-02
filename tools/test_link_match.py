@@ -14,8 +14,9 @@ import subprocess
 import tempfile
 
 from PIL import Image, ImageChops
-from playtest import Console, require, shipped_boards, unique_solution
+from playtest import STARTER_FIRST, Console, require, shipped_boards, unique_solution
 from playtest_v2 import stopwatch
+from test_daily import daily_seed, remix
 from test_difficulty import expect_grid
 
 HERE = Path(__file__).resolve().parent
@@ -169,6 +170,10 @@ def open_lobby(pair, out=None):
     pair.press("a", "start", settle=38)
     host.label(1, 3, "HOST ON ONE SYSTEM")
     solo.label(1, 16, "A PLAY     B SETUP")
+    # A new profile opens on Starter; step down to Dawn 001 for the solo game.
+    solo.label(1, 12, "S01", large=True)
+    pair.press(None, "down", settle=38)
+    solo.label(1, 12, "001", large=True)
     pair.advance(180)
     idle_edges = [pair.lib.pair_clock_edges(i) for i in range(2)]
     require(idle_edges == [0, 0], f"Serial clock started before confirming a role: {idle_edges}")
@@ -470,6 +475,82 @@ def overlap(pair):
                200, "Overlapping locks did not restore the entire original board")
 
 
+def race_seed(session, puzzle):
+    """Mirror race_grid: puzzle counts from 0 within a race."""
+    return daily_seed(((session << 8) + puzzle + 1) & 0xFFFF)
+
+
+def shows_grid(player, grid):
+    try:
+        expect_grid(player, grid)
+    except AssertionError:
+        return False
+    return True
+
+
+def race_options(pair, out):
+    """The host picks a remixed Tide race, then a shipped Starter race."""
+    host, guest = pair.players
+    boards = shipped_boards()
+    pair.both("b")
+    choose_link_roles(pair)
+    host.label(1, 11, "< DAWN 001 >")
+    guest.label(1, 11, "HOST PICKS RACE")
+    for label in ("< DAWN REMIX >", "< TIDE 033 >", "< TIDE REMIX >"):
+        host.press("right", settle=38)
+        host.label(1, 11, label)
+    pair.screenshot(out / "race-options.png")
+    pair.press("a", None, settle=90)
+    pair.press(None, "a")
+    wait_until(pair, lambda: all(has_timer(p) for p in pair.players), 480,
+               "A Tide remix race did not start on both systems")
+    pair.advance(8)
+    # The session byte is random, so find the remix the screen shows. Only
+    # one session's Tide 033 remix should match, and both systems show it.
+    tide = boards[32]
+    answer = list(unique_solution(tide))
+    matches = [s for s in range(1, 128) if shows_grid(host, remix(tide, answer, race_seed(s, 0))[0])]
+    require(len(matches) == 1, f"Expected one session to explain the host's grid, found {matches}")
+    session = matches[0]
+    givens, solution = remix(tide, answer, race_seed(session, 0))
+    require(givens != tide, "The remixed race showed the shipped Tide 033")
+    for player in pair.players:
+        expect_grid(player, givens)
+        player.cursor = givens.index(0)
+    pair.screenshot(out / "race-remix.png")
+    # Solving it moves the host on to the next remix, of Tide 034.
+    grid = givens.copy()
+    for cell in [i for i, digit in enumerate(givens) if not digit]:
+        set_entry(host, grid, cell, solution)
+    nxt = boards[33]
+    following = remix(nxt, list(unique_solution(nxt)), race_seed(session, 1))[0]
+    wait_until(pair, lambda: shows_grid(host, following), 400,
+               "The host did not move on to the next remixed puzzle")
+    host.cursor = following.index(0)
+    finish(pair, ["YOU WIN", "YOU LOSE"], [(1, 90), (0, 0)])
+
+    # The choice is kept between rematches. Left wraps from Dawn to Starter.
+    pair.both("b")
+    choose_link_roles(pair)
+    host.label(1, 11, "< TIDE REMIX >")
+    for label in ("< TIDE 033 >", "< DAWN REMIX >", "< DAWN 001 >", "< STARTER REMIX >", "< STARTER S01 >"):
+        host.press("left", settle=38)
+        host.label(1, 11, label)
+    pair.press("a", None, settle=90)
+    pair.press(None, "a")
+    wait_until(pair, lambda: all(has_timer(p) for p in pair.players), 480,
+               "A Starter race did not start on both systems")
+    pair.advance(8)
+    for player in pair.players:
+        expect_grid(player, boards[STARTER_FIRST])
+        player.cursor = boards[STARTER_FIRST].index(0)
+    pair.screenshot(out / "race-starter.png")
+    finish(pair, ["DRAW", "DRAW"], [(0, 0), (0, 0)])
+    return {"remix_race": "Tide 033 and 034 remixed from the session byte on both systems",
+            "remix_session_candidates": len(matches), "starter_race": "S01 shipped on both systems",
+            "race_choice_kept_between_rematches": True}
+
+
 def exercise(pair, out):
     host, guest = pair.players
     choices = open_lobby(pair, out)
@@ -546,6 +627,9 @@ def exercise(pair, out):
     pair.lib.pair_connect(True)
     rematch(pair)
     overlap(pair)
+    # The host scored both boxes in the overlap; it wins on box score.
+    finish(pair, ["YOU WIN", "YOU LOSE"], [(0, 20), (0, 0)])
+    options = race_options(pair, out)
     edges = [pair.lib.pair_clock_edges(i) for i in range(2)]
     require(edges[0] > 1000 and edges[1] == 0, f"Expected one internal serial clock: {edges}")
     return {
@@ -554,7 +638,7 @@ def exercise(pair, out):
         "detonation_cancelled_picker": True, "box_replay_awarded_once": True,
         "guest_score_tiebreak": True, "draw": True,
         "disconnect_and_rematch": True, "overlapping_locks_restored": True,
-        "serial_clock_edges": edges,
+        "serial_clock_edges": edges, **options,
     }
 
 

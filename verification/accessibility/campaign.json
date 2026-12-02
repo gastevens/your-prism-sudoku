@@ -1,13 +1,13 @@
 {
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "0bdbb3cfe101e785a98bafc0555120b3887fde4d6fa429ea6dda117d103ac6a4",
+  "sha256": "9e6e2f8101abf1f7bef4682b0b2e062471ff29e444e4382fc406f58f9fa6a183",
   "emulator": "PyBoy 2.9.0",
   "board": "Numbered",
   "mode": "Classic",
-  "distinct_opening_boards_verified": 128,
-  "levels_solved_through_handheld_buttons": 128,
-  "sram_clear_records_verified": 128,
-  "profile_score_after_cold_boot": 32000,
-  "replay_verified_at_128_clears_and_32000_points": true,
-  "button_presses_including_replay": 37870
+  "distinct_opening_boards_verified": 160,
+  "levels_solved_through_handheld_buttons": 160,
+  "sram_clear_records_verified": 160,
+  "profile_score_after_cold_boot": 33600,
+  "replay_verified_at_160_clears_and_33600_points": true,
+  "button_presses_including_replay": 43948
 }

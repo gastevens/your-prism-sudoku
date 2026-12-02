@@ -3,12 +3,16 @@
 
 Run with python3 tools/test_prism_save.py. Fault tests interrupt the real C
 operation before each individual SRAM write and reboot from the resulting bytes.
+The v3 module from git builds saves in the older 54-byte layout, so the
+conversion is checked against bytes that cartridge really wrote.
 """
 import ctypes as ct
 from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+
+from generate_puzzles import read_levels
 
 ENGINE = Path(__file__).resolve().parents[1] / "PrismSudoku/plugins/prism/engine"
 PLATFORM = """
@@ -29,6 +33,14 @@ HOST = """
 static int sim_bank, enabled, stop_at = -1;
 static jmp_buf reset;
 uint8_t ram[4][8192] = {{0}};
+#ifndef PRISM_V3
+#include <gbdk/platform.h>
+#include "prism_levels.h"
+void prism_load_clues(UBYTE level, UBYTE *out);
+void prism_load_clues(UBYTE level, UBYTE *out) {
+    for (int i = 0; i < 11; ++i) out[i] = prism_levels[level][41 + i];
+}
+#endif
 static uint8_t *sram(unsigned offset) {
     assert(enabled && sim_bank >= 0 && sim_bank < 4 && offset < 8192);
     return &ram[sim_bank][offset];
@@ -62,6 +74,9 @@ int interrupt_after(int writes, int action) {
             case 10: prism_record_challenge_win(2); break;
             case 11: prism_store(73, cells, givens, 4, 9, 1); break;
             case 12: prism_delete_profile(0); break;
+#ifndef PRISM_V3
+            case 13: prism_daily_finish(5, 0, 250); break;
+#endif
             default: assert(0);
         }
     }
@@ -75,6 +90,32 @@ Word = ct.c_uint16
 DWord = ct.c_uint32
 Grid = Byte * 81
 RAM = Byte * 32768
+LEVELS = [grid for grid, _ in read_levels((ENGINE / "src/prism_levels.h").read_text())]
+ANSWERS = [answer for _, answer in read_levels((ENGINE / "src/prism_levels.h").read_text())]
+SAVE_SOURCE = ENGINE / "src/prism_save.c"
+
+
+def givens(level):
+    return Grid(*LEVELS[level])
+
+
+def build(path, source, name, defines=()):
+    (path / name).mkdir()
+    host = path / name / "host.c"
+    host.write_text(HOST.replace('#include "prism_save.c"', f'#include "{source}"'))
+    lib = path / name / "save.so"
+    subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+                    "-Wno-unknown-pragmas", "-shared", "-fPIC", "-I", str(path),
+                    "-I", str(ENGINE / "src"), "-I", str(ENGINE / "include"),
+                    *defines, str(host), "-o", str(lib)], check=True)
+    api = ct.CDLL(str(lib))
+    for fname, kind in (("prism_best", Word), ("prism_run_score", Word),
+                        ("prism_save_init", Byte), ("prism_select_profile", Byte),
+                        ("prism_submit_time", Byte), ("prism_delete_profile", Byte),
+                        ("prism_daily_stat", Word), ("prism_daily_finish", Byte)):
+        if hasattr(api, fname):
+            getattr(api, fname).restype = kind
+    return api
 
 
 def legacy_record(level, gen, flags, cursor):
@@ -97,22 +138,21 @@ class SaveTest(unittest.TestCase):
         path = Path(cls.tmp.name)
         (path / "gbdk").mkdir()
         (path / "gbdk/platform.h").write_text(PLATFORM)
-        (path / "host.c").write_text(HOST)
-        lib = path / "save.so"
-        subprocess.run(["cc", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
-                        "-Wno-unknown-pragmas", "-shared", "-fPIC", "-I", str(path),
-                        "-I", str(ENGINE / "src"), "-I", str(ENGINE / "include"),
-                        str(path / "host.c"), "-o", str(lib)], check=True)
-        cls.api = ct.CDLL(str(lib))
+        cls.api = build(path, SAVE_SOURCE, "current")
+        # The v3 code and its own header sit together, so its quoted include
+        # finds the 128-puzzle header rather than the current one.
+        (path / "v3src").mkdir()
+        for name in ("src/prism_save.c", "include/prism_save.h"):
+            old = subprocess.run(["git", "show", f"427f89e:PrismSudoku/plugins/prism/engine/{name}"],
+                                 cwd=ENGINE, check=True, capture_output=True).stdout
+            (path / "v3src" / Path(name).name).write_bytes(old)
+        cls.v3 = build(path, path / "v3src/prism_save.c", "v3", ("-DPRISM_V3",))
+        cls.v3_ram = RAM.in_dll(cls.v3, "ram")
         cls.ram = RAM.in_dll(cls.api, "ram")
-        cls.status = (Byte * 128).in_dll(cls.api, "prism_status")
+        cls.status = (Byte * 160).in_dll(cls.api, "prism_status")
         cls.used = (Byte * 4).in_dll(cls.api, "prism_profile_used")
         cls.names = ((ct.c_char * 7) * 4).in_dll(cls.api, "prism_names")
         cls.icons = (Byte * 4).in_dll(cls.api, "prism_icons")
-        for fname, kind in (("prism_best", Word), ("prism_run_score", Word),
-                            ("prism_save_init", Byte), ("prism_select_profile", Byte),
-                            ("prism_submit_time", Byte), ("prism_delete_profile", Byte)):
-            getattr(cls.api, fname).restype = kind
 
     @classmethod
     def tearDownClass(cls):
@@ -124,8 +164,8 @@ class SaveTest(unittest.TestCase):
     def var(self, name, kind=Byte):
         return kind.in_dll(self.api, "prism_" + name).value
 
-    def contents(self, level):
-        grid = Grid()
+    def contents(self, level, start=None):
+        grid = Grid(*start) if start else Grid()
         cursor, choice = Byte(0), Byte(1)
         self.api.prism_restore(level, grid, ct.byref(cursor), ct.byref(choice))
         return bytes(grid), cursor.value, choice.value
@@ -174,22 +214,26 @@ class SaveTest(unittest.TestCase):
             self.assertEqual(self.var("classic_score", Word), 0)
         self.assertEqual(self.api.prism_select_profile(0), 82)
         for i in range(128):
-            grid, cursor, choice = self.contents(i)
+            grid, cursor, choice = self.contents(i, LEVELS[i])
             if i in bridged:
-                self.assertEqual((sum(grid), self.status[i]), (0, 0))
+                self.assertEqual((bytes(grid) == bytes(LEVELS[i]), self.status[i]), (True, 0))
                 continue
+            # Only cells that are empty in the shipped puzzle are kept.
             self.assertEqual((grid[0], grid[80], cursor, choice),
-                             (9, 8, 25 if i % 3 == 0 else 12, 9))
+                             (LEVELS[i][0] or 9, LEVELS[i][80] or 8, 25 if i % 3 == 0 else 12, 9))
             self.assertEqual(self.status[i], 3 if i % 3 == 0 else 2)
 
     def test_bridge_drops_replaced_dawn_records_once(self):
-        self.assertEqual(self.api.prism_save_init(), 0)
+        # Only a v3 bank can predate the bridge; it is applied before conversion.
+        ct.memset(self.v3_ram, 255, len(self.v3_ram))
+        self.assertEqual(self.v3.prism_save_init(), 0)
         for level in (15, 16, 31, 32):
-            self.api.prism_store(level, Grid(), Grid(), 0, 1, 1)
-            self.assertEqual(self.api.prism_submit_time(level, 0, 1, 90 + level), 1)
-        # Pretend this bank predates the bridge, then boot again.
+            self.v3.prism_store(level, Grid(), Grid(), 0, 1, 1)
+            self.assertEqual(self.v3.prism_submit_time(level, 0, 1, 90 + level), 1)
+        # Pretend this bank predates the bridge, then boot the new module.
         bank = 3 * 8192
-        self.ram[bank + 0x1fd8:bank + 0x1fdc] = bytes(4)
+        self.v3_ram[bank + 0x1fd8:bank + 0x1fdc] = bytes(4)
+        ct.memmove(self.ram, self.v3_ram, len(self.ram))
         self.api.prism_save_init()
         self.assertEqual([self.status[i] for i in (15, 16, 31, 32)], [1, 0, 0, 1])
         self.assertEqual([self.api.prism_best(i, 0, 1) for i in (15, 16, 31, 32)], [105, 0, 0, 122])
@@ -201,15 +245,15 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(self.var("total"), 3)
 
     def test_four_profiles_every_puzzle_and_style(self):
-        self.assertEqual(self.api.prism_save_init(), 0)
+        self.assertEqual(self.api.prism_save_init(), 128)
         names = (b"  amber", b"Roo   ", b"  A B", b" JANE# ")
         for slot in range(4):
             self.api.prism_set_identity(slot, names[slot], 7-slot)
             self.api.prism_select_profile(slot)
-            self.api.prism_remember_level(slot + 60)
+            self.api.prism_remember_level(slot * 30 + 60)
             self.api.prism_set_vision(slot + 1)
             self.api.prism_set_modes(slot & 1, slot >> 1)
-            for level in range(128):
+            for level in range(160):
                 for style in range(2):
                     seconds = (slot + 1) * 200 + level + style
                     self.assertEqual(self.api.prism_submit_time(level, style, 0, seconds), 1)
@@ -217,27 +261,31 @@ class SaveTest(unittest.TestCase):
                     self.assertEqual(self.api.prism_submit_time(level, style, 0, seconds+3), 0)
                 self.api.prism_store(level, Grid(), Grid(), 0, 1, 1)
                 self.api.prism_store(level, Grid(), Grid(), 0, 1, 1)
-            self.assertEqual(self.var("total"), 128)
-            self.assertEqual(self.var("classic_score", Word), 32000)
-        self.assertEqual(self.api.prism_save_init(), 63)
+            self.assertEqual(self.var("total"), 160)
+            # Starter clears earn 50 points each on top of the four books' 32,000.
+            self.assertEqual(self.var("classic_score", Word), 33600)
+        self.assertEqual(self.api.prism_save_init(), 150)
         self.assertEqual(self.var("active_profile"), 3)
         self.assertEqual([n.value for n in self.names], [b"AMBER", b"ROO", b"A B", b"JANE"])
         self.assertEqual(list(self.icons), [7, 6, 5, 4])
         for slot in range(4):
-            self.assertEqual(self.api.prism_select_profile(slot), 60 + slot)
+            self.assertEqual(self.api.prism_select_profile(slot), 60 + slot * 30)
             self.assertEqual(self.var("vision"), slot + 1)
             self.assertEqual((self.var("colors_only"), self.var("time_attack")), (slot & 1, slot >> 1))
             expected_high = 0
-            for level in range(128):
+            for level in range(160):
                 seconds = (slot + 1) * 200 + level
                 self.assertEqual(self.api.prism_best(level, 0, 0), seconds)
                 self.assertEqual(self.api.prism_best(level, 1, 0), seconds + 1)
                 self.assertEqual(self.status[level], 1)
-                expected_high = max(expected_high, (level // 32 + 1)*100 + 60000//(60+seconds))
+                points = 50 if level >= 128 else (level // 32 + 1) * 100
+                expected_high = max(expected_high, points + 60000//(60+seconds))
             self.assertEqual(self.var("high_score", Word), expected_high)
         self.assertEqual(self.api.prism_submit_time(127, 0, 0, 0), 0)
         self.assertEqual(self.api.prism_run_score(127, 65535), 400)
         self.assertEqual(self.api.prism_run_score(0, 1), 100 + 60000//61)
+        self.assertEqual(self.api.prism_run_score(159, 65535), 50)
+        self.assertEqual(self.api.prism_run_score(160, 1), 0)
 
     def test_v2_profile_reads_original_and_accepts_vision_without_resetting_scores(self):
         # Reproduce the on-cartridge v2 metadata layout. Byte 4 holds style
@@ -321,6 +369,7 @@ class SaveTest(unittest.TestCase):
                 break
             cut += 1
         self.assertGreater(cut, 0)
+        return cut
 
     def test_torn_migration(self):
         levels = (0, 1, 2, 64, 127)
@@ -330,7 +379,7 @@ class SaveTest(unittest.TestCase):
             self.assertEqual(list(self.used), [1, 0, 0, 0])
             self.assertEqual([self.status[i] for i in levels], [3, 2, 2, 2, 2])
             for i in levels:
-                self.assertEqual(self.contents(i)[0][80], 8)
+                self.assertEqual(self.contents(i, LEVELS[i])[0][80], LEVELS[i][80] or 8)
         self.cut_at_every_byte(0, check, already_booted=False)
 
     def test_torn_placements_and_score_records(self):
@@ -451,17 +500,17 @@ class SaveTest(unittest.TestCase):
             self.assertIn(self.var("vision"), (0, 4))
             self.assertEqual((self.var("colors_only"), self.var("time_attack")), (1, 1))
         self.cut_at_every_byte(8, display)
-        self.cut_at_every_byte(6, lambda bookmark: self.assertIn(bookmark, (0, 55)))
+        self.cut_at_every_byte(6, lambda bookmark: self.assertIn(bookmark, (128, 55)))
         # Alternate enough times to wrap the metadata generation.
         for i in range(600):
-            self.api.prism_remember_level((i + 1) % 128)
-            self.assertEqual(self.api.prism_save_init(), (i + 1) % 128)
+            self.api.prism_remember_level((i + 1) % 160)
+            self.assertEqual(self.api.prism_save_init(), (i + 1) % 160)
 
 
     def test_insane_times_are_separate_and_start_empty(self):
         # A v3.0 save has 0xff filler after its metadata. The Insane table
         # must start empty there instead of reading 65535-second records.
-        self.assertEqual(self.api.prism_save_init(), 0)
+        self.assertEqual(self.api.prism_save_init(), 128)
         self.assertEqual(self.api.prism_best(5, 0, 1), 0)
         self.assertEqual(self.api.prism_submit_time(5, 0, 0, 90), 1)
         self.assertEqual(self.api.prism_best(5, 0, 1), 0)
@@ -481,6 +530,134 @@ class SaveTest(unittest.TestCase):
         self.assertEqual(self.api.prism_best(5, 0, 1), 0)
         self.api.prism_select_profile(0)
         self.assertEqual(self.api.prism_best(5, 0, 1), 110)
+
+
+    def v3_save(self, levels):
+        """Play a v3 cartridge: two profiles, Sane grids, wins and bests."""
+        v3 = self.v3
+        ct.memset(self.v3_ram, 255, len(self.v3_ram))
+        v3.prism_save_init()
+        v3.prism_set_identity(1, b"NORTH", 5)
+        expected = {}
+        for slot in (0, 1):
+            v3.prism_select_profile(slot)
+            for k, level in enumerate(levels):
+                start, answer = LEVELS[level], ANSWERS[level]
+                blanks = [i for i in range(81) if not start[i]]
+                cells = Grid(*start)
+                for i in blanks[slot::3 + k % 2]:
+                    cells[i] = answer[i]
+                won = level % 4 == 0
+                v3.prism_store(level, cells, givens(level), blanks[-1], 1 + (level + slot) % 9, int(won))
+                if level % 3 == 0:
+                    v3.prism_submit_time(level, 0, 0, 300 + level + slot)
+                if level % 5 == 0:
+                    v3.prism_submit_time(level, 1, 1, 200 + level + slot)
+                expected[slot, level] = (bytes(start if won else cells), blanks[-1], 1 + (level + slot) % 9)
+            v3.prism_remember_level(levels[-1])
+        ct.memmove(self.ram, self.v3_ram, len(self.ram))
+        return expected
+
+    def assert_converted(self, levels, expected):
+        for slot in (0, 1):
+            self.api.prism_select_profile(slot)
+            total = 0
+            for level in levels:
+                won = level % 4 == 0
+                total += won
+                self.assertEqual(self.status[level], 1 if won else 2)
+                if not won:
+                    self.assertEqual(self.contents(level, LEVELS[level]), expected[slot, level])
+                self.assertEqual(self.api.prism_best(level, 0, 0), 300 + level + slot if level % 3 == 0 else 0)
+                self.assertEqual(self.api.prism_best(level, 1, 1), 200 + level + slot if level % 5 == 0 else 0)
+            self.assertEqual(self.var("total"), total)
+            # Old records overlapped the Starter slots; they start unplayed.
+            self.assertFalse(any(self.status[128:160]))
+            for level in (128, 159):
+                self.assertEqual(self.api.prism_best(level, 0, 0), 0)
+                self.assertEqual(self.contents(level, LEVELS[level])[0], bytes(LEVELS[level]))
+
+    def test_v3_saves_convert_without_losing_progress(self):
+        levels = (0, 1, 2, 3, 4, 5, 15, 33, 60, 64, 75, 96, 120, 127)
+        expected = self.v3_save(levels)
+        self.assertEqual(self.api.prism_save_init(), levels[-1])
+        self.assertEqual([n.value for n in self.names][:2], [b"PLAYER", b"NORTH"])
+        self.assert_converted(levels, expected)
+        # New play after the conversion keeps working, including the
+        # puzzles that sit where old records used to be.
+        start = LEVELS[3]
+        cells = Grid(*start)
+        blank = start.index(0)
+        cells[blank] = ANSWERS[3][blank]
+        self.api.prism_store(3, cells, givens(3), blank, 4, 0)
+        self.assertEqual(self.api.prism_save_init(), levels[-1])
+        self.assertEqual(self.contents(3, start), (bytes(cells), blank, 4))
+
+    def test_torn_v3_conversion(self):
+        levels = (0, 1, 2, 3, 4, 40, 127)
+        expected = self.v3_save(levels)
+        def check(bookmark):
+            self.assertEqual(bookmark, 127)
+            self.assert_converted(levels, expected)
+            self.api.prism_select_profile(1)
+        # Every write of the conversion was interrupted once.
+        self.assertGreater(self.cut_at_every_byte(0, check, already_booted=False), 2000)
+
+    def test_every_empty_cell_fits(self):
+        self.api.prism_save_init()
+        for level in range(160):
+            start, answer = LEVELS[level], ANSWERS[level]
+            self.assertLessEqual(start.count(0), 56)
+            cells = Grid(*answer)
+            cells[start.index(0)] = 0
+            self.api.prism_store(level, cells, givens(level), 0, 1, 0)
+        self.api.prism_save_init()
+        for level in range(160):
+            cells = list(ANSWERS[level])
+            cells[LEVELS[level].index(0)] = 0
+            self.assertEqual(self.contents(level, LEVELS[level])[0], bytes(cells))
+
+    def daily(self):
+        return [self.api.prism_daily_stat(i) for i in range(5)]
+
+    def test_daily_streaks_and_bests(self):
+        self.api.prism_save_init()
+        self.assertEqual(self.daily(), [0, 0, 0, 0, 0])
+        self.assertEqual(self.api.prism_daily_finish(1, 0, 300), 1)
+        self.assertEqual(self.api.prism_daily_finish(2, 0, 320), 0)
+        self.assertEqual(self.api.prism_daily_finish(3, 1, 500), 1)
+        self.assertEqual(self.daily(), [3, 3, 3, 300, 500])
+        # Replaying an earlier day can improve a time but never the streak.
+        self.assertEqual(self.api.prism_daily_finish(2, 0, 200), 1)
+        self.assertEqual(self.api.prism_daily_finish(3, 0, 250), 0)
+        self.assertEqual(self.daily(), [3, 3, 3, 200, 500])
+        # A gap starts a new streak; the longest one is kept.
+        self.api.prism_daily_finish(5, 1, 600)
+        self.api.prism_daily_finish(6, 1, 450)
+        self.assertEqual(self.daily(), [6, 2, 3, 200, 450])
+        # Each profile keeps its own daily record across boots.
+        self.api.prism_set_identity(1, b"NORTH", 1)
+        self.api.prism_select_profile(1)
+        self.assertEqual(self.daily(), [0, 0, 0, 0, 0])
+        self.api.prism_daily_finish(9, 0, 99)
+        self.api.prism_save_init()
+        self.assertEqual(self.daily(), [9, 1, 1, 99, 0])
+        self.api.prism_select_profile(0)
+        self.assertEqual(self.daily(), [6, 2, 3, 200, 450])
+        # Deleting a profile clears its daily record.
+        self.api.prism_delete_profile(1)
+        self.api.prism_set_identity(1, b"SOUTH", 2)
+        self.api.prism_select_profile(1)
+        self.assertEqual(self.daily(), [0, 0, 0, 0, 0])
+
+    def test_torn_daily_clear(self):
+        self.api.prism_save_init()
+        self.api.prism_daily_finish(4, 0, 300)
+        before = self.daily()
+        self.assertEqual(before, [4, 1, 1, 300, 0])
+        def check(_):
+            self.assertIn(self.daily(), (before, [5, 2, 2, 250, 0]))
+        self.assertGreater(self.cut_at_every_byte(13, check), 5)
 
 
 if __name__ == "__main__":

@@ -54,3 +54,15 @@ verification/board/*
 verification/feel/*
 !verification/feel/*.png
 !verification/feel/*.json
+!verification/save/
+verification/save/*
+!verification/save/*.png
+!verification/save/*.json
+!verification/daily/
+verification/daily/*
+!verification/daily/*.png
+!verification/daily/*.json
+!verification/starter/
+verification/starter/*
+!verification/starter/*.png
+!verification/starter/*.json

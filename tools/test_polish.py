@@ -61,6 +61,11 @@ def insane_clocks(p):
     p.menu("right")
     p.label(8, 15, "INSANE")
     confirm_solo_from_setting(p)
+    # A new profile opens on Starter, which has the shortest clock.
+    p.label(1, 12, "S01", large=True)
+    p.label(9, 14, "3:00 CLOCK")
+    p.picture("library-insane-starter")
+    p.menu("down")
     p.label(9, 14, "4:00 CLOCK")
     p.picture("library-insane-dawn")
     for clock in ("6:00 CLOCK", "8:00 CLOCK", "10:00 CLOCK"):
@@ -74,8 +79,10 @@ def insane_clocks(p):
     confirm_solo_from_setting(p)
     # The library remembers the last book shown.
     p.label(1, 12, "097", large=True)
-    for _ in range(3):
+    for _ in range(4):
         p.menu("up")
+    p.label(1, 12, "S01", large=True)
+    p.menu("down")
     p.label(1, 12, "001", large=True)
     # Sane shows no clock line.
     require(not has_label(p, 9, 14, "4:00 CLOCK"), "Sane library showed an Insane clock")

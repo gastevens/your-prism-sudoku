@@ -9,6 +9,7 @@
 #include "prism_mines.h"
 #include "prism_ski.h"
 #include "prism_screens.h"
+#include "prism_link.h"
 #include "prism_transition.h"
 #include "prism_face.h"
 
@@ -34,17 +35,21 @@ void prism_load_block_end(void) BANKED;
 void prism_load_block_records(void) BANKED;
 void prism_load_submit(void) BANKED;
 void prism_load_link(void) BANKED;
+void prism_load_library_daily(void) BANKED;
+void prism_load_library_starter(void) BANKED;
 
 enum {
-    PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA,
+    PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA, PAGE_STARTER,
     PAGE_GUIDE, PAGE_PAUSE, PAGE_WIN, PAGE_PROFILES, PAGE_EDITOR, PAGE_SETUP,
     PAGE_TIMED_PAUSE, PAGE_TIMED_WIN, PAGE_INSANE_GUIDE, PAGE_BLOCK_NOTICE,
     PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS,
     PAGE_LINK_ROLE, PAGE_LINK_WAIT, PAGE_LINK_LOST, PAGE_LINK_SETTLING, PAGE_LINK_RESULT,
-    PAGE_SUBMIT
+    PAGE_SUBMIT, PAGE_DAILY
 };
 
-enum { SMALL_FIRST = 170, LARGE_FIRST = 214 };
+/* Large digits take four tiles each. The large S for Starter puzzles has
+   its own top half and shares the bottom half of the 3. */
+enum { SMALL_FIRST = 170, LARGE_FIRST = 214, LARGE_S = LARGE_FIRST + 40 };
 static uint8_t active_page, menu_gray;
 static uint8_t menu_line[20];
 
@@ -65,6 +70,7 @@ static void show_page(uint8_t page) {
         case PAGE_TIDE: prism_load_library_1(); break;
         case PAGE_EMBER: prism_load_library_2(); break;
         case PAGE_NOVA: prism_load_library_3(); break;
+        case PAGE_STARTER: prism_load_library_starter(); break;
         case PAGE_GUIDE: prism_load_guide(); break;
         case PAGE_PAUSE: prism_load_pause(); break;
         case PAGE_WIN: prism_load_win(); break;
@@ -80,6 +86,7 @@ static void show_page(uint8_t page) {
         case PAGE_BLOCK_END: prism_load_block_end(); break;
         case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
         case PAGE_SUBMIT: prism_load_submit(); break;
+        case PAGE_DAILY: prism_load_library_daily(); break;
         case PAGE_LINK_ROLE: case PAGE_LINK_WAIT: case PAGE_LINK_LOST:
         case PAGE_LINK_SETTLING: case PAGE_LINK_RESULT: prism_load_link(); break;
         default:
@@ -106,6 +113,7 @@ static uint8_t glyph(char ch) {
     if (ch == '<') return SMALL_FIRST + 38;
     if (ch == '>') return SMALL_FIRST + 39;
     if (ch == '-') return SMALL_FIRST + 40;
+    if (ch == '.') return SMALL_FIRST + 41;
     if (ch == ':') return SMALL_FIRST + 42;
     if (ch == '^') return SMALL_FIRST + 43;
     return SMALL_FIRST;
@@ -126,35 +134,51 @@ static void label(uint8_t x, uint8_t y, const char *str, uint8_t width, uint8_t 
     set_bkg_tiles(x, y, width, 1, menu_line);
 }
 
-static void three_digits(uint8_t value, char *out) {
+static void three_digits(UWORD value, char *out) {
     out[0] = '0' + value / 100;
     out[1] = '0' + (value / 10) % 10;
     out[2] = '0' + value % 10;
     out[3] = 0;
 }
 
-static void large_number(uint8_t x, uint8_t y, uint8_t value, uint8_t palette) {
-    uint8_t i, digit, row;
-    char text[4];
-    three_digits(value, text);
+/* Starter puzzles are named S01 to S32. The other books keep 001 to 128. */
+static void level_name(UBYTE level, char *out) {
+    if (PRISM_IS_STARTER(level)) {
+        three_digits(level - PRISM_STARTER_FIRST + 1u, out);
+        out[0] = 'S';
+    } else three_digits(level + 1u, out);
+}
+
+static uint8_t book_of(UBYTE level) {
+    return PRISM_IS_STARTER(level) ? 4 : level >> 5;
+}
+
+static void large_text(uint8_t x, uint8_t y, const char *text, uint8_t palette) {
+    uint8_t i, digit;
     memset(menu_line, palette, 12);
     VBK_REG = 1;
     set_bkg_tiles(x, y, 6, 2, menu_line);
     VBK_REG = 0;
     for (i = 0; i < 3; ++i) {
-        digit = LARGE_FIRST + 4 * (text[i] - '0');
-        for (row = 0; row < 2; ++row) {
-            menu_line[row * 6 + i * 2] = digit++;
-            menu_line[row * 6 + i * 2 + 1] = digit++;
-        }
+        digit = LARGE_FIRST + 4 * (text[i] == 'S' ? 3 : text[i] - '0');
+        menu_line[i * 2] = text[i] == 'S' ? LARGE_S : digit;
+        menu_line[i * 2 + 1] = text[i] == 'S' ? LARGE_S + 1 : digit + 1;
+        menu_line[6 + i * 2] = digit + 2;
+        menu_line[6 + i * 2 + 1] = digit + 3;
     }
     set_bkg_tiles(x, y, 6, 2, menu_line);
+}
+
+static void large_number(uint8_t x, uint8_t y, UWORD value, uint8_t palette) {
+    char text[4];
+    three_digits(value, text);
+    large_text(x, y, text, palette);
 }
 
 static void completion_count(uint8_t x, uint8_t y, uint8_t count, uint8_t compact) {
     char text[12];
     three_digits(count, text);
-    strcpy(text + 3, compact ? "/128" : "/128 WON");
+    strcpy(text + 3, compact ? "/160" : "/160 WON");
     label(x, y, text, compact ? 7 : 11, 0);
 }
 
@@ -247,6 +271,8 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     show_page(PAGE_SETUP);
     avatar(2, 3, prism_icons[prism_active_profile]);
     label(5, 3, prism_names[prism_active_profile], 6, 0);
+    /* The release this cartridge was built from, for bug reports. */
+    label(15, 3, PRISM_VERSION, 4, 3);
     label(1, 5, timed ? "HIGH SCORE" : "CLASSIC SCORE", 14, 0);
     draw_number(15, 5, timed ? prism_high_score : prism_classic_score, 5);
     for (i = SETUP_SOLO; i <= SETUP_DIFFICULTY; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
@@ -259,13 +285,21 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     label(8, 15, prism_insane ? "INSANE" : "SANE", 11, 2);
 }
 
-void prism_link_menu(UBYTE page, UBYTE selection) BANKED {
+void prism_link_menu(UBYTE page, UBYTE selection, UBYTE race) BANKED {
+    static const char * const races[PRISM_RACE_BOOKS * 2] = {
+        "< DAWN 001 >", "< DAWN REMIX >", "< TIDE 033 >", "< TIDE REMIX >",
+        "< EMBER 065 >", "< EMBER REMIX >", "< NOVA 097 >", "< NOVA REMIX >",
+        "< STARTER S01 >", "< STARTER REMIX >"
+    };
     show_page(PAGE_LINK_ROLE + page);
     if (page == PRISM_MATCH_ROLE) {
         label(1, 3, "HOST ON ONE SYSTEM", 18, 0);
         label(1, 5, "GUEST ON THE OTHER", 18, 0);
         label(2, 7, selection ? "  HOST" : "> HOST", 16, 2);
         label(2, 9, selection ? "> GUEST" : "  GUEST", 16, 2);
+        /* The host picks where the race starts; the guest follows. */
+        label(1, 11, selection ? "HOST PICKS RACE" : races[PRISM_RACE_BOOK(race) * 2u + (race >> 3)], 18,
+              selection ? 0 : 3);
         label(1, 12, "05:00  MOST SOLVED", 18, 3);
         label(1, 14, "TIES USE BOX SCORE", 18, 0);
         label(1, 16, "A CHOOSE   B BACK", 18, 0);
@@ -313,9 +347,9 @@ void prism_block_records(UBYTE practice_game, UBYTE result) BANKED {
     draw_number(12, 9, prism_blocks_total, 8);
     three_digits(prism_total, number);
     label(13, 11, number, 3, 3);
-    label(16, 11, "/128", 4, 0);
+    label(16, 11, "/160", 4, 0);
     /* A puzzle counts once for any Time Attack best: numbers, colors or Insane. */
-    for (UBYTE level = 0; level < 128; ++level)
+    for (UBYTE level = 0; level < PRISM_LEVELS; ++level)
         if (prism_best(level, 0, 0) || prism_best(level, 1, 0) || prism_best(level, 0, 1)) ++bests;
     three_digits(bests, number);
     label(16, 13, number, 3, 3);
@@ -360,13 +394,17 @@ void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED {
 
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
                    UBYTE unnumbered, UBYTE timed, UWORD best) BANKED {
-    static const char * const insane_clock[] = { "4:00 CLOCK", "6:00 CLOCK", "8:00 CLOCK", "10:00 CLOCK" };
-    uint8_t book = level >> 5;
+    static const char * const insane_clock[] = {
+        "4:00 CLOCK", "6:00 CLOCK", "8:00 CLOCK", "10:00 CLOCK", "3:00 CLOCK"
+    };
+    uint8_t book = book_of(level);
+    char name[4];
     const char *status = "UNPLAYED";
     show_page(PAGE_DAWN + book);
     if (cleared) status = "SOLVED";
     if (progress && !prism_insane) status = cleared ? "REPLAY" : "IN PROGRESS";
-    large_number(1, 12, level + 1, book + 1);
+    level_name(level, name);
+    large_text(1, 12, name, book + 1);
     const char *heading = timed ? "BEST TIME" : "STATUS";
     if (!timed && prism_vision != PRISM_VISION_ORIGINAL) heading = tile_style(unnumbered);
     if (!timed && prism_insane) heading = "INSANE";
@@ -379,8 +417,25 @@ void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
         label(9, 12, status, 11, book + 1);
         completion_count(9, 13, total, 0);
     }
-    /* Insane opens with 4, 6, 8 or 10 minutes, by book. */
+    /* Insane opens with 3, 4, 6, 8 or 10 minutes, by book. */
     label(9, 14, prism_insane ? insane_clock[book] : "", 11, 0);
+}
+
+/* The daily page: the day in large digits, the best time for the current
+   difficulty, and the streak that clearing this day would continue. */
+void prism_library_daily(UWORD day) BANKED {
+    char text[12];
+    UWORD last = prism_daily_stat(PRISM_DAILY_LAST);
+    UWORD streak = day <= last + 1u ? prism_daily_stat(PRISM_DAILY_STREAK) : 0;
+    show_page(PAGE_DAILY);
+    large_number(1, 12, day, 7);
+    label(9, 10, "BEST TIME", 10, 0);
+    clock_label(9, 12, prism_daily_stat(prism_insane ? PRISM_DAILY_BEST_INSANE : PRISM_DAILY_BEST_SANE), 1);
+    label(9, 13, day == last ? "SOLVED" : day > last ? "NEW" : "REPLAY", 10, 7);
+    strcpy(text, "STREAK ");
+    three_digits(streak > 999u ? 999u : streak, text + 7);
+    label(9, 14, text, 11, 0);
+    label(1, 16, "A NEW RUN  B SETUP", 18, 0);
 }
 
 void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED {
@@ -409,7 +464,7 @@ UBYTE prism_pause_action(UBYTE menu, UBYTE index) BANKED {
 }
 
 void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best,
-                 UBYTE leave_armed, UBYTE menu) BANKED {
+                 UBYTE leave_armed, UBYTE menu, UWORD day) BANKED {
     static const char * const items[PRISM_ITEM_COUNT] = {
         "RESUME", "CHECK", "NEXT STEP", "FILL NOTES", "RESTART", "LEVEL SELECT", "HOW TO PLAY"
     };
@@ -418,8 +473,11 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
     uint8_t i, count = pause_counts[menu], top = timed ? 8 : 3 + PRISM_ITEM_COUNT - count;
     char number[4];
     show_page(timed ? PAGE_TIMED_PAUSE : PAGE_PAUSE);
-    three_digits(level + 1, number);
+    if (day) three_digits(day, number);
+    else level_name(level, number);
     if (timed) {
+        /* A daily run uses the timed page, headed with its day. */
+        if (day) label(2, 3, "DAILY  DAY", 12, 0);
         label(14, 3, number, 3, 2);
         clock_label(9, 5, elapsed, 0);
         clock_label(9, 6, best, 1);
@@ -433,32 +491,40 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
     if (leave_armed == PRISM_ARMED_RESTART) label(1, 17, "A AGAIN TO RESTART", 19, 3);
     else if (leave_armed == PRISM_NOTE_CLEAN) label(1, 17, "NO MISTAKES FOUND", 19, 3);
     else if (leave_armed) label(1, 17, "A AGAIN TO LEAVE", 19, 3);
-    else if (timed) label(1, 17, "LEVEL SELECT ENDS RUN", 19, 2);
+    else if (timed) label(1, 17, "LEAVING ENDS RUN", 19, 2);
     else if (prism_insane) label(1, 17, "LEAVING ENDS RUN", 19, 3);
     else label(1, 17, "A CHOOSE    B BACK", 19, 2);
     for (i = 0; i < count; ++i) label(2, top + i * 2, i == item ? ">" : " ", 1, 2);
 }
 
 void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,
-               UWORD best, UBYTE record) BANKED {
+               UWORD best, UBYTE record, UWORD day) BANKED {
     char number[4];
     show_page(timed ? PAGE_TIMED_WIN : PAGE_WIN);
     if (timed) {
-        label(2, 3, record ? "NEW BEST TIME" : "TIME ATTACK", 15, record ? 3 : 2);
+        label(2, 3, record ? "NEW BEST TIME" : day ? "DAILY PUZZLE" : "TIME ATTACK", 15, record ? 3 : 2);
         avatar(2, 5, prism_icons[prism_active_profile]);
         label(5, 5, prism_names[prism_active_profile], 6, 0);
-        three_digits(level + 1, number);
+        if (day) three_digits(day, number);
+        else level_name(level, number);
+        if (day) label(12, 5, "DAY", 3, 2);
         label(15, 5, number, 3, 0);
         clock_label(9, 8, elapsed, 0);
         clock_label(9, 10, best, 1);
-        draw_number(9, 12, prism_run_score(level, elapsed), 5);
+        if (day) {
+            /* A daily clear shows the streak where Time Attack shows points. */
+            label(2, 12, "STREAK", 7, 2);
+            label(2, 13, "", 7, 0);
+            draw_number(9, 12, prism_daily_stat(PRISM_DAILY_STREAK), 5);
+        } else draw_number(9, 12, prism_run_score(level, elapsed), 5);
     } else {
-        large_number(2, 12, level + 1, (level >> 5) + 1);
+        level_name(level, number);
+        large_text(2, 12, number, book_of(level) + 1);
         completion_count(10, 12, total, 1);
         label(2, 14, "SCORE", 5, 0);
         draw_number(10, 14, prism_classic_score, 5);
     }
-    label(2, 16, level == 127 ? "A LEVEL SELECT" : "A NEXT LEVEL", 14, 2);
+    label(2, 16, day ? "A NEXT DAY" : level == 127 ? "A LEVEL SELECT" : "A NEXT LEVEL", 14, 2);
     label(2, 17, "B LEVEL SELECT", 14, 0);
 }
 
