@@ -6,7 +6,7 @@
 
 <img src="media/title.png" width="320" alt="Prism Sudoku title screen: a stained-glass prism over the word PRISM, with A / Start underneath"> <img src="media/gameplay/sane.gif" width="320" alt="Sane mode. A duplicate is turned away, then the last pieces go in and the puzzle is cleared.">
 
-Nine pieces, nine rows, nine boxes. Play it calm on **Sane**, where the board won't let you repeat yourself. Or play it on **Insane**, with four to ten minutes on the clock and a minigame waiting behind every mistake.
+Nine pieces, nine rows, nine boxes. Play it calm on **Sane**, where the board won't let you repeat yourself. Or play it on **Insane**, with three to ten minutes on the clock and a minigame waiting behind every mistake.
 
 ## What's inside
 
@@ -25,6 +25,7 @@ Pick how you play each one:
 - **Classic.** Work through the books at your own pace. Clears count toward your profile, and Sane saves your moves as you go.
 - **Time Attack.** Start from the clues and race your own best time for that puzzle.
 - **Sane or Insane.** Sane blocks mistakes before they land. Insane lets you make them, then makes you pay. [More below](#sane-and-insane).
+- **Daily.** A fresh remix of a shipped puzzle every day, with streaks and best times. [More below](#how-to-play)
 - **Link Time Attack.** Two handhelds, one cable, five minutes, and bombs. [More below](#link-time-attack).
 
 Around the puzzles: four profiles with their own names, icons and records, five displays including three color-vision presets and a grayscale set, pencil notes with a one-press fill, undo, and three minigames.
@@ -98,7 +99,7 @@ Press **Select** in Game Setup for your records: the most minigames won on one p
 Race a friend through the same puzzles for **five minutes**. Most puzzles solved wins. A tie goes to the higher box score, and a tie on both is a draw.
 
 - **Setting up.** Connect two handhelds with a Game Boy Color link cable, or pair two link-capable emulators, with this build on both. In **Game Setup**, press **Right** on the top row to highlight **Link 2P**, press **A**, then choose **Host** on one and **Guest** on the other. Link play isn't available in the browser.
-- **Same race, your colors.** Both players start at puzzle 001. Each can use their own tiles and display. Duplicates are blocked, and a solved puzzle moves you straight to the next.
+- **Same race, your colors.** Both players start on the same puzzle, Dawn 001 unless the host picks another. Each can use their own tiles and display. Duplicates are blocked, and a solved puzzle moves you straight to the next.
 - **Pick the race.** On the role screen the host can press **Left / Right** to start from another book (Starter, Dawn, Tide, Ember or Nova) and to switch between the shipped puzzles and remixed ones. A remixed race builds fresh grids from the shipped puzzles, the same on both systems and different every match. The guest's screen says HOST PICKS RACE. The original race, Dawn 001 as shipped, is the default, and the choice carries over to rematches.
 - **Box bombs.** Finish a 3×3 box correctly for **10 points**. The box lights up and circles twice, and a bomb lands on your rival's board where you placed your last piece. Two seconds later it blasts along that row and column.
 - **Ash.** The blasted tiles turn ash gray and cracked for **five seconds**. Nothing on them is lost, but they can't be changed until the color comes back. Keep playing elsewhere in the meantime.
@@ -116,7 +117,7 @@ Each box scores and sends a bomb once per puzzle. There are no notes or undo in 
   - *MicroSD cartridge:* copy the ROM to the card, insert the cartridge with the Chromatic off, then turn it on and pick Prism Sudoku.
   - *Rewritable cartridge:* back up any saves first, because writing the ROM can erase them. With the Chromatic off, insert the cartridge, connect a USB-C data cable and turn it on. Write the ROM with a compatible writer, such as the ModRetro Chromatic plugin in Codex, then power-cycle. If Developer Mode activation is required, use the [official ModRetro Updater](https://support.modretro.com/en_us/articles/chromatic-firmware-updater-ryhoYnzCx).
 
-The ROM is MBC5 with 32 KiB of battery-backed save RAM. GB Studio labels its MBC5 cartridges as MBC5 with rumble (header type `0x1E`). The game never uses the motor, and anything that supports MBC5 save RAM loads it normally.
+The ROM is MBC5 with 32 KiB of battery-backed save RAM. GB Studio labels its MBC5 cartridges as MBC5 with rumble (header type `0x1E`). The game never uses the motor, and anything that supports MBC5 save RAM loads it normally. Saves from earlier builds carry over. The first time each profile opens, the game converts its records to the current layout, and a power cut partway through is safe.
 
 The links at the top are the current build, with Link Time Attack. The [v3.0.1 release](../../releases/tag/v3.0.1) is the earlier version with point goals: [.gbc](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) · [.pocket](../../releases/download/v3.0.1/Prism-Sudoku-v3.pocket)
 
@@ -130,7 +131,7 @@ gb-studio-cli make:rom project.gbsproj build/Prism-Sudoku-v3.gbc
 gb-studio-cli make:pocket project.gbsproj build/Prism-Sudoku-v3.pocket
 ```
 
-Each of the 160 starting boards has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack, and read the markers, notes and finishing glow off the screen. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
+Each of the 160 starting boards, and each of the 999 daily remixes, has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack, and read the markers, notes and finishing glow off the screen. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
 
 ## License and attribution
 
