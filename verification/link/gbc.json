@@ -19,9 +19,9 @@
   "blast_frames": 301,
   "flame_end_frames": {
     "3": 8,
-    "45": 5,
+    "45": 6,
     "53": 10,
-    "75": 5
+    "75": 7
   },
   "clockwise_box_cells": [
     30,
@@ -41,7 +41,7 @@
     48,
     39
   ],
-  "two_lap_frames": 95,
+  "two_lap_frames": 94,
   "scorched_cells": 17,
   "restored_cells": 17,
   "host_solved_score": [
@@ -63,6 +63,6 @@
     227760,
     0
   ],
-  "rom_sha256": "a306957fcdc7b27cddb6ca36afb472a46c633a145b7f37fb2074f2c091b04e53",
+  "rom_sha256": "429b153797dfd20dea7ab98e47fefa465795aadad910473b33f22a88383e206b",
   "sameboy_revision": "ea667ad79aa28409f034b1fd6da7304e1844750d"
 }

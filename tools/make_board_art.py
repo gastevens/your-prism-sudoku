@@ -41,12 +41,13 @@ def access_palettes(fills, gray):
     return ramps
 
 
-# Names describe the nine swatches of each accessible color palette. The cell
-# and its matching picker tab use the same letterforms and line breaks.
+# Names describe the nine swatches of each accessible color palette. Every
+# name is one short word on one line, so no label splits across two rows.
+# The cell and its matching picker tab use the same letterforms.
 WORD_LABELS = (
-    ("GOLD", "TAN", "LEMON", "MINT", "TEAL", "ICE", "BLUE", "IRIS", "ASH"),
-    ("RUST", "GOLD", "LEMON", "MINT", "TEAL", "ICE", "BLUE", "LILAC", "SLATE"),
-    ("RED", "PEACH", "CREAM", "JADE", "LIME", "AQUA", "SLATE", "PLUM", "ROSE"),
+    ("SUN", "TAN", "OAT", "PEA", "SEA", "ICE", "SKY", "FIG", "ASH"),
+    ("OAK", "SUN", "OAT", "PEA", "SEA", "ICE", "SKY", "FIG", "ASH"),
+    ("RED", "TAN", "OAT", "IVY", "PEA", "ICE", "ASH", "FIG", "LIP"),
 )
 WORD_FONT = {
     "A": (".#.", "#.#", "###", "#.#", "#.#"),
@@ -54,10 +55,12 @@ WORD_FONT = {
     "C": (".##", "#..", "#..", "#..", ".##"),
     "D": ("##.", "#.#", "#.#", "#.#", "##."),
     "E": ("###", "#..", "##.", "#..", "###"),
+    "F": ("###", "#..", "##.", "#..", "#.."),
     "G": (".##", "#..", "#.#", "#.#", ".##"),
     "H": ("#.#", "#.#", "###", "#.#", "#.#"),
     "I": ("#", "#", "#", "#", "#"),
     "J": ("..#", "..#", "..#", "#.#", ".#."),
+    "K": ("#.#", "#.#", "##.", "#.#", "#.#"),
     "L": ("#.", "#.", "#.", "#.", "##"),
     "M": ("#...#", "##.##", "#.#.#", "#...#", "#...#"),
     "N": ("#..#", "##.#", "#.##", "#..#", "#..#"),
@@ -67,7 +70,9 @@ WORD_FONT = {
     "R": ("##.", "#.#", "##.", "#.#", "#.#"),
     "S": (".##", "#..", ".#.", "..#", "##."),
     "T": ("###", ".#.", ".#.", ".#.", ".#."),
-    "U": ("#.#", "#.#", "#.#", "#.#", ".#."),
+    "U": ("#.#", "#.#", "#.#", "#.#", "###"),
+    "V": ("#.#", "#.#", "#.#", "#.#", ".#."),
+    "Y": ("#.#", "#.#", ".#.", ".#.", ".#."),
 }
 
 
@@ -271,6 +276,7 @@ def clock_art(put_tile):
         "N": ("#..#", "##.#", "##.#", "#.##", "#..#"),
         "S": (".##", "#..", ".#.", "..#", "##."),
         "E": ("###", "#..", "##.", "#..", "###"),
+    "F": ("###", "#..", "##.", "#..", "#.."),
         "C": (".##", "#..", "#..", "#..", ".##"),
     }
 

@@ -39,6 +39,8 @@ static UBYTE seconds_to_dim, dim_interval, dim_frames, challenge_boxes;
 static UBYTE link_role, solo_level, next_puzzle_delay;
 /* Practice plays one minigame from the Records page with nothing at stake. */
 static UBYTE practice_game, practicing;
+static UBYTE glow, glow_cell, glow_units;
+#define GLOW_FRAMES 14u
 
 /* Solo Insane starts at full brightness. Only win-back rounds dim the board.
    Harder books get longer: Dawn 4:00, Tide 6:00, Ember 8:00, Nova 10:00. */
@@ -155,6 +157,7 @@ static void draw_board(void) {
 
 static void board(void) {
     screen = BOARD;
+    glow = 0;
     prism_screens_leave();
     prism_board_open(unnumbered_tiles(), prism_time_attack || seconds_left, prism_vision);
     if (seconds_left || prism_time_attack) prism_board_clock(seconds_left ? seconds_left : elapsed);
@@ -192,14 +195,15 @@ static UBYTE run_at_risk(void) {
     return prism_insane || prism_time_attack;
 }
 
-/* Check and Next step help in Sane Classic only, so records stay fair. */
-static UBYTE helpers(void) {
-    return !prism_insane && !prism_time_attack;
+/* Check and Next step help in Sane Classic only, so records stay fair.
+   Fill notes also helps in Insane Classic. Time Attack keeps four items. */
+static UBYTE pause_kind(void) {
+    return prism_time_attack ? PRISM_MENU_TIMED : prism_insane ? PRISM_MENU_INSANE : PRISM_MENU_SANE;
 }
 
 static void pause_menu(void) {
     screen = PAUSE;
-    prism_pause(level, pause_item, prism_time_attack, elapsed, current_best(), leave_armed, helpers());
+    prism_pause(level, pause_item, prism_time_attack, elapsed, current_best(), leave_armed, pause_kind());
 }
 
 static void move_cursor(UBYTE dir) {
@@ -310,6 +314,27 @@ static void toggle_note(void) {
     draw_board();
 }
 
+/* A row, column or box with nine different pieces is finished. Bit 0 is
+   the cursor's row, bit 1 its column and bit 2 its box. */
+static UBYTE finished_units(void) {
+    UBYTE row = cursor / 9, col = cursor % 9, box = (row / 3) * 27 + (col / 3) * 3, units = 0;
+    for (UBYTE unit = 0; unit < 3; ++unit) {
+        UWORD seen = 0;
+        for (UBYTE k = 0; k < 9; ++k) {
+            UBYTE value = cells[unit == 0 ? row * 9 + k : unit == 1 ? k * 9 + col : box + (k / 3) * 9 + k % 3];
+            if (value) seen |= 1u << (value - 1u);
+        }
+        if (seen == 0x1ffu) units |= 1u << unit;
+    }
+    return units;
+}
+
+static void end_glow(void) {
+    if (!glow) return;
+    glow = 0;
+    prism_board_glow(cells, glow_cell, glow_units, 0);
+}
+
 static void place(void) {
     if ((prism_match_active || !prism_insane) && !legal_move()) { reject(); return; }
     picking = flash = 0;
@@ -330,6 +355,20 @@ static void place(void) {
         while (i < 81 && cells[i]) ++i;
         if (i == 81) { finish_puzzle(); return; }
         if (!prism_time_attack) prism_store(level, cells, givens, cursor, choice, 0);
+    }
+    if (!prism_match_active) {
+        UBYTE units = finished_units();
+        if (units) {
+            /* A short rising chime, higher when two or three units finish. */
+            end_glow();
+            draw_board();
+            glow_cell = cursor;
+            glow_units = units;
+            glow = GLOW_FRAMES;
+            prism_board_glow(cells, cursor, units, 1);
+            tone(units == 1 || units == 2 || units == 4 ? 1985 : 2010, 0x72);
+            return;
+        }
     }
     tone(1862, 0x61);
     draw_board();
@@ -729,20 +768,43 @@ static void next_step(void) {
     tone(1949, 0x61);
 }
 
-/* Without helpers the menu skips Check and Next step. */
+/* Fill notes pencils every legal piece into each empty cell, replacing all
+   notes. Pieces already placed decide what is legal. The masks borrow the
+   board's render memory, which the board rebuilds when it reopens. */
+static void fill_notes(void) {
+    UWORD *masks = (UWORD *)&prism_render;
+    for (UBYTE i = 0; i < 81; ++i) {
+        masks[i] = 0;
+        if (givens[i] || cells[i]) continue;
+        UBYTE row = i / 9, col = i % 9;
+        UBYTE box = (row / 3) * 27 + (col / 3) * 3;
+        UWORD used = 0;
+        for (UBYTE k = 0; k < 9; ++k) {
+            UBYTE r = cells[row * 9 + k], c = cells[k * 9 + col], b = cells[box + (k / 3) * 9 + k % 3];
+            if (r) used |= 1u << (r - 1u);
+            if (c) used |= 1u << (c - 1u);
+            if (b) used |= 1u << (b - 1u);
+        }
+        masks[i] = ~used & 0x1ffu;
+    }
+    prism_notes_replace(masks);
+    tone(1750, 0x41);
+    board();
+}
+
 static UBYTE pause_action(void) {
-    static const UBYTE plain[] = { PRISM_ITEM_RESUME, PRISM_ITEM_RESTART, PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE };
-    return helpers() ? pause_item : plain[pause_item];
+    return prism_pause_action(pause_kind(), pause_item);
 }
 
 static void update_pause(UBYTE dir) {
-    UBYTE last = helpers() ? PRISM_ITEM_COUNT - 1u : 3u;
+    UBYTE last = prism_pause_count(pause_kind()) - 1u;
     if (INPUT_B_PRESSED || INPUT_START_PRESSED) board();
     else if (INPUT_A_PRESSED) {
         UBYTE action = pause_action();
         if (action == PRISM_ITEM_RESUME) board();
         else if (action == PRISM_ITEM_CHECK) check_mistakes();
         else if (action == PRISM_ITEM_STEP) next_step();
+        else if (action == PRISM_ITEM_FILL) fill_notes();
         else if (action == PRISM_ITEM_RESTART) {
             /* Restart always asks for a second press. */
             if (leave_armed != PRISM_ARMED_RESTART) {
@@ -870,6 +932,10 @@ void prism_update(void) BANKED {
             update_link(dir); break;
         case LIBRARY: update_library(dir); break;
         case BOARD:
+            /* The glow assumes its units hold only placed pieces, so it ends
+               before any button that could erase, undo or add a note. */
+            if (glow && ((joy_pressed & (J_A | J_B | J_SELECT)) || glow == 1u)) end_glow();
+            else if (glow) --glow;
             if ((prism_time_attack || seconds_left) && advance_board_clocks())
                 check_grid(PRISM_TIMEOUT);
             else update_board(dir);

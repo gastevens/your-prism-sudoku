@@ -50,3 +50,7 @@ verification/review/*
 verification/board/*
 !verification/board/*.png
 !verification/board/*.json
+!verification/feel/
+verification/feel/*
+!verification/feel/*.png
+!verification/feel/*.json

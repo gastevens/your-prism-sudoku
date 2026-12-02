@@ -6,6 +6,8 @@ import shutil
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
+from PIL import Image
+
 from make_board_art import DIGITS, MOTIFS, WORD_FONT, cursor_pixel
 from playtest import ROOT, require, shipped_boards, steps, to_library, unique_solution, verify_rom_header
 from playtest_v2 import Player, record, stopwatch
@@ -13,9 +15,9 @@ from playtest_v2 import Player, record, stopwatch
 
 MODES = ("Original", "Deuteranopia", "Protanopia", "Tritanopia", "Grayscale")
 WORDS = (
-    ("GOLD", "TAN", "LEMON", "MINT", "TEAL", "ICE", "BLUE", "IRIS", "ASH"),
-    ("RUST", "GOLD", "LEMON", "MINT", "TEAL", "ICE", "BLUE", "LILAC", "SLATE"),
-    ("RED", "PEACH", "CREAM", "JADE", "LIME", "AQUA", "SLATE", "PLUM", "ROSE"),
+    ("SUN", "TAN", "OAT", "PEA", "SEA", "ICE", "SKY", "FIG", "ASH"),
+    ("OAK", "SUN", "OAT", "PEA", "SEA", "ICE", "SKY", "FIG", "ASH"),
+    ("RED", "TAN", "OAT", "IVY", "PEA", "ICE", "ASH", "FIG", "LIP"),
 )
 
 
@@ -336,6 +338,24 @@ def check_grayscale_preference(p, board):
             toggle_tiles(p)
 
 
+def unmarked(image, cursor):
+    """The board's pixels apart from the two cursor arrows in the gutters.
+
+    v3 adds sprite arrows at the right and bottom edges of the board; an
+    empty cursor cell has no piece markers, so the rest must match v2."""
+    if isinstance(image, bytes):
+        image = Image.frombytes("RGB", (160, 144), image)
+    image = image.copy()
+    row, col = divmod(cursor, 9)
+    for x in range(141, 144):
+        for y in range(row * 16, row * 16 + 16):
+            image.putpixel((x, y), (0, 0, 0))
+    for x in range(col * 16, col * 16 + 16):
+        for y in range(141, 144):
+            image.putpixel((x, y), (0, 0, 0))
+    return image.tobytes()
+
+
 def run(p, board, old_frames):
     p.menu("start")
     p.menu("a")
@@ -343,7 +363,8 @@ def run(p, board, old_frames):
         if simple:
             toggle_tiles(p)
         open_first(p, board)
-        require(p.image().tobytes() == old_frames[simple], "Original board differs from the v2 ROM")
+        require(unmarked(p.image(), board.index(0)) == unmarked(old_frames[simple], board.index(0)),
+                "Original board differs from the v2 ROM")
         back_to_setup(p)
 
     fills_by_mode = []

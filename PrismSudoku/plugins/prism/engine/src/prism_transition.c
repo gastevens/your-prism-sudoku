@@ -3,6 +3,7 @@
 #include <gb/cgb.h>
 #include "palette.h"
 #include "prism_transition.h"
+#include "prism_marks.h"
 
 /* Texture and map uploads span several LCD scans. Mask them in ink while
    leaving the LCD and engine VBlank interrupts running normally. */
@@ -15,6 +16,7 @@ static const UWORD cover_palettes[32] = {
 static UBYTE covered;
 
 void prism_cover(void) BANKED {
+    prism_marks_on = 0;
     vsync();
     set_bkg_palette(0, 8, cover_palettes);
     covered = 1;

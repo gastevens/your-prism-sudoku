@@ -392,11 +392,15 @@ def link():
 
 
 def pause():
-    # The game draws the menu items, so Sane Classic can list Check and Next step.
-    page=Page('pause'); header(page,'PAUSED'); p=page.pen
-    page.text(16,25,'LEVEL',2)
-    gem(page,128,27,9); page.tint((112,16,143,39),2)
-    p.line((16,36,143,36),fill=1)
+    # The game draws the menu items (up to seven in Sane Classic), so this
+    # header is one tile row: PAUSED and LEVEL share row 0 with the number.
+    page=Page('pause'); p=page.pen
+    p.polygon([(8,4),(12,0),(16,4),(12,8)],fill=2)
+    p.line([(8,4),(12,0),(14,2)],fill=3)
+    page.tint((8,0,15,8),2)
+    page.text(21,1,'PAUSED')
+    page.text(81,1,'LEVEL',2)
+    p.line((8,12,151,12),fill=1)
     return page
 
 

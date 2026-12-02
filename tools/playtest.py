@@ -241,6 +241,8 @@ def solve_level(console, level, givens, current):
         console.enter(i, solution[i])
         current[i] = solution[i]
         if i == blanks[len(blanks)//2] and level in (0, 32, 64, 127):
+            # Let any finished row, column or box stop glowing first.
+            console.wait(20)
             console.board(current, f"Level {level+1} half solved")
     console.wait()
 

@@ -26,7 +26,7 @@ Pick how you play each one:
 - **Sane or Insane.** Sane blocks mistakes before they land. Insane lets you make them, then makes you pay. [More below](#sane-and-insane).
 - **Link Time Attack.** Two handhelds, one cable, five minutes, and bombs. [More below](#link-time-attack).
 
-Around the puzzles: four profiles with their own names, icons and records, five displays including three color-vision presets and a grayscale set, pencil notes, undo, and three minigames.
+Around the puzzles: four profiles with their own names, icons and records, five displays including three color-vision presets and a grayscale set, pencil notes with a one-press fill, undo, and three minigames.
 
 <img src="media/gameplay/insane-block-run.gif" width="320" alt="Insane. One wrong box sets a one-line Block Run goal. The opening drop clears it for 105 points and the Sudoku comes back."> <img src="media/gameplay/insane-countdown.gif" width="320" alt="Insane. The lights dip as the clock runs down. It expires with one box still wrong and Block Run asks for two lines.">
 
@@ -40,29 +40,29 @@ The pieces can look however suits your eyes. Each profile remembers its choice, 
 | --- | --- |
 | **Original**, colors | <img src="media/art/pieces-colors.png" width="320" alt="Nine colored glass tiles: red, orange, yellow, lime, green, cyan, blue, violet and pink"> |
 | **Original**, numbers | <img src="media/art/pieces-numbers.png" width="320" alt="The same nine colors, numbered 1 to 9"> |
-| **Deuteranopia** | <img src="media/art/pieces-deuteranopia.png" width="320" alt="A palette for deuteranopia, labeled with color names: gold, tan, lemon, mint, teal, ice, blue, iris, ash"> |
-| **Protanopia** | <img src="media/art/pieces-protanopia.png" width="320" alt="A palette for protanopia, labeled with color names: rust, gold, lemon, mint, teal, ice, blue, lilac, slate"> |
-| **Tritanopia** | <img src="media/art/pieces-tritanopia.png" width="320" alt="A palette for tritanopia, labeled with color names: red, peach, cream, jade, lime, aqua, slate, plum, rose"> |
+| **Deuteranopia** | <img src="media/art/pieces-deuteranopia.png" width="320" alt="A palette for deuteranopia, labeled with color names: sun, tan, oat, pea, sea, ice, sky, fig, ash"> |
+| **Protanopia** | <img src="media/art/pieces-protanopia.png" width="320" alt="A palette for protanopia, labeled with color names: oak, sun, oat, pea, sea, ice, sky, fig, ash"> |
+| **Tritanopia** | <img src="media/art/pieces-tritanopia.png" width="320" alt="A palette for tritanopia, labeled with color names: red, tan, oat, ivy, pea, ice, ash, fig, lip"> |
 | **Grayscale** | <img src="media/art/pieces-grayscale.png" width="320" alt="Nine black-and-white symbols, each with a different shape"> |
 
-The three color-vision presets show color names or the digits 1 to 9. Every display works in every mode.
+The three color-vision presets show three-letter color names, large enough to read at a glance, or the digits 1 to 9. Every display works in every mode.
 
 | Button | On the board |
 | :---: | --- |
-| **D-pad** | Move the cursor. |
+| **D-pad** | Move the cursor. Small arrows in the right and bottom margins point at its row and column. |
 | **A** | Open the picker. Choose a piece with the D-pad and press **A** again to place it. |
 | **B** | Erase your piece, or close the picker. |
-| **Select** in the picker | Add or remove a note. Notes are small pips laid out like a phone keypad, 1 top left to 9 bottom right. |
+| **Select** in the picker | Add or remove a note. Notes are square pips laid out like a phone keypad, 1 top left to 9 bottom right. |
 | **Select** | **Sane:** undo, up to your last 16 moves. **Insane:** submit the grid. |
-| **Start** | Pause. The guide and **Restart** live here. In Sane Classic, **Check** jumps to your first wrong piece and **Next step** points at a cell you can fill by logic alone. |
+| **Start** | Pause. The guide and **Restart** live here. In Sane Classic, **Check** jumps to your first wrong piece and **Next step** points at a cell you can fill by logic alone. In Sane and Insane Classic, **Fill notes** pencils every candidate into every empty cell. |
 
 In the browser: arrow keys, **Z** for A, **X** for B, **Enter** for Start, **Shift** for Select.
 
-Placing a piece wipes that piece from the notes in its row, column and box. Notes survive Insane minigames but aren't saved when you leave a puzzle.
+When the cursor sits on a piece, or you're choosing one in the picker, every copy of that piece on the board gets a small white corner tab. Placing a piece wipes it from the notes in its row, column and box. Finishing a row, column or box plays a chime and lights it up for a moment. Notes survive Insane minigames but aren't saved when you leave a puzzle.
 
 **Getting to a puzzle.** Press **Start**, pick one of four profiles (**Select** renames it or changes its icon), and you're in **Game Setup**. Choose your tiles, game, display and rules, then press **A** on **Solo Play**. In the library, **Left / Right** steps through puzzles, **Up / Down** jumps between books, **A** opens one, and **Start** jumps to a random puzzle you haven't cleared.
 
-<img src="media/library.png" width="320" alt="The puzzle library on Book II, Tide, Medium. Puzzle 033 is unplayed and 0 of 128 are won."> <img src="media/notes.png" width="320" alt="A puzzle in Dawn with pencil notes in the top-left cell, shown as small pips laid out like a phone keypad.">
+<img src="media/library.png" width="320" alt="The puzzle library on Book II, Tide, Medium. Puzzle 033 is unplayed and 0 of 128 are won."> <img src="media/notes.png" width="320" alt="A puzzle in Dawn after Fill notes. Every empty cell shows its candidates as square pips laid out like a phone keypad, and the cursor rests on a 5, so every 5 carries a white corner tab.">
 
 ## Sane and Insane
 
@@ -126,7 +126,7 @@ gb-studio-cli make:rom project.gbsproj build/Prism-Sudoku-v3.gbc
 gb-studio-cli make:pocket project.gbsproj build/Prism-Sudoku-v3.pocket
 ```
 
-Each of the 128 starting boards has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
+Each of the 128 starting boards has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack, and read the markers, notes and finishing glow off the screen. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
 
 ## License and attribution
 

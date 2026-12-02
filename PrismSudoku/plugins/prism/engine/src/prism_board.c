@@ -11,6 +11,9 @@
 #include "prism_board_art.h"
 #include "prism_effects.h"
 #include "prism_match.h"
+#include "prism_marks.h"
+
+extern volatile OAM_item_t shadow_OAM2[40];
 
 void prism_load_word_tiles(UBYTE palette) BANKED;
 
@@ -67,6 +70,99 @@ void prism_note_set(UINT8 cell, UWORD mask) BANKED {
     board.drawn[(cell / 9u) * 10u + cell % 9u] = 0xffu;
 }
 
+/* Marker sprites, as 8x16 pairs: a corner tab on each copy of the piece in
+   focus, and two small arrows in the dark gutters at the right and bottom
+   edges of the board that point at the cursor's row and column. */
+static const UBYTE mark_tiles[] = {
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x40, 0x00, 0x20, 0x40, 0x10, 0x60, 0x08, 0x70, 0x04, 0x78, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x60, 0x00, 0xe0,
+    0x00, 0x60, 0x00, 0x20, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00,
+    0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x20, 0x00, 0x70, 0x00, 0xf8,
+};
+#define MARK_PALETTE 7u
+/* The outline is lighter than the board ink, so it never reads as
+   lettering. Grayscale keeps every color neutral. */
+static const UWORD mark_colors[2][4] = {
+    { RGB(0, 0, 0), RGB(6, 8, 13), RGB(31, 31, 31), RGB(31, 31, 31) },
+    { RGB(0, 0, 0), RGB(6, 6, 6), RGB(31, 31, 31), RGB(31, 31, 31) },
+};
+static UBYTE marks_installed;
+/* What the markers last showed. Re-placing them scans all 81 cells, so it
+   only happens when the cursor, the piece in focus or a cell changes; the
+   link race redraws on every frame of its box and blast animations. */
+static UBYTE marked_cursor, marked_digit, marks_stale;
+
+static void open_marks(UBYTE gray) {
+    VBK_REG = 1;
+    set_sprite_data(PRISM_MARK_PIECE_TILE, sizeof(mark_tiles) / 16u, mark_tiles);
+    VBK_REG = 0;
+    memcpy(&SprPalette[MARK_PALETTE], mark_colors[gray], sizeof(mark_colors[0]));
+    set_sprite_palette(MARK_PALETTE, 1, mark_colors[gray]);
+    if (!marks_installed) {
+        CRITICAL { add_VBL(prism_marks_vbl); }
+        marks_installed = 1;
+    }
+}
+
+/* Park one marker in both shadow buffers. Y 0 keeps the slot hidden. */
+static void park_mark(UBYTE slot, UBYTE x, UBYTE y) {
+    shadow_OAM[slot].x = shadow_OAM2[slot].x = x;
+    shadow_OAM[slot].tile = shadow_OAM2[slot].tile = y;
+    shadow_OAM[slot].prop = shadow_OAM2[slot].prop = MARK_PALETTE | S_BANK;
+}
+
+static void place_marks(const UINT8 *cells, UINT8 cursor, UINT8 digit) {
+    UBYTE slot = PRISM_MARK_FIRST + 2u;
+    UBYTE row = cursor / 9u, col = cursor % 9u;
+    park_mark(PRISM_MARK_FIRST, col * 16u + 13u, 144u);
+    park_mark(PRISM_MARK_FIRST + 1u, 149u, row * 16u + 16u);
+    for (UBYTE i = 0; digit && i < 81u && slot < PRISM_MARK_FIRST + PRISM_MARK_COUNT; ++i)
+        if (cells[i] == digit) park_mark(slot++, (i % 9u) * 16u + 8u, (i / 9u) * 16u + 16u);
+    while (slot < PRISM_MARK_FIRST + PRISM_MARK_COUNT) park_mark(slot++, 0, 0);
+    prism_marks_on = 1;
+    marked_cursor = cursor;
+    marked_digit = digit;
+    marks_stale = 0;
+}
+
+void prism_board_glow(const UINT8 *cells, UINT8 cell, UINT8 units, UINT8 on) BANKED {
+    /* One attribute write per unit keeps the glow inside a frame. A
+       finished unit has no notes, so its tiles are all in bank 0 and its
+       resting palettes follow from its pieces. */
+    UBYTE *attrs = board.work.draw.row_ids;
+    UBYTE row = cell / 9u, col = cell % 9u;
+    for (UBYTE unit = 0; unit < 3u; ++unit) {
+        if (!(units & (1u << unit))) continue;
+        UBYTE x0 = unit == 0 ? 0 : unit == 1 ? col * 2u : (col / 3u) * 6u;
+        UBYTE y0 = unit == 0 ? row * 2u : unit == 1 ? 0 : (row / 3u) * 6u;
+        UBYTE w = unit == 0 ? 18u : unit == 1 ? 2u : 6u;
+        UBYTE h = unit == 0 ? 2u : unit == 1 ? 18u : 6u;
+        UBYTE n = 0;
+        for (UBYTE ty = 0; ty < h; ++ty)
+            for (UBYTE tx = 0; tx < w; ++tx)
+                attrs[n++] = on ? 7u : digit_palette[cells[((y0 + ty) >> 1) * 9u + ((x0 + tx) >> 1)]];
+        VBK_REG = 1;
+        set_bkg_tiles(x0, y0, w, h, attrs);
+        VBK_REG = 0;
+    }
+}
+
+/* Replace every note at once: 81 masks, padded to 88, become the 11 store
+   tiles in one VRAM write. The masks may live in this module's render
+   memory, because the caller reopens the board afterwards. */
+void prism_notes_replace(UWORD *masks) BANKED {
+    memset(noted, 0, sizeof(noted));
+    for (UBYTE cell = 0; cell < 88u; ++cell) {
+        if (cell >= 81u) masks[cell] = 0;
+        else if (masks[cell]) noted[cell >> 3] |= 1u << (cell & 7u);
+    }
+    VBK_REG = 1;
+    set_bkg_data(NOTE_STORE, 11, (const UBYTE *)masks);
+    VBK_REG = 0;
+}
+
 static void open_link_effects(void) {
     UBYTE corners[5];
     prism_effects_open();
@@ -109,6 +205,15 @@ void prism_board_open(UBYTE colors_only, UBYTE timed, UBYTE vision) BANKED {
        eighth background palette for scorched cells. */
     memcpy(BkgPalette, board_palettes[vision], sizeof(board_palettes[0]));
     if (prism_match_active) open_link_effects();
+    else {
+        /* A finished row, column or box briefly takes the spare eighth
+           palette: the board's own ink on white. */
+        UWORD *glow = &((UWORD *)BkgPalette)[4 * 7];
+        glow[0] = board_palettes[vision][0][0];
+        glow[1] = glow[2] = glow[3] = RGB(31, 31, 31);
+    }
+    open_marks(vision == PRISM_VISION_GRAYSCALE);
+    marks_stale = 1;
     board.current_shade = 0;
     board.timed_mode = timed;
     board.clock_visible = 0;
@@ -197,10 +302,10 @@ static void make_cursor(const UINT8 *tile_ids, UINT8 first) {
     }
 }
 
-/* Pips sit at pixels 2, 6 and 10 of the 16x16 cell, so none crosses an
-   8x8 tile edge or the box dividers on the right and bottom. */
+/* Pips are 3x3 squares at pixels 1, 5 and 9 of the 16x16 cell, so none
+   crosses an 8x8 tile edge or the box dividers on the right and bottom. */
 static void make_notes(UINT8 state, UINT8 gutters, UINT8 cell, UINT8 slot) {
-    static const UINT8 pip_x[3] = { 0, 0, 1 }, pip_at[3] = { 2, 6, 2 };
+    static const UINT8 pip_x[3] = { 0, 0, 1 }, pip_at[3] = { 1, 5, 1 };
     const UINT8 *ids = board.active_faces[state & FACE_MASK][gutters];
     UBYTE *pixels = board.work.draw.cursor_tile;
     UWORD mask = note_mask;
@@ -211,8 +316,8 @@ static void make_notes(UINT8 state, UINT8 gutters, UINT8 cell, UINT8 slot) {
             if (!(mask & (1u << digit))) continue;
             UINT8 col = digit % 3u, row = digit / 3u;
             if (pip_x[col] != (tile & 1u) || pip_x[row] != (tile >> 1)) continue;
-            UINT8 bits = 0xc0u >> pip_at[col];
-            for (UINT8 y = pip_at[row]; y < pip_at[row] + 2u; ++y) {
+            UINT8 bits = 0xe0u >> pip_at[col];
+            for (UINT8 y = pip_at[row]; y < pip_at[row] + 3u; ++y) {
                 pixels[y << 1] = (pixels[y << 1] & ~bits) | ((NOTE_COLOR & 1u) ? bits : 0);
                 pixels[(y << 1) + 1u] = (pixels[(y << 1) + 1u] & ~bits) | ((NOTE_COLOR & 2u) ? bits : 0);
             }
@@ -311,6 +416,7 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
                 ++cell;
             }
             if (!board.fresh && !changed_effect && board.drawn[cache] == state) continue;
+            if (x != 9u && board.drawn[cache] != state) marks_stale = 1;
             board.drawn[cache] = state;
             if (state == CLOCK_FACE) {
                 memcpy(board.prepared_ids, board.clock_map + (y << 2), sizeof(board.prepared_ids));
@@ -342,4 +448,8 @@ void prism_board_draw(const UINT8 *cells, const UINT8 *givens,
         }
     }
     board.fresh = 0;
+    /* Mark the piece being picked, or the piece under the cursor. */
+    choice = picking ? choice : cells[cursor];
+    if (marks_stale || cursor != marked_cursor || choice != marked_digit)
+        place_marks(cells, cursor, choice);
 }

@@ -392,14 +392,30 @@ void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED {
     if (!prism_insane) label(1, 15, timed ? "RACE YOUR BEST TIME" : "PROGRESS AUTOSAVED", 19, 2);
 }
 
+static const UBYTE pause_menus[3][PRISM_ITEM_COUNT] = {
+    { PRISM_ITEM_RESUME, PRISM_ITEM_RESTART, PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE },
+    { PRISM_ITEM_RESUME, PRISM_ITEM_FILL, PRISM_ITEM_RESTART, PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE },
+    { PRISM_ITEM_RESUME, PRISM_ITEM_CHECK, PRISM_ITEM_STEP, PRISM_ITEM_FILL, PRISM_ITEM_RESTART,
+      PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE }
+};
+static const UBYTE pause_counts[3] = { 4, 5, PRISM_ITEM_COUNT };
+
+UBYTE prism_pause_count(UBYTE menu) BANKED {
+    return pause_counts[menu];
+}
+
+UBYTE prism_pause_action(UBYTE menu, UBYTE index) BANKED {
+    return pause_menus[menu][index];
+}
+
 void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best,
-                 UBYTE leave_armed, UBYTE helpers) BANKED {
+                 UBYTE leave_armed, UBYTE menu) BANKED {
     static const char * const items[PRISM_ITEM_COUNT] = {
-        "RESUME", "CHECK", "NEXT STEP", "RESTART", "LEVEL SELECT", "HOW TO PLAY"
+        "RESUME", "CHECK", "NEXT STEP", "FILL NOTES", "RESTART", "LEVEL SELECT", "HOW TO PLAY"
     };
-    static const UBYTE plain[] = { PRISM_ITEM_RESUME, PRISM_ITEM_RESTART, PRISM_ITEM_LIBRARY, PRISM_ITEM_GUIDE };
-    /* The timed page keeps its drawn items on rows 8 to 14. */
-    uint8_t i, count = helpers ? PRISM_ITEM_COUNT : 4, top = timed ? 8 : helpers ? 5 : 7;
+    /* The timed page keeps its drawn items on rows 8 to 14. The untimed
+       page centres its list in rows 3 to 15. */
+    uint8_t i, count = pause_counts[menu], top = timed ? 8 : 3 + PRISM_ITEM_COUNT - count;
     char number[4];
     show_page(timed ? PAGE_TIMED_PAUSE : PAGE_PAUSE);
     three_digits(level + 1, number);
@@ -408,11 +424,11 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
         clock_label(9, 5, elapsed, 0);
         clock_label(9, 6, best, 1);
     } else {
-        label(7, 3, number, 3, 2);
-        /* The untimed page lists its items itself, so Sane Classic can add
-           Check and Next step. Clear rows a longer list used before. */
-        for (i = 5; i < 17; ++i) label(2, i, "", 17, 0);
-        for (i = 0; i < count; ++i) label(4, top + i * 2, items[helpers ? i : plain[i]], 13, 0);
+        label(16, 0, number, 3, 2);
+        /* The untimed page lists its items itself. Clear rows a longer
+           list used before. */
+        for (i = 3; i < 17; ++i) label(2, i, "", 17, 0);
+        for (i = 0; i < count; ++i) label(4, top + i * 2, items[pause_menus[menu][i]], 13, 0);
     }
     if (leave_armed == PRISM_ARMED_RESTART) label(1, 17, "A AGAIN TO RESTART", 19, 3);
     else if (leave_armed == PRISM_NOTE_CLEAN) label(1, 17, "NO MISTAKES FOUND", 19, 3);
