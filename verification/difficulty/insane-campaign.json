@@ -1,6 +1,6 @@
 {
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "0bdbb3cfe101e785a98bafc0555120b3887fde4d6fa429ea6dda117d103ac6a4",
+  "sha256": "88cee481fe544ea5c4e8b40e4bf0b6515373ad63927568a01c5a0aac192a41a1",
   "emulator": "PyBoy 2.9.0",
   "method": "Gamepad input only from a fresh battery save. Each opening grid and filled grid read from native LCD glyphs. Solutions found independently by exhaustive search. The opening clock and the clock before submitting read from the timer rail.",
   "mode_runs": [

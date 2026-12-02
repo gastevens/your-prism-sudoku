@@ -1,0 +1,17 @@
+{
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "88cee481fe544ea5c4e8b40e4bf0b6515373ad63927568a01c5a0aac192a41a1",
+  "upgrades": [
+    {
+      "from": "Prism-Sudoku-v2.2.gbc",
+      "sha256": "7f444ef009a641ae92d476884d695fe6bd3966a46af100568df908df395a110d",
+      "pieces_carried": 7
+    },
+    {
+      "from": "Prism-Sudoku-v3-polish.gbc",
+      "sha256": "21d312e263e78ccbede5432496470501d534fee71254371a7e1a224dee8f41c1",
+      "pieces_carried": 7
+    }
+  ],
+  "result": "passed"
+}

@@ -1,25 +1,41 @@
 #pragma bank 255
 #include "prism_save.h"
+#include "prism_pack.h"
 #include <string.h>
 
 /* One 8 KiB bank per profile. Slot zero uses bank three so its upgrade
    can finish before any writes overlap the old bank-one/two puzzle data. */
 #define LEVELS 128u
 #define LEVEL_BASE 0x0100u
-#define RECORD_SIZE 54u
-#define RECORD_MARK 0xd2u
+/* Each puzzle keeps a 41-byte record: mark, level, flags, cursor, choice,
+   the player's pieces for the empty cells only (two per byte, up to 56
+   cells), the two Sane bests, the best run score and a checksum. Room is
+   kept for 168 puzzles, so a fifth book fits in the same bank. */
+#define LEVEL_SLOTS 168u
+#define RECORD_SIZE 41u
+#define RECORD_MARK 0xd4u
 #define ENTRIES 5u
-#define TIME_NUMBERED 46u
-#define TIME_COLORS 48u
-#define RUN_POINTS 50u
+#define GRID_CELLS 56u
+#define TIME_NUMBERED 33u
+#define TIME_COLORS 35u
+#define RUN_POINTS 37u
 #define JOURNAL 0x1c00u
 #define PROFILE_A 0x1e00u
 #define GLOBAL_A 0x1e40u
 #define BLOCKS_A 0x1e80u
-/* Insane Time Attack keeps one best per puzzle after the v3 metadata. The
-   signature is written after the table is cleared, so old saves start empty. */
-#define INSANE_TIMES 0x1ec0u
+/* Insane Time Attack keeps one best per puzzle. The signature is written
+   after the table is cleared, so old saves start empty. */
+#define INSANE_TIMES 0x1c40u
 #define INSANE_SIGN 0x1fd0u
+/* The v3 layout used 54-byte records holding every cell, and a 128-entry
+   Insane table. A bank without the layout signature is converted once.
+   Progress is kept twice, so a torn update leaves the previous value. */
+#define OLD_RECORD_SIZE 54u
+#define OLD_MARK 0xd2u
+#define OLD_TIMES 0x1ec0u
+#define MIGRATE_A 0x1fe0u
+#define MIGRATE_B 0x1fe4u
+#define LAYOUT_SIGN 0x1fe8u
 /* Dawn 017-032 were replaced to soften the step into Tide. A bank without
    this signature drops those sixteen records and Insane bests once. */
 #define BRIDGE_SIGN 0x1fd8u
@@ -52,8 +68,10 @@ UWORD prism_blocks_best;
 uint32_t prism_blocks_total;
 
 static UBYTE last_level[PRISM_PROFILES], modes[PRISM_PROFILES];
-/* Shared scratch keeps 54-byte records off the handheld's stack. */
-static UBYTE scratch[RECORD_SIZE];
+/* Shared scratch keeps records off the handheld's stack. The bytes after
+   a record hold a puzzle's clue flags while it is being converted. */
+static UBYTE scratch[RECORD_SIZE + 11u];
+#define CLUE_FLAGS (scratch + RECORD_SIZE)
 
 static void close_ram(void) {
     SWITCH_RAM(0);
@@ -158,12 +176,27 @@ static void prepare_insane_times(void) {
     return;
 reset:
     for (UBYTE i = 0; i < 4; ++i) PRISM_WRITE(sign + i, 0);
-    for (UWORD i = 0; i < 256u; ++i) PRISM_WRITE(PRISM_SRAM(INSANE_TIMES + i), 0);
+    for (UWORD i = 0; i < LEVEL_SLOTS * 2u; ++i) PRISM_WRITE(PRISM_SRAM(INSANE_TIMES + i), 0);
     for (UBYTE i = 0; i < 4; ++i) PRISM_WRITE(sign + i, insane_sign[i]);
 }
 
 static volatile UBYTE *level_record(UBYTE level) {
     return PRISM_SRAM(LEVEL_BASE + (UWORD)level * RECORD_SIZE);
+}
+
+static volatile UBYTE *old_record(UBYTE level) {
+    return PRISM_SRAM(LEVEL_BASE + (UWORD)level * OLD_RECORD_SIZE);
+}
+
+static UBYTE nibble(const volatile UBYTE *grid, UBYTE i) {
+    UBYTE pair = grid[i >> 1];
+    return (i & 1u) ? (pair & 15u) : (pair >> 4);
+}
+
+/* Cells are packed in order, so an even cell starts a fresh byte. */
+static void put_nibble(UBYTE *grid, UBYTE i, UBYTE digit) {
+    if (i & 1u) grid[i >> 1] |= digit;
+    else grid[i >> 1] = digit << 4;
 }
 
 static const UBYTE bridge_sign[4] = { 'D', 'W', 'N', '2' };
@@ -176,8 +209,8 @@ static void prepare_bridge(void) {
     return;
 reset:
     for (UBYTE level = BRIDGE_FIRST; level < BRIDGE_END; ++level) {
-        volatile UBYTE *best = PRISM_SRAM(INSANE_TIMES + ((UWORD)level << 1));
-        PRISM_WRITE(level_record(level), 0);
+        volatile UBYTE *best = PRISM_SRAM(OLD_TIMES + ((UWORD)level << 1));
+        PRISM_WRITE(old_record(level), 0);
         PRISM_WRITE(best, 0);
         PRISM_WRITE(best + 1, 0);
     }
@@ -188,10 +221,14 @@ static UBYTE level_seed(UBYTE slot, UBYTE level) {
     return level + 1u + slot * 37u;
 }
 
-static UBYTE valid_level(const volatile UBYTE *record, UBYTE slot, UBYTE level) {
-    return record[0] == RECORD_MARK && record[1] == level && record[2] <= 3 &&
+static UBYTE valid_shape(const volatile UBYTE *record, UBYTE size, UBYTE mark, UBYTE slot, UBYTE level) {
+    return record[0] == mark && record[1] == level && record[2] <= 3 &&
            record[3] < 81 && record[4] >= 1 && record[4] <= 9 &&
-           checked(record, RECORD_SIZE, level_seed(slot, level), RECORD_MARK);
+           checked(record, size, level_seed(slot, level), mark);
+}
+
+static UBYTE valid_level(const volatile UBYTE *record, UBYTE slot, UBYTE level) {
+    return valid_shape(record, RECORD_SIZE, RECORD_MARK, slot, level);
 }
 
 static void empty_record(UBYTE level) {
@@ -227,12 +264,102 @@ static void recover_journal(UBYTE slot) {
     }
 }
 
+static void recover_old_journal(UBYTE slot) {
+    volatile UBYTE *journal = PRISM_SRAM(JOURNAL);
+    UBYTE level = journal[1];
+    if (level < LEVELS && valid_shape(journal, OLD_RECORD_SIZE, OLD_MARK, slot, level)) {
+        commit(old_record(level), journal, OLD_RECORD_SIZE, OLD_MARK);
+        PRISM_WRITE(journal, 0);
+    }
+}
+
+static const UBYTE layout_sign[4] = { 'R', 'E', 'C', '4' };
+
+static UBYTE layout_ready(void) {
+    volatile UBYTE *sign = PRISM_SRAM(LAYOUT_SIGN);
+    for (UBYTE i = 0; i < 4; ++i) if (sign[i] != layout_sign[i]) return 0;
+    return 1;
+}
+
+static void sign_layout(void) {
+    for (UBYTE i = 0; i < 4; ++i) PRISM_WRITE(PRISM_SRAM(LAYOUT_SIGN + i), layout_sign[i]);
+}
+
 static void clear_records(void) {
     PRISM_WRITE(PRISM_SRAM(BLOCKS_A), 0);
     PRISM_WRITE(PRISM_SRAM(BLOCKS_A + SECOND_COPY), 0);
     PRISM_WRITE(PRISM_SRAM(JOURNAL), 0);
     PRISM_WRITE(PRISM_SRAM(INSANE_SIGN), 0);
-    for (UBYTE i = 0; i < LEVELS; i++) PRISM_WRITE(level_record(i), 0);
+    for (UBYTE i = 0; i < LEVEL_SLOTS; i++) PRISM_WRITE(level_record(i), 0);
+    sign_layout();
+}
+
+/* Turns a full 81-cell grid into a record, keeping only the cells that
+   are empty in the shipped puzzle. Older formats share the first five
+   bytes and the grid position; v3 records also carry their bests. */
+static void convert_record(const volatile UBYTE *old, UBYTE level, UBYTE with_bests) {
+    UBYTE n = 0;
+    memset(scratch, 0, RECORD_SIZE);
+    scratch[1] = level;
+    scratch[2] = old[2];
+    scratch[3] = old[3];
+    scratch[4] = old[4];
+    prism_load_clues(level, CLUE_FLAGS);
+    for (UBYTE i = 0; i < 81u && n < GRID_CELLS; ++i)
+        if (!(CLUE_FLAGS[i >> 3] & (0x80u >> (i & 7u))))
+            put_nibble(scratch + ENTRIES, n++, nibble(old + ENTRIES, i));
+    if (with_bests)
+        for (UBYTE i = 0; i < 6u; ++i) scratch[TIME_NUMBERED + i] = old[46u + i];
+}
+
+static UBYTE read_progress(UWORD at) {
+    volatile UBYTE *p = PRISM_SRAM(at);
+    return p[0] == 'M' && (UBYTE)(p[1] ^ p[2]) == 0xffu && p[1] && p[1] <= LEVELS ? p[1] : 0;
+}
+
+static void write_progress(UBYTE done) {
+    for (UWORD at = MIGRATE_A; at <= MIGRATE_B; at += MIGRATE_B - MIGRATE_A) {
+        PRISM_WRITE(PRISM_SRAM(at), 0);
+        PRISM_WRITE(PRISM_SRAM(at + 1u), done);
+        PRISM_WRITE(PRISM_SRAM(at + 2u), (UBYTE)~done);
+        PRISM_WRITE(PRISM_SRAM(at), 'M');
+    }
+}
+
+/* Converts a v3 bank in place. A new record never reaches past the start
+   of the next old one, so each puzzle is read before anything overwrites
+   it. Each converted record goes through the journal first, and the
+   journal is replayed if the progress count missed it. */
+static void migrate_records(UBYTE slot) {
+    volatile UBYTE *journal = PRISM_SRAM(JOURNAL);
+    UBYTE level = read_progress(MIGRATE_A);
+    if (!level) level = read_progress(MIGRATE_B);
+    if (!level) {
+        /* The old Insane table is never overwritten, so this can repeat. */
+        UBYTE keep = 1;
+        for (UBYTE i = 0; i < 4; ++i) if (PRISM_SRAM(INSANE_SIGN)[i] != insane_sign[i]) keep = 0;
+        for (UWORD i = 0; i < LEVEL_SLOTS * 2u; ++i)
+            PRISM_WRITE(PRISM_SRAM(INSANE_TIMES + i), keep && i < 256u ? PRISM_SRAM(OLD_TIMES)[i] : 0);
+    }
+    if (level < LEVELS && valid_level(journal, slot, level)) {
+        commit(level_record(level), journal, RECORD_SIZE, RECORD_MARK);
+        write_progress(++level);
+    }
+    PRISM_WRITE(journal, 0);
+    for (; level < LEVELS; ++level) {
+        volatile UBYTE *old = old_record(level);
+        if (valid_shape(old, OLD_RECORD_SIZE, OLD_MARK, slot, level)) {
+            convert_record(old, level, 1);
+            write_word(scratch + RECORD_SIZE - 2u,
+                       checksum(scratch, RECORD_SIZE - 2u, level_seed(slot, level)));
+            commit(journal, scratch, RECORD_SIZE, RECORD_MARK);
+            commit(level_record(level), journal, RECORD_SIZE, RECORD_MARK);
+        } else PRISM_WRITE(level_record(level), 0);
+        write_progress(level + 1u);
+        PRISM_WRITE(journal, 0);
+    }
+    for (level = LEVELS; level < LEVEL_SLOTS; ++level) PRISM_WRITE(level_record(level), 0);
+    sign_layout();
 }
 
 static UWORD clear_points(UBYTE level) {
@@ -254,9 +381,12 @@ static void load_active(UBYTE slot) {
     prism_classic_score = prism_high_score = 0;
     SWITCH_RAM(PROFILE_BANK(slot));
     load_blocks(slot);
+    if (!layout_ready()) {
+        recover_old_journal(slot);
+        prepare_bridge();
+        migrate_records(slot);
+    } else recover_journal(slot);
     prepare_insane_times();
-    recover_journal(slot);
-    prepare_bridge();
     for (UBYTE level = 0; level < LEVELS; level++) {
         volatile UBYTE *rec = level_record(level);
         prism_status[level] = 0;
@@ -295,6 +425,8 @@ static void migrate_legacy(void) {
     clear_records();
     for (UBYTE level = 0; level < LEVELS; level++) {
         UBYTE bank = 0, generation;
+        /* Dawn 017-032 were replaced since this layout was written. */
+        if (level >= BRIDGE_FIRST && level < BRIDGE_END) continue;
         SWITCH_RAM(1);
         legacy = PRISM_SRAM((UWORD)level * 48u);
         if (legacy_valid(legacy, level)) bank = 1;
@@ -305,8 +437,7 @@ static void migrate_legacy(void) {
         if (bank) {
             SWITCH_RAM(bank);
             legacy = PRISM_SRAM((UWORD)level * 48u);
-            empty_record(level);
-            for (UBYTE i = 2; i < 46; i++) scratch[i] = legacy[i];
+            convert_record(legacy, level, 0);
             write_word(scratch + RECORD_SIZE - 2u, checksum(scratch, RECORD_SIZE - 2u, level_seed(0, level)));
             SWITCH_RAM(PROFILE_BANK(0));
             commit(level_record(level), scratch, RECORD_SIZE, RECORD_MARK);
@@ -454,12 +585,14 @@ void prism_restore(UBYTE level, UBYTE *cells, UBYTE *cursor, UBYTE *choice) BANK
     SWITCH_RAM(PROFILE_BANK(prism_active_profile));
     volatile UBYTE *rec = level_record(level);
     if (valid_level(rec, prism_active_profile, level)) {
+        UBYTE n = 0;
         *cursor = rec[3];
         *choice = rec[4];
-        for (UBYTE i = 0; i < 81; i++) {
-            UBYTE pair = rec[ENTRIES + (i >> 1)];
-            UBYTE digit = (i & 1) ? (pair & 15) : (pair >> 4);
-            if (!cells[i] && digit <= 9) cells[i] = digit;
+        /* Clues are already on the board; the record lists the rest. */
+        for (UBYTE i = 0; i < 81u && n < GRID_CELLS; i++) {
+            if (cells[i]) continue;
+            UBYTE digit = nibble(rec + ENTRIES, n++);
+            if (digit <= 9) cells[i] = digit;
         }
     }
     close_ram();
@@ -488,15 +621,14 @@ void prism_store(UBYTE level, const UBYTE *cells, const UBYTE *givens, UBYTE cur
     }
     scratch[3] = cursor;
     scratch[4] = choice;
-    for (UBYTE i = 0; i < 81; i += 2) {
-        UBYTE pair = 0;
-        if (!won) {
-            if (!givens[i]) pair = cells[i] << 4;
-            if (i < 80 && !givens[i+1]) pair |= cells[i+1];
-            if (pair) flags |= PRISM_STARTED;
-        }
-        scratch[ENTRIES + (i >> 1)] = pair;
+    UBYTE n = 0;
+    for (UBYTE i = 0; i < 81u && n < GRID_CELLS; i++) {
+        if (givens[i]) continue;
+        UBYTE digit = won ? 0 : cells[i];
+        if (digit) flags |= PRISM_STARTED;
+        put_nibble(scratch + ENTRIES, n++, digit);
     }
+    while (n < GRID_CELLS) put_nibble(scratch + ENTRIES, n++, 0);
     scratch[2] = flags;
     save_level(level);
     prism_status[level] = flags;

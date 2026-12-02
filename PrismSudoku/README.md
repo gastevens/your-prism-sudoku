@@ -34,7 +34,7 @@ In the library, use **Left / Right** to browse levels and **Up / Down** to switc
 
 The starting clues stay fixed. A pearl in the corner marks pieces you add. After a win, **A** advances and **B** returns to the library.
 
-**Classic** saves Sane placements and erasures for the active profile. You can switch tile styles mid-puzzle. An Insane attempt starts from the clues and keeps your entries through all three win-back games. In either difficulty, the first clear of each puzzle earns 100 points in Dawn, 200 in Tide, 300 in Ember or 400 in Nova.
+**Classic** saves Sane placements and erasures for the active profile, for every puzzle you've started. Saves from earlier versions are converted to the current layout the first time each profile opens, with nothing lost. You can switch tile styles mid-puzzle. An Insane attempt starts from the clues and keeps your entries through all three win-back games. In either difficulty, the first clear of each puzzle earns 100 points in Dawn, 200 in Tide, 300 in Ember or 400 in Nova.
 
 **Time Attack** starts from the original clues each time. The clock beside the grid shows elapsed time in Sane and time remaining in Insane. Picking tiles uses time in both modes. **Start** pauses the clock. Returning to level select ends that run, so it asks for a second press of **A**. Finishing saves the fastest time for that puzzle and tile style. Insane keeps one best per puzzle, timed across its challenges too. A run earns the book’s point value plus a speed bonus of 60,000 divided by (60 + elapsed seconds), rounded down. The profile keeps its highest single-run score, shown in Game Setup. Your Classic puzzle stays available to resume.
 
@@ -66,6 +66,7 @@ The [v2 playtest](../verification/v2/playtest.json) covers creating and reopenin
 python3 tools/playtest_v2.py PrismSudoku/build/Prism-Sudoku-v2.2.gbc --output /tmp/prism-gameplay
 python3 tools/test_v2_campaign.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/accessibility/campaign.json
 python3 tools/test_prism_save.py -v
+python3 tools/test_save_upgrade.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/test_difficulty.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/test_review_fixes.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/review
 python3 tools/test_board_features.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/board
@@ -87,3 +88,5 @@ The [polish playtest](../verification/polish/playtest.json) checks the Insane cl
 The [board feel playtest](../verification/feel/playtest.json) checks the corner tabs on every copy of the piece under the cursor and in the picker, the row and column arrows, **Fill notes** against the candidates computed in Python on both pause menus, the 3×3 note pips, the glow on a finished row and its fade, and a note added to a just-erased cell while its row still glows.
 
 In a [nine-line first run](../verification/difficulty/nine-line-clear.png), a double took the total from seven lines to nine and sent the player back to Sudoku. The [Pocket playtest](../verification/difficulty/pocket.json) covers both difficulties, all three Insane challenges, countdowns and profile records using the native `.pocket` image in a Pocket-aware SameBoy emulator.
+
+Each profile's battery bank keeps a 41-byte record per puzzle: progress flags, the cursor, the pieces in the cells that start empty, both Sane bests and the best run score. That leaves room for 168 puzzles. The [save tests](../tools/test_prism_save.py) compile the save code against simulated battery RAM, build saves with the previous release's code, convert them, and cut power before every single write of the conversion. The [upgrade playtest](../verification/save/playtest.json) plays part of a puzzle on the v2.2 and previous v3 ROMs, then reads it back on this build.

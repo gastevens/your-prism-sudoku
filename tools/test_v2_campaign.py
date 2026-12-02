@@ -24,16 +24,17 @@ def open_default_profile(console, expected_score):
 def check_cleared_save(console, count):
     save = console.rom.with_suffix(console.rom.suffix + ".ram").read_bytes()
     bank = save[3 * 8192:]
+    # 41-byte records: the empty cells sit in bytes 5 to 32, checksum last.
     for level in range(count):
-        start = 0x100 + level * 54
-        record = bank[start:start + 54]
-        require(record[:3] == bytes((0xd2, level, 1)), f"Level {level+1} is not cleared on SRAM")
-        require(record[5:46] == bytes(41), f"Level {level+1} retained active entries")
+        start = 0x100 + level * 41
+        record = bank[start:start + 41]
+        require(record[:3] == bytes((0xd4, level, 1)), f"Level {level+1} is not cleared on SRAM")
+        require(record[5:33] == bytes(28), f"Level {level+1} retained active entries")
         low, high = level + 1, 0x65
-        for value in record[1:52]:
+        for value in record[1:39]:
             low = (low + value) & 255
             high = (high + low) & 255
-        require(record[52:] == bytes((low, high)), f"Level {level+1} SRAM checksum failed")
+        require(record[39:] == bytes((low, high)), f"Level {level+1} SRAM checksum failed")
 
 
 def campaign(console, boards):

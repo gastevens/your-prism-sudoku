@@ -85,12 +85,15 @@ class Player(Console):
 
 
 def record(data, slot, level=0):
-    offset = ((slot + 3) % 4) * 8192 + 0x100 + level * 54
-    raw = data[offset:offset + 54]
-    if raw[0] != 0xd2:
+    # Banks signed REC4 use 41-byte records; older builds used 54 bytes.
+    bank = ((slot + 3) % 4) * 8192
+    compact = data[bank + 0x1fe8:bank + 0x1fec] == b"REC4"
+    size, mark, fields = (41, 0xd4, (33, 35, 37)) if compact else (54, 0xd2, (46, 48, 50))
+    raw = data[bank + 0x100 + level * size:bank + 0x100 + (level + 1) * size]
+    if raw[0] != mark:
         return 0, 0, 0, 0
     require(raw[1] == level, "Record belongs to wrong puzzle")
-    return (raw[2], *(int.from_bytes(raw[i:i+2], "little") for i in (46, 48, 50)))
+    return (raw[2], *(int.from_bytes(raw[i:i+2], "little") for i in fields))
 
 
 def edit_name(p, old, new, icon_steps):

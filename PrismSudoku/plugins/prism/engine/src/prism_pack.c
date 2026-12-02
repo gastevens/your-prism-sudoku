@@ -16,6 +16,11 @@ void prism_load_givens(UBYTE level, UBYTE *out) BANKED {
     }
 }
 
+void prism_load_clues(UBYTE level, UBYTE *out) BANKED {
+    const UBYTE *clues = prism_levels[level] + 41;
+    for (UBYTE i = 0; i < 11u; ++i) out[i] = clues[i];
+}
+
 static UBYTE box_ready(const UBYTE *packed, const UBYTE *cells, UBYTE box) {
     UBYTE corner = (box / 3) * 27 + (box % 3) * 3;
     for (UBYTE i = 0; i < 9; ++i) {
