@@ -22,6 +22,8 @@ For two players, press **Right** on the top row of **Game Setup** to highlight *
 
 In the library, use **Left / Right** to browse levels and **Up / Down** to switch books. All 128 levels are available immediately. **A** opens the puzzle, **Select** opens the guide and **B** returns to setup.
 
+Press **Up** from Dawn or **Down** from Nova for the **Daily** page. Each of days 001 to 999 remixes one shipped puzzle: the pieces are relabelled, rows are swapped within a band, bands are swapped and the grid may be transposed. Every remix still has exactly one solution. Days cycle through Dawn, Tide, Ember and Nova. **Left / Right** changes the day, **Start** jumps to the day after your last daily clear and **A** starts a timed run, with the Insane clock of that day's book in Insane. Clearing the next day in order extends your streak, and skipping a day starts a new one. Each profile keeps its last day, current and longest streak and a best daily time for Sane and for Insane. After a daily clear, **A** opens the next day.
+
 | On the board | Action |
 | --- | --- |
 | D-pad | Move the cursor. Hold to repeat. |
@@ -67,6 +69,7 @@ python3 tools/playtest_v2.py PrismSudoku/build/Prism-Sudoku-v2.2.gbc --output /t
 python3 tools/test_v2_campaign.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/accessibility/campaign.json
 python3 tools/test_prism_save.py -v
 python3 tools/test_save_upgrade.py PrismSudoku/build/Prism-Sudoku-v3.gbc
+python3 tools/test_daily.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/test_difficulty.py PrismSudoku/build/Prism-Sudoku-v3.gbc
 python3 tools/test_review_fixes.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/review
 python3 tools/test_board_features.py PrismSudoku/build/Prism-Sudoku-v3.gbc --output verification/board
@@ -90,3 +93,5 @@ The [board feel playtest](../verification/feel/playtest.json) checks the corner 
 In a [nine-line first run](../verification/difficulty/nine-line-clear.png), a double took the total from seven lines to nine and sent the player back to Sudoku. The [Pocket playtest](../verification/difficulty/pocket.json) covers both difficulties, all three Insane challenges, countdowns and profile records using the native `.pocket` image in a Pocket-aware SameBoy emulator.
 
 Each profile's battery bank keeps a 41-byte record per puzzle: progress flags, the cursor, the pieces in the cells that start empty, both Sane bests and the best run score. That leaves room for 168 puzzles. The [save tests](../tools/test_prism_save.py) compile the save code against simulated battery RAM, build saves with the previous release's code, convert them, and cut power before every single write of the conversion. The [upgrade playtest](../verification/save/playtest.json) plays part of a puzzle on the v2.2 and previous v3 ROMs, then reads it back on this build.
+
+The [daily playtest](../verification/daily/playtest.json) remixes all 999 days with a Python copy of the cartridge's shuffle and checks that each keeps exactly one solution and differs from its shipped puzzle. On the ROM it clears day 1 and compares the board with that copy, then checks the streak, the day picker, its wraparound, **Start**, the records after a cold boot and the Insane clock for a Tide day. The same record bank keeps one 14-byte daily record per profile, written in two alternating copies so a power cut keeps the last complete clear, which the save tests check at every write.

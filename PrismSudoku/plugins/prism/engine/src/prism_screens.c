@@ -34,6 +34,7 @@ void prism_load_block_end(void) BANKED;
 void prism_load_block_records(void) BANKED;
 void prism_load_submit(void) BANKED;
 void prism_load_link(void) BANKED;
+void prism_load_library_daily(void) BANKED;
 
 enum {
     PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA,
@@ -41,7 +42,7 @@ enum {
     PAGE_TIMED_PAUSE, PAGE_TIMED_WIN, PAGE_INSANE_GUIDE, PAGE_BLOCK_NOTICE,
     PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS,
     PAGE_LINK_ROLE, PAGE_LINK_WAIT, PAGE_LINK_LOST, PAGE_LINK_SETTLING, PAGE_LINK_RESULT,
-    PAGE_SUBMIT
+    PAGE_SUBMIT, PAGE_DAILY
 };
 
 enum { SMALL_FIRST = 170, LARGE_FIRST = 214 };
@@ -80,6 +81,7 @@ static void show_page(uint8_t page) {
         case PAGE_BLOCK_END: prism_load_block_end(); break;
         case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
         case PAGE_SUBMIT: prism_load_submit(); break;
+        case PAGE_DAILY: prism_load_library_daily(); break;
         case PAGE_LINK_ROLE: case PAGE_LINK_WAIT: case PAGE_LINK_LOST:
         case PAGE_LINK_SETTLING: case PAGE_LINK_RESULT: prism_load_link(); break;
         default:
@@ -126,14 +128,14 @@ static void label(uint8_t x, uint8_t y, const char *str, uint8_t width, uint8_t 
     set_bkg_tiles(x, y, width, 1, menu_line);
 }
 
-static void three_digits(uint8_t value, char *out) {
+static void three_digits(UWORD value, char *out) {
     out[0] = '0' + value / 100;
     out[1] = '0' + (value / 10) % 10;
     out[2] = '0' + value % 10;
     out[3] = 0;
 }
 
-static void large_number(uint8_t x, uint8_t y, uint8_t value, uint8_t palette) {
+static void large_number(uint8_t x, uint8_t y, UWORD value, uint8_t palette) {
     uint8_t i, digit, row;
     char text[4];
     three_digits(value, text);
@@ -383,6 +385,23 @@ void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
     label(9, 14, prism_insane ? insane_clock[book] : "", 11, 0);
 }
 
+/* The daily page: the day in large digits, the best time for the current
+   difficulty, and the streak that clearing this day would continue. */
+void prism_library_daily(UWORD day) BANKED {
+    char text[12];
+    UWORD last = prism_daily_stat(PRISM_DAILY_LAST);
+    UWORD streak = day <= last + 1u ? prism_daily_stat(PRISM_DAILY_STREAK) : 0;
+    show_page(PAGE_DAILY);
+    large_number(1, 12, day, 7);
+    label(9, 10, "BEST TIME", 10, 0);
+    clock_label(9, 12, prism_daily_stat(prism_insane ? PRISM_DAILY_BEST_INSANE : PRISM_DAILY_BEST_SANE), 1);
+    label(9, 13, day == last ? "SOLVED" : day > last ? "NEW" : "REPLAY", 10, 7);
+    strcpy(text, "STREAK ");
+    three_digits(streak > 999u ? 999u : streak, text + 7);
+    label(9, 14, text, 11, 0);
+    label(1, 16, "A NEW RUN  B SETUP", 18, 0);
+}
+
 void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED {
     show_page(prism_insane ? PAGE_INSANE_GUIDE : PAGE_GUIDE);
     const char *rule = "PLACE DIGITS 1-9";
@@ -409,7 +428,7 @@ UBYTE prism_pause_action(UBYTE menu, UBYTE index) BANKED {
 }
 
 void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best,
-                 UBYTE leave_armed, UBYTE menu) BANKED {
+                 UBYTE leave_armed, UBYTE menu, UWORD day) BANKED {
     static const char * const items[PRISM_ITEM_COUNT] = {
         "RESUME", "CHECK", "NEXT STEP", "FILL NOTES", "RESTART", "LEVEL SELECT", "HOW TO PLAY"
     };
@@ -418,8 +437,10 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
     uint8_t i, count = pause_counts[menu], top = timed ? 8 : 3 + PRISM_ITEM_COUNT - count;
     char number[4];
     show_page(timed ? PAGE_TIMED_PAUSE : PAGE_PAUSE);
-    three_digits(level + 1, number);
+    three_digits(day ? day : level + 1u, number);
     if (timed) {
+        /* A daily run uses the timed page, headed with its day. */
+        if (day) label(2, 3, "DAILY  DAY", 12, 0);
         label(14, 3, number, 3, 2);
         clock_label(9, 5, elapsed, 0);
         clock_label(9, 6, best, 1);
@@ -433,32 +454,38 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
     if (leave_armed == PRISM_ARMED_RESTART) label(1, 17, "A AGAIN TO RESTART", 19, 3);
     else if (leave_armed == PRISM_NOTE_CLEAN) label(1, 17, "NO MISTAKES FOUND", 19, 3);
     else if (leave_armed) label(1, 17, "A AGAIN TO LEAVE", 19, 3);
-    else if (timed) label(1, 17, "LEVEL SELECT ENDS RUN", 19, 2);
+    else if (timed) label(1, 17, "LEAVING ENDS RUN", 19, 2);
     else if (prism_insane) label(1, 17, "LEAVING ENDS RUN", 19, 3);
     else label(1, 17, "A CHOOSE    B BACK", 19, 2);
     for (i = 0; i < count; ++i) label(2, top + i * 2, i == item ? ">" : " ", 1, 2);
 }
 
 void prism_win(UBYTE level, UBYTE total, UBYTE timed, UWORD elapsed,
-               UWORD best, UBYTE record) BANKED {
+               UWORD best, UBYTE record, UWORD day) BANKED {
     char number[4];
     show_page(timed ? PAGE_TIMED_WIN : PAGE_WIN);
     if (timed) {
-        label(2, 3, record ? "NEW BEST TIME" : "TIME ATTACK", 15, record ? 3 : 2);
+        label(2, 3, record ? "NEW BEST TIME" : day ? "DAILY PUZZLE" : "TIME ATTACK", 15, record ? 3 : 2);
         avatar(2, 5, prism_icons[prism_active_profile]);
         label(5, 5, prism_names[prism_active_profile], 6, 0);
-        three_digits(level + 1, number);
+        three_digits(day ? day : level + 1u, number);
+        if (day) label(12, 5, "DAY", 3, 2);
         label(15, 5, number, 3, 0);
         clock_label(9, 8, elapsed, 0);
         clock_label(9, 10, best, 1);
-        draw_number(9, 12, prism_run_score(level, elapsed), 5);
+        if (day) {
+            /* A daily clear shows the streak where Time Attack shows points. */
+            label(2, 12, "STREAK", 7, 2);
+            label(2, 13, "", 7, 0);
+            draw_number(9, 12, prism_daily_stat(PRISM_DAILY_STREAK), 5);
+        } else draw_number(9, 12, prism_run_score(level, elapsed), 5);
     } else {
         large_number(2, 12, level + 1, (level >> 5) + 1);
         completion_count(10, 12, total, 1);
         label(2, 14, "SCORE", 5, 0);
         draw_number(10, 14, prism_classic_score, 5);
     }
-    label(2, 16, level == 127 ? "A LEVEL SELECT" : "A NEXT LEVEL", 14, 2);
+    label(2, 16, day ? "A NEXT DAY" : level == 127 ? "A LEVEL SELECT" : "A NEXT LEVEL", 14, 2);
     label(2, 17, "B LEVEL SELECT", 14, 0);
 }
 

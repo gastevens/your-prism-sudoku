@@ -1,0 +1,18 @@
+{
+  "days": [
+    {
+      "day": 1,
+      "shipped_level": 9
+    },
+    {
+      "day": 2,
+      "shipped_level": 49
+    }
+  ],
+  "insane_opening_seconds": 360,
+  "keys": 270,
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "d29fac52d36ab433b5913255753264d14bdf33b9520d62038a23f1c3731bbbd7",
+  "days_checked": 999,
+  "result": "passed"
+}

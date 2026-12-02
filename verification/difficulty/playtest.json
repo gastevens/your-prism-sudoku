@@ -29,9 +29,9 @@
   "sane_classic_keeps_picker_rail_past_five_minutes": true,
   "prism_ski": {
     "90_submit_timings": {
-      "Block Run": 19,
-      "Minesweeper": 37,
-      "Prism Ski": 34
+      "Block Run": 29,
+      "Minesweeper": 31,
+      "Prism Ski": 30
     },
     "nine_box_opening_goal_m": 450,
     "meters_after_equal_input_frames": {
@@ -39,7 +39,7 @@
       "tuck": 19
     },
     "consecutive_readable_distance_frames": 100,
-    "steering_inputs_to_win": 5,
+    "steering_inputs_to_win": 7,
     "finish_distance_m": 450,
     "timed_sudoku_retained_player_entry_after_ski_win": true,
     "one_box_minesweeper_goal_after_ski": 5,
@@ -161,6 +161,6 @@
   ],
   "sane_partial_preserved_after_insane_win": true,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "88cee481fe544ea5c4e8b40e4bf0b6515373ad63927568a01c5a0aac192a41a1",
+  "sha256": "39559697c837c75b28fd42ecaee1563deac7d190c3ed034ef0f8aac08e0f4c57",
   "result": "passed"
 }

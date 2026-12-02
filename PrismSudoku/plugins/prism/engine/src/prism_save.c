@@ -33,6 +33,11 @@
 #define OLD_RECORD_SIZE 54u
 #define OLD_MARK 0xd2u
 #define OLD_TIMES 0x1ec0u
+/* The daily puzzle record: last day cleared, current and longest streak,
+   and the best Sane and Insane times. Two alternating copies. */
+#define DAILY_A 0x1da0u
+#define DAILY_MARK 0xb9u
+#define DAILY_SIZE 14u
 #define MIGRATE_A 0x1fe0u
 #define MIGRATE_B 0x1fe4u
 #define LAYOUT_SIGN 0x1fe8u
@@ -288,6 +293,8 @@ static void sign_layout(void) {
 static void clear_records(void) {
     PRISM_WRITE(PRISM_SRAM(BLOCKS_A), 0);
     PRISM_WRITE(PRISM_SRAM(BLOCKS_A + SECOND_COPY), 0);
+    PRISM_WRITE(PRISM_SRAM(DAILY_A), 0);
+    PRISM_WRITE(PRISM_SRAM(DAILY_A + SECOND_COPY), 0);
     PRISM_WRITE(PRISM_SRAM(JOURNAL), 0);
     PRISM_WRITE(PRISM_SRAM(INSANE_SIGN), 0);
     for (UBYTE i = 0; i < LEVEL_SLOTS; i++) PRISM_WRITE(level_record(i), 0);
@@ -681,6 +688,41 @@ UBYTE prism_submit_time(UBYTE level, UBYTE colors, UBYTE insane, UWORD seconds) 
         save_level(level);
         if (points > prism_high_score) prism_high_score = points;
     }
+    close_ram();
+    return improved;
+}
+
+/* Reads one daily value from the active profile. Opening its bank is
+   enough: a v3 bank never had this area in use. */
+UWORD prism_daily_stat(UBYTE which) BANKED {
+    UWORD value = 0;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    volatile UBYTE *rec = latest(PRISM_SRAM(DAILY_A), DAILY_SIZE, prism_active_profile, DAILY_MARK);
+    if (rec && which < PRISM_DAILY_STATS) value = read_word(rec + 2u + which * 2u);
+    close_ram();
+    return value;
+}
+
+/* A clear of the day after the last one cleared extends the streak. An
+   earlier day can be replayed for time, but never moves the streak. */
+UBYTE prism_daily_finish(UWORD day, UBYTE insane, UWORD seconds) BANKED {
+    UWORD stats[PRISM_DAILY_STATS];
+    UBYTE improved;
+    for (UBYTE i = 0; i < PRISM_DAILY_STATS; ++i) stats[i] = prism_daily_stat(i);
+    if (day > stats[PRISM_DAILY_LAST]) {
+        stats[PRISM_DAILY_STREAK] = day == stats[PRISM_DAILY_LAST] + 1u ? stats[PRISM_DAILY_STREAK] + 1u : 1u;
+        stats[PRISM_DAILY_LAST] = day;
+        if (stats[PRISM_DAILY_STREAK] > stats[PRISM_DAILY_LONGEST])
+            stats[PRISM_DAILY_LONGEST] = stats[PRISM_DAILY_STREAK];
+    }
+    insane = insane ? PRISM_DAILY_BEST_INSANE : PRISM_DAILY_BEST_SANE;
+    improved = seconds && (!stats[insane] || seconds < stats[insane]);
+    if (improved) stats[insane] = seconds;
+    for (UBYTE i = 0; i < PRISM_DAILY_STATS; ++i) write_word(scratch + 2u + i * 2u, stats[i]);
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    save_metadata(PRISM_SRAM(DAILY_A), DAILY_SIZE, prism_active_profile, DAILY_MARK);
     close_ram();
     return improved;
 }

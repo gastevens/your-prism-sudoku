@@ -62,6 +62,8 @@ When the cursor sits on a piece, or you're choosing one in the picker, every cop
 
 **Getting to a puzzle.** Press **Start**, pick one of four profiles (**Select** renames it or changes its icon), and you're in **Game Setup**. Choose your tiles, game, display and rules, then press **A** on **Solo Play**. In the library, **Left / Right** steps through puzzles, **Up / Down** jumps between books, **A** opens one, and **Start** jumps to a random puzzle you haven't cleared.
 
+**Daily puzzle.** Press **Up** from Dawn (or **Down** from Nova) for the daily page. Each of 999 days remixes one of the shipped puzzles by relabelling the pieces, swapping rows and bands and sometimes transposing, so it's a fresh grid with the same single solution and the same difficulty. Days cycle through the four books. **Left / Right** picks a day, **Start** jumps to the day after your last clear, and **A** starts a timed run. Clear days in order to build a streak. Each profile keeps its streak, its longest streak and a best daily time for Sane and for Insane.
+
 <img src="media/library.png" width="320" alt="The puzzle library on Book II, Tide, Medium. Puzzle 033 is unplayed and 0 of 128 are won."> <img src="media/notes.png" width="320" alt="A puzzle in Dawn after Fill notes. Every empty cell shows its candidates as square pips laid out like a phone keypad, and the cursor rests on a 5, so every 5 carries a white corner tab.">
 
 ## Sane and Insane

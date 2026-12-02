@@ -209,10 +209,17 @@ def emblem(page,x,y,book):
         p.polygon([(x-6,y+8),(x-10,y+3),(x-9,y-4),(x-5,y-2),(x-3,y-8),
                    (x+1,y-14),(x+2,y-5),(x+5,y-2),(x+8,y-5),(x+9,y+2),(x+6,y+8),(x,y+11)],fill=2)
         p.polygon([(x-3,y+7),(x-4,y+3),(x,y-4),(x+1,y+1),(x+4,y+3),(x+2,y+7),(x,y+8)],fill=3)
-    else:
+    elif book==3:
         page.star(x,y,13)
         for dx,dy in [(-8,-8),(8,-8),(-8,8),(8,8)]:
             p.line((x+dx,y+dy,x+dx//2,y+dy//2),fill=2)
+    else:
+        # The daily sun: a disc with eight short rays.
+        p.ellipse((x-6,y-6,x+6,y+6),fill=2,outline=3)
+        p.arc((x-6,y-6,x+6,y+6),200,290,fill=3)
+        for dx,dy in [(0,-1),(1,-1),(1,0),(1,1),(0,1),(-1,1),(-1,0),(-1,-1)]:
+            length=3 if dx and dy else 4
+            p.line((x+dx*9,y+dy*9,x+dx*(9+length),y+dy*(9+length)),fill=3)
 
 
 def profiles():
@@ -388,6 +395,23 @@ def submit():
 def link():
     page = Page('link')
     header(page, 'LINK MATCH')
+    return page
+
+
+def daily():
+    page=Page('library_daily'); header(page,'LEVEL SELECT'); p=page.pen
+    slot=7
+    for line in [((8,23),(145,23),(151,29),(151,73),(14,73),(8,67),(8,23)),
+                 ((11,27),(11,65),(16,70),(146,70))]: p.line(line,fill=1)
+    page.tint((8,18,151,79),slot)
+    page.text(18,29,'EVERY DAY',2)
+    page.text(17,41,'DAILY',3,2)
+    page.text(18,60,'REMIX',2)
+    emblem(page,121,48,4)
+    # Dynamic labels sit on rows 10, 12, 13, 14 and 16, as on the books.
+    page.text(9,80,'DAY',2)
+    page.text(9,120,'< > DAY      ^ v BOOK',2)
+    page.text(8,136,'SELECT GUIDE START NEXT',2)
     return page
 
 
@@ -588,7 +612,7 @@ if __name__=='__main__':
             'menus':[guide(),pause(),win(),insane_guide()],
             'profiles':[profiles(),editor(),setup(),block_records()],
             'trials':[timed_pause(),timed_win(),challenge_notice(),challenge_notice(True),block_end(),ski_notice()],
-            'confirm':[submit(),link()]}
+            'confirm':[submit(),link()],'daily':[daily()]}
     for bundle,pages in groups.items():
         write_art(pages,bundle)
         if options.preview:

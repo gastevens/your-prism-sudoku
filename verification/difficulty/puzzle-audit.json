@@ -114,6 +114,16 @@
         "sha256": "2204791faefaf59241bd69e9ba31872bcbe4eb5700c633079d1d5a02abae6afa",
         "puzzle_table_offset": 90770
       }
+    },
+    "daily_remix": {
+      "gbc": {
+        "sha256": "d29fac52d36ab433b5913255753264d14bdf33b9520d62038a23f1c3731bbbd7",
+        "puzzle_table_offset": 131134
+      },
+      "pocket": {
+        "sha256": "db14cf5bfd1efea57fc0b4c4d0bf58209431e8c51afe64ae6a8e877fa38f1667",
+        "puzzle_table_offset": 131134
+      }
     }
   }
 }

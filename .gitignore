@@ -58,3 +58,7 @@ verification/feel/*
 verification/save/*
 !verification/save/*.png
 !verification/save/*.json
+!verification/daily/
+verification/daily/*
+!verification/daily/*.png
+!verification/daily/*.json

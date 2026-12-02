@@ -41,6 +41,12 @@ static UBYTE link_role, solo_level, next_puzzle_delay;
 static UBYTE practice_game, practicing;
 static UBYTE glow, glow_cell, glow_units;
 #define GLOW_FRAMES 14u
+/* The daily page and its runs. A daily run is timed like Time Attack, on a
+   remix of the shipped puzzle in level, and keeps its own records. */
+static UBYTE daily;
+static UWORD day;
+#define DAYS 999u
+#define TIMED (prism_time_attack || daily)
 
 /* Solo Insane starts at full brightness. Only win-back rounds dim the board.
    Harder books get longer: Dawn 4:00, Tide 6:00, Ember 8:00, Nova 10:00. */
@@ -74,7 +80,7 @@ static UWORD frame_delta(void) {
 /* Time Attack counts every second of an attempt, including Insane
    challenges, so a run's time is the time it took to solve the puzzle. */
 static void add_elapsed(UWORD ticks) {
-    if (!prism_time_attack) return;
+    if (!TIMED) return;
     subsecond += (uint32_t)ticks * 4389ul;
     while (subsecond >= 262144ul) {
         subsecond -= 262144ul;
@@ -86,7 +92,7 @@ static UBYTE advance_board_clocks(void) {
     UWORD ticks = frame_delta();
     uint32_t fraction = (uint32_t)ticks * 4389ul;
     add_elapsed(ticks);
-    if (prism_time_attack && !seconds_left) prism_board_clock(elapsed);
+    if (TIMED && !seconds_left) prism_board_clock(elapsed);
     if (seconds_left) {
         dim_frames = ticks < dim_frames ? dim_frames - ticks : 0;
         countdown_fraction += fraction;
@@ -140,6 +146,10 @@ static UBYTE unnumbered_tiles(void) {
 static void library(void) {
     UBYTE unnumbered = unnumbered_tiles();
     screen = LIBRARY;
+    if (daily) {
+        prism_library_daily(day);
+        return;
+    }
     prism_library(level, prism_status[level] & PRISM_CLEARED,
                   !prism_insane && (prism_status[level] & PRISM_STARTED), prism_total,
                   unnumbered, prism_time_attack, prism_best(level, unnumbered, prism_insane));
@@ -148,7 +158,7 @@ static void library(void) {
 static void guide(UBYTE previous) {
     screen = GUIDE;
     guide_return = previous;
-    prism_guide(unnumbered_tiles(), prism_time_attack);
+    prism_guide(unnumbered_tiles(), TIMED);
 }
 
 static void draw_board(void) {
@@ -159,8 +169,8 @@ static void board(void) {
     screen = BOARD;
     glow = 0;
     prism_screens_leave();
-    prism_board_open(unnumbered_tiles(), prism_time_attack || seconds_left, prism_vision);
-    if (seconds_left || prism_time_attack) prism_board_clock(seconds_left ? seconds_left : elapsed);
+    prism_board_open(unnumbered_tiles(), TIMED || seconds_left, prism_vision);
+    if (seconds_left || TIMED) prism_board_clock(seconds_left ? seconds_left : elapsed);
     draw_board();
     clock_arm = 1;
 }
@@ -176,34 +186,38 @@ static void fresh_grid(void) {
 }
 
 static void play_level(void) {
+    /* A daily run replaces level with the day's shipped puzzle. */
+    prism_remix(daily ? prism_daily_seed(day) : 0);
+    if (daily) level = prism_daily_level(day);
     fresh_grid();
     elapsed = 0;
     subsecond = 0;
     challenge_clears = 0;
     start_countdown(prism_insane ? insane_opening() : 0, 0);
-    if (!prism_time_attack && !prism_insane) prism_restore(level, cells, &cursor, &choice);
-    prism_remember_level(level);
+    if (!TIMED && !prism_insane) prism_restore(level, cells, &cursor, &choice);
+    if (!daily) prism_remember_level(level);
     board();
 }
 
 static UWORD current_best(void) {
+    if (daily) return prism_daily_stat(prism_insane ? PRISM_DAILY_BEST_INSANE : PRISM_DAILY_BEST_SANE);
     return prism_best(level, unnumbered_tiles(), prism_insane);
 }
 
 /* Leaving an Insane attempt or a timed run discards it. */
 static UBYTE run_at_risk(void) {
-    return prism_insane || prism_time_attack;
+    return prism_insane || TIMED;
 }
 
 /* Check and Next step help in Sane Classic only, so records stay fair.
    Fill notes also helps in Insane Classic. Time Attack keeps four items. */
 static UBYTE pause_kind(void) {
-    return prism_time_attack ? PRISM_MENU_TIMED : prism_insane ? PRISM_MENU_INSANE : PRISM_MENU_SANE;
+    return TIMED ? PRISM_MENU_TIMED : prism_insane ? PRISM_MENU_INSANE : PRISM_MENU_SANE;
 }
 
 static void pause_menu(void) {
     screen = PAUSE;
-    prism_pause(level, pause_item, prism_time_attack, elapsed, current_best(), leave_armed, pause_kind());
+    prism_pause(level, pause_item, TIMED, elapsed, current_best(), leave_armed, pause_kind(), daily ? day : 0);
 }
 
 static void move_cursor(UBYTE dir) {
@@ -237,11 +251,12 @@ static void finish_puzzle(void) {
     screen = SOLVED;
     victory_ticks = 1;
     tone(1798, 0x83);
-    if (prism_time_attack) {
+    if (TIMED) {
         if (!elapsed) elapsed = 1;
-        record = prism_submit_time(level, unnumbered, prism_insane, elapsed);
+        record = daily ? prism_daily_finish(day, prism_insane, elapsed)
+                       : prism_submit_time(level, unnumbered, prism_insane, elapsed);
     } else prism_store(level, cells, givens, cursor, choice, 1);
-    prism_win(level, prism_total, prism_time_attack, elapsed, current_best(), record);
+    prism_win(level, prism_total, TIMED, elapsed, current_best(), record, daily ? day : 0);
 }
 
 /* The title input seeds this full-period xorshift. Advance on game updates,
@@ -283,7 +298,7 @@ static void undo(void) {
     --undo_count;
     cursor = undo_cell[undo_head];
     cells[cursor] = undo_value[undo_head];
-    if (!prism_time_attack) prism_store(level, cells, givens, cursor, choice, 0);
+    if (!TIMED) prism_store(level, cells, givens, cursor, choice, 0);
     tone(1518, 0x51);
     draw_board();
 }
@@ -354,7 +369,7 @@ static void place(void) {
         UBYTE i = 0;
         while (i < 81 && cells[i]) ++i;
         if (i == 81) { finish_puzzle(); return; }
-        if (!prism_time_attack) prism_store(level, cells, givens, cursor, choice, 0);
+        if (!TIMED) prism_store(level, cells, givens, cursor, choice, 0);
     }
     if (!prism_match_active) {
         UBYTE units = finished_units();
@@ -395,7 +410,7 @@ static void update_board(UBYTE dir) {
         else if (cells[cursor]) {
             if (!prism_match_active && !prism_insane) remember();
             cells[cursor] = 0;
-            if (!prism_match_active && !prism_time_attack && !prism_insane)
+            if (!prism_match_active && !TIMED && !prism_insane)
                 prism_store(level, cells, givens, cursor, choice, 0);
             tone(1518, 0x51);
         }
@@ -458,6 +473,9 @@ static void update_link_roles(UBYTE dir) {
 }
 
 static void start_link_board(void) {
+    /* Link races use the shipped puzzles in order. */
+    daily = 0;
+    prism_remix(0);
     level = 0;
     next_puzzle_delay = 0;
     fresh_grid();
@@ -539,6 +557,7 @@ static void update_link(UBYTE dir) {
 }
 
 static void open_profile(void) {
+    daily = 0;
     level = prism_select_profile(slot);
     focus_solo();
 }
@@ -662,8 +681,38 @@ static void random_level(void) {
     library();
 }
 
+/* The daily page opens on the day after the last one cleared. */
+static void open_daily(void) {
+    UWORD last = prism_daily_stat(PRISM_DAILY_LAST);
+    daily = 1;
+    day = last < DAYS ? last + 1u : DAYS;
+    library();
+}
+
+static void update_daily(UBYTE dir) {
+    if (INPUT_START_PRESSED) {
+        tone(1750, 0x41);
+        open_daily();
+    } else if (INPUT_A_PRESSED) play_level();
+    else if (INPUT_SELECT_PRESSED) guide(LIBRARY);
+    else if (INPUT_B_PRESSED) focus_solo();
+    else if (dir & (J_UP | J_DOWN)) {
+        /* The daily page sits between Nova and Dawn. */
+        daily = 0;
+        prism_remix(0);
+        level = dir & J_UP ? 96u : 0;
+        library();
+    } else if (dir) {
+        if (dir & J_LEFT) day = day > 1u ? day - 1u : DAYS;
+        else day = day < DAYS ? day + 1u : 1u;
+        library();
+    }
+}
+
 static void update_library(UBYTE dir) {
-    if (INPUT_START_PRESSED) random_level();
+    if (daily) update_daily(dir);
+    else if ((dir & J_UP && level < 32u) || (dir & J_DOWN && level >= 96u)) open_daily();
+    else if (INPUT_START_PRESSED) random_level();
     else if (INPUT_A_PRESSED) play_level();
     else if (INPUT_SELECT_PRESSED) guide(LIBRARY);
     else if (INPUT_B_PRESSED) focus_solo();
@@ -683,7 +732,7 @@ static void restart_level(void) {
     subsecond = 0;
     challenge_clears = 0;
     start_countdown(prism_insane ? insane_opening() : 0, 0);
-    if (!prism_time_attack && !prism_insane) prism_store(level, cells, givens, cursor, choice, 0);
+    if (!TIMED && !prism_insane) prism_store(level, cells, givens, cursor, choice, 0);
     tone(1518, 0x51);
     board();
 }
@@ -936,7 +985,7 @@ void prism_update(void) BANKED {
                before any button that could erase, undo or add a note. */
             if (glow && ((joy_pressed & (J_A | J_B | J_SELECT)) || glow == 1u)) end_glow();
             else if (glow) --glow;
-            if ((prism_time_attack || seconds_left) && advance_board_clocks())
+            if ((TIMED || seconds_left) && advance_board_clocks())
                 check_grid(PRISM_TIMEOUT);
             else update_board(dir);
             break;
@@ -998,7 +1047,8 @@ void prism_update(void) BANKED {
             if (victory_ticks == 18) { tone(1949, 0x84); victory_ticks = 0; }
             if (INPUT_B_PRESSED) library();
             else if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
-                if (level == 127) library();
+                if (daily) { day = day % DAYS + 1u; play_level(); }
+                else if (level == 127) library();
                 else { level++; play_level(); }
             }
             break;

@@ -74,6 +74,9 @@ int interrupt_after(int writes, int action) {
             case 10: prism_record_challenge_win(2); break;
             case 11: prism_store(73, cells, givens, 4, 9, 1); break;
             case 12: prism_delete_profile(0); break;
+#ifndef PRISM_V3
+            case 13: prism_daily_finish(5, 0, 250); break;
+#endif
             default: assert(0);
         }
     }
@@ -108,8 +111,10 @@ def build(path, source, name, defines=()):
     api = ct.CDLL(str(lib))
     for fname, kind in (("prism_best", Word), ("prism_run_score", Word),
                         ("prism_save_init", Byte), ("prism_select_profile", Byte),
-                        ("prism_submit_time", Byte), ("prism_delete_profile", Byte)):
-        getattr(api, fname).restype = kind
+                        ("prism_submit_time", Byte), ("prism_delete_profile", Byte),
+                        ("prism_daily_stat", Word), ("prism_daily_finish", Byte)):
+        if hasattr(api, fname):
+            getattr(api, fname).restype = kind
     return api
 
 
@@ -598,6 +603,48 @@ class SaveTest(unittest.TestCase):
             cells = list(ANSWERS[level])
             cells[LEVELS[level].index(0)] = 0
             self.assertEqual(self.contents(level, LEVELS[level])[0], bytes(cells))
+
+    def daily(self):
+        return [self.api.prism_daily_stat(i) for i in range(5)]
+
+    def test_daily_streaks_and_bests(self):
+        self.api.prism_save_init()
+        self.assertEqual(self.daily(), [0, 0, 0, 0, 0])
+        self.assertEqual(self.api.prism_daily_finish(1, 0, 300), 1)
+        self.assertEqual(self.api.prism_daily_finish(2, 0, 320), 0)
+        self.assertEqual(self.api.prism_daily_finish(3, 1, 500), 1)
+        self.assertEqual(self.daily(), [3, 3, 3, 300, 500])
+        # Replaying an earlier day can improve a time but never the streak.
+        self.assertEqual(self.api.prism_daily_finish(2, 0, 200), 1)
+        self.assertEqual(self.api.prism_daily_finish(3, 0, 250), 0)
+        self.assertEqual(self.daily(), [3, 3, 3, 200, 500])
+        # A gap starts a new streak; the longest one is kept.
+        self.api.prism_daily_finish(5, 1, 600)
+        self.api.prism_daily_finish(6, 1, 450)
+        self.assertEqual(self.daily(), [6, 2, 3, 200, 450])
+        # Each profile keeps its own daily record across boots.
+        self.api.prism_set_identity(1, b"NORTH", 1)
+        self.api.prism_select_profile(1)
+        self.assertEqual(self.daily(), [0, 0, 0, 0, 0])
+        self.api.prism_daily_finish(9, 0, 99)
+        self.api.prism_save_init()
+        self.assertEqual(self.daily(), [9, 1, 1, 99, 0])
+        self.api.prism_select_profile(0)
+        self.assertEqual(self.daily(), [6, 2, 3, 200, 450])
+        # Deleting a profile clears its daily record.
+        self.api.prism_delete_profile(1)
+        self.api.prism_set_identity(1, b"SOUTH", 2)
+        self.api.prism_select_profile(1)
+        self.assertEqual(self.daily(), [0, 0, 0, 0, 0])
+
+    def test_torn_daily_clear(self):
+        self.api.prism_save_init()
+        self.api.prism_daily_finish(4, 0, 300)
+        before = self.daily()
+        self.assertEqual(before, [4, 1, 1, 300, 0])
+        def check(_):
+            self.assertIn(self.daily(), (before, [5, 2, 2, 250, 0]))
+        self.assertGreater(self.cut_at_every_byte(13, check), 5)
 
 
 if __name__ == "__main__":

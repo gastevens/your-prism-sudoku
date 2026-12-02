@@ -39,4 +39,10 @@ void prism_store(UBYTE level, const UBYTE *cells, const UBYTE *givens, UBYTE cur
 UWORD prism_best(UBYTE level, UBYTE colors, UBYTE insane) BANKED;
 UBYTE prism_submit_time(UBYTE level, UBYTE colors, UBYTE insane, UWORD seconds) BANKED;
 UWORD prism_run_score(UBYTE level, UWORD seconds) BANKED;
+/* Daily puzzle records for the active profile. */
+enum { PRISM_DAILY_LAST, PRISM_DAILY_STREAK, PRISM_DAILY_LONGEST,
+       PRISM_DAILY_BEST_SANE, PRISM_DAILY_BEST_INSANE, PRISM_DAILY_STATS };
+UWORD prism_daily_stat(UBYTE which) BANKED;
+/* Records a cleared day and returns 1 for a new best time. */
+UBYTE prism_daily_finish(UWORD day, UBYTE insane, UWORD seconds) BANKED;
 #endif
