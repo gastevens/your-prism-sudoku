@@ -84,6 +84,6 @@ The [review fixes playtest](../verification/review/playtest.json) checks the Sel
 
 The [polish playtest](../verification/polish/playtest.json) checks the Insane clock shown for each book, practice rounds won and lost from Records without changing them, **Next step** against a Python copy of its search, and **Check** finding a wrong piece placed elsewhere on the board.
 
-The [board feel playtest](../verification/feel/playtest.json) checks the corner tabs on every copy of the piece under the cursor and in the picker, the row and column arrows, **Fill notes** against the candidates computed in Python on both pause menus, the 3×3 note pips, and the glow on a finished row and its fade.
+The [board feel playtest](../verification/feel/playtest.json) checks the corner tabs on every copy of the piece under the cursor and in the picker, the row and column arrows, **Fill notes** against the candidates computed in Python on both pause menus, the 3×3 note pips, the glow on a finished row and its fade, and a note added to a just-erased cell while its row still glows.
 
 In a [nine-line first run](../verification/difficulty/nine-line-clear.png), a double took the total from seven lines to nine and sent the player back to Sudoku. The [Pocket playtest](../verification/difficulty/pocket.json) covers both difficulties, all three Insane challenges, countdowns and profile records using the native `.pocket` image in a Pocket-aware SameBoy emulator.

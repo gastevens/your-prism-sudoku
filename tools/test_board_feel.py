@@ -139,6 +139,36 @@ def glow(p, board):
     return row
 
 
+def erase_during_glow(p, board):
+    # Erase the finishing piece and pencil a note in its cell while the row
+    # still glows. The note must survive the glow ending.
+    answer = list(unique_solution(board))
+    row = next(r for r in range(9) if sum(1 for k in range(9) if not board[r * 9 + k]) >= 2)
+    blanks = [row * 9 + k for k in range(9) if not board[row * 9 + k]]
+    grid = board.copy()
+    for cell in blanks:
+        p.move(cell)
+        p.press("a")
+        Console.select_digit(p, answer[cell])
+        if cell != blanks[-1]:
+            p.press("a")
+            grid[cell] = answer[cell]
+    # Placing the piece lights the row; B lands about six frames later.
+    p.gb.button("a", 3)
+    p.gb.tick(6, True)
+    p.gb.button("b", 3)
+    p.gb.tick(4, True)
+    for button in ("a", "select", "b"):
+        p.press(button)
+    p.wait(30)
+    expect_grid(p, grid)
+    # The cursor frame covers corner pips, so step off the cell first.
+    p.move(next(i for i in range(81) if board[i]))
+    notes = read_notes(p, blanks[-1])
+    require(len(notes) == 1, f"Cell {blanks[-1]} shows notes {sorted(notes)} after the glow ended")
+    p.picture("note-after-glow")
+
+
 def exercise(p):
     board = shipped_boards()[0]
     p.menu("start")
@@ -147,7 +177,7 @@ def exercise(p):
     p.menu("start")
     p.open_level(board)
     markers(p, board)
-    clean = p.checkpoint()
+    clean, clean_cursor = p.checkpoint(), p.cursor
     # Sane Classic: Resume, Check, Next step, Fill notes on rows 3, 5, 7, 9.
     fill_notes(p, board, 3, 3)
     p.menu("start")
@@ -159,6 +189,9 @@ def exercise(p):
     # The picker previews pieces only on cells without notes.
     p.restore_checkpoint(clean)
     row = glow(p, board)
+    p.restore_checkpoint(clean)
+    p.cursor = clean_cursor
+    erase_during_glow(p, board)
 
     # Insane Classic: Resume, Fill notes, Restart, Level select, How to play.
     p.restore_checkpoint(setup)

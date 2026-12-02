@@ -932,7 +932,10 @@ void prism_update(void) BANKED {
             update_link(dir); break;
         case LIBRARY: update_library(dir); break;
         case BOARD:
-            if (glow && !--glow) prism_board_glow(cells, glow_cell, glow_units, 0);
+            /* The glow assumes its units hold only placed pieces, so it ends
+               before any button that could erase, undo or add a note. */
+            if (glow && ((joy_pressed & (J_A | J_B | J_SELECT)) || glow == 1u)) end_glow();
+            else if (glow) --glow;
             if ((prism_time_attack || seconds_left) && advance_board_clocks())
                 check_grid(PRISM_TIMEOUT);
             else update_board(dir);
