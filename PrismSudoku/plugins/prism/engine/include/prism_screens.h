@@ -4,7 +4,7 @@
 #include <gbdk/platform.h>
 
 /* Shown on Game Setup. Bump it with each release. */
-#define PRISM_VERSION "V3.1"
+#define PRISM_VERSION "V3.2"
 
 void prism_title(void) BANKED;
 void prism_profiles(UBYTE slot) BANKED;
@@ -21,7 +21,8 @@ void prism_link_result(UBYTE mine, UWORD my_score, UBYTE theirs, UWORD their_sco
 enum { PRISM_PRACTICE_NONE, PRISM_PRACTICE_WON, PRISM_PRACTICE_LOST };
 void prism_block_records(UBYTE practice_game, UBYTE result) BANKED;
 enum { PRISM_GRID_ERROR, PRISM_TIMEOUT };
-enum { PRISM_CHALLENGE_MINES, PRISM_CHALLENGE_BLOCKS, PRISM_CHALLENGE_SKI, PRISM_CHALLENGE_COUNT };
+enum { PRISM_CHALLENGE_MINES, PRISM_CHALLENGE_BLOCKS, PRISM_CHALLENGE_SKI,
+       PRISM_CHALLENGE_CELLS, PRISM_CHALLENGE_MAHJONG, PRISM_CHALLENGE_COUNT };
 void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE unready_boxes) BANKED;
 void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED;
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,

@@ -89,6 +89,13 @@ static const UWORD mark_colors[2][4] = {
     { RGB(0, 0, 0), RGB(6, 6, 6), RGB(31, 31, 31), RGB(31, 31, 31) },
 };
 static UBYTE marks_installed;
+
+void prism_marks_install(void) BANKED {
+    if (!marks_installed) {
+        CRITICAL { add_VBL(prism_marks_vbl); }
+        marks_installed = 1;
+    }
+}
 /* What the markers last showed. Re-placing them scans all 81 cells, so it
    only happens when the cursor, the piece in focus or a cell changes; the
    link race redraws on every frame of its box and blast animations. */
@@ -100,10 +107,7 @@ static void open_marks(UBYTE gray) {
     VBK_REG = 0;
     memcpy(&SprPalette[MARK_PALETTE], mark_colors[gray], sizeof(mark_colors[0]));
     set_sprite_palette(MARK_PALETTE, 1, mark_colors[gray]);
-    if (!marks_installed) {
-        CRITICAL { add_VBL(prism_marks_vbl); }
-        marks_installed = 1;
-    }
+    prism_marks_install();
 }
 
 /* Park one marker in both shadow buffers. Y 0 keeps the slot hidden. */
@@ -121,6 +125,7 @@ static void place_marks(const UINT8 *cells, UINT8 cursor, UINT8 digit) {
     for (UBYTE i = 0; digit && i < 81u && slot < PRISM_MARK_FIRST + PRISM_MARK_COUNT; ++i)
         if (cells[i] == digit) park_mark(slot++, (i % 9u) * 16u + 8u, (i / 9u) * 16u + 16u);
     while (slot < PRISM_MARK_FIRST + PRISM_MARK_COUNT) park_mark(slot++, 0, 0);
+    prism_marks_tiles = 0;
     prism_marks_on = 1;
     marked_cursor = cursor;
     marked_digit = digit;
@@ -220,6 +225,16 @@ void prism_board_open(UBYTE colors_only, UBYTE timed, UBYTE vision) BANKED {
     board.elapsed = 0;
     if (timed) memcpy(board.clock_map, clock_rail, sizeof(board.clock_map));
     board.fresh = 1;
+}
+
+/* The nine given pieces as the open board shows them, without dividers,
+   for minigames that borrow the player's pieces. Call it straight after
+   prism_board_open: 36 tile ids, then one palette per piece. */
+void prism_board_piece_faces(UBYTE *ids, UBYTE *palettes) BANKED {
+    for (UBYTE digit = 1; digit <= 9u; ++digit) {
+        memcpy(ids + 4u * (digit - 1u), board.active_faces[digit][0], 4);
+        palettes[digit - 1u] = digit_palette[digit];
+    }
 }
 
 void prism_board_shade(UBYTE shade) BANKED {

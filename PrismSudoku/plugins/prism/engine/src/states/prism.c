@@ -8,6 +8,8 @@
 #include "prism_match.h"
 #include "prism_mines.h"
 #include "prism_ski.h"
+#include "prism_cells.h"
+#include "prism_mahjong.h"
 #include "prism_pack.h"
 #include "prism_render.h"
 #include "prism_screens.h"
@@ -289,7 +291,7 @@ static void check_grid(UBYTE reason) {
         finish_puzzle();
         return;
     }
-    /* Each game receives 21,845 of the 65,535 nonzero states. The
+    /* Each game receives 13,107 of the 65,535 nonzero states. The
        notice and the course use this draw even if the player waits. */
     challenge_seed = challenge_rng;
     challenge_kind = challenge_seed % PRISM_CHALLENGE_COUNT;
@@ -922,6 +924,13 @@ static void open_challenge(void) {
         case PRISM_CHALLENGE_SKI:
             prism_ski_open(prism_ski_goal(challenge_boxes, challenge_clears), prism_vision, challenge_seed);
             break;
+        case PRISM_CHALLENGE_CELLS:
+            prism_cells_open(prism_cell_goal(challenge_boxes, challenge_clears), prism_vision, challenge_seed);
+            break;
+        case PRISM_CHALLENGE_MAHJONG:
+            prism_mahjong_open(prism_pair_goal(challenge_boxes, challenge_clears), unnumbered_tiles(),
+                               prism_vision, challenge_seed);
+            break;
     }
     screen = CHALLENGE_GAME;
     clock_arm = 1;
@@ -933,7 +942,7 @@ static void records(UBYTE result) {
 }
 
 /* A practice round asks what three unfinished boxes would on a first try:
-   three lines, nine safe squares or 150 meters. */
+   three lines, nine safe squares, 150 meters, nine cards home or six pairs. */
 static void start_practice(void) {
     practicing = 1;
     challenge_kind = practice_game;
@@ -1038,6 +1047,16 @@ void prism_update(void) BANKED {
                 goal_met = result == PRISM_MINES_GOAL_MET;
                 cleared = result == PRISM_MINES_CLEARED;
                 lost = result == PRISM_MINES_LOST;
+            } else if (challenge_kind == PRISM_CHALLENGE_CELLS) {
+                UBYTE result = prism_cells_tick(joy_pressed, dir, ticks);
+                goal_met = result == PRISM_CELLS_GOAL_MET;
+                cleared = result == PRISM_CELLS_CLEARED;
+                lost = result == PRISM_CELLS_LOST;
+            } else if (challenge_kind == PRISM_CHALLENGE_MAHJONG) {
+                UBYTE result = prism_mahjong_tick(joy_pressed, dir, ticks);
+                goal_met = result == PRISM_MAHJONG_GOAL_MET;
+                cleared = result == PRISM_MAHJONG_CLEARED;
+                lost = result == PRISM_MAHJONG_LOST;
             } else {
                 UBYTE result = prism_ski_tick(joy, joy_pressed, dir, ticks);
                 goal_met = result == PRISM_SKI_GOAL_MET;

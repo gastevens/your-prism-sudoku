@@ -9,6 +9,8 @@
       "include/prism_render.h", "include/prism_blocks.h", "src/prism_blocks.c",
       "include/prism_mines.h", "src/prism_mines.c",
       "include/prism_ski.h", "src/prism_ski.c",
+      "include/prism_cells.h", "src/prism_cells.c",
+      "include/prism_mahjong.h", "src/prism_mahjong.c",
       "include/prism_link.h", "src/prism_link.c",
       "include/prism_match.h", "src/prism_match.c",
       "include/prism_effects.h", "src/prism_effects.c",
@@ -17,6 +19,7 @@
       "src/prism_screens.c", "src/prism_art_title.c", "src/prism_art_books_a.c",
       "src/prism_art_books_b.c", "src/prism_art_menus.c",
       "src/prism_art_profiles.c", "src/prism_art_trials.c", "src/prism_art_confirm.c",
+      "src/prism_art_cards.c",
       "include/prism_save.h", "src/prism_save.c",
       "include/prism_transition.h", "src/prism_transition.c",
       "include/prism_pack.h", "src/prism_pack.c", "src/prism_levels.h"

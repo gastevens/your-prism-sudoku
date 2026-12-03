@@ -45,7 +45,7 @@ GLYPHS = {
     '/':(1,2,2,4,8,8,16), '-':(0,0,0,31,0,0,0),
     '.':(0,0,0,0,0,0,4), ',':(0,0,0,0,0,4,8), ':':(0,4,0,0,4,0,0), ' ': (0,)*7,
     '<':(0,2,4,8,4,2,0), '>':(0,8,4,2,4,8,0),
-    '^':(4,14,21,4,4,0,0), 'v':(0,0,4,4,21,14,4),
+    '^':(4,14,21,4,4,0,0), 'v':(0,0,4,4,21,14,4), '+':(0,4,4,31,4,4,0),
 }
 # The Starter book (index 4) is shelved before Dawn.
 BOOKS = ('DAWN', 'TIDE', 'EMBER', 'NOVA', 'STARTER')
@@ -343,17 +343,50 @@ def challenge_notice(mines=False):
     return page
 
 
+def cells_notice():
+    page = Page('cells_notice')
+    header(page, 'FREE CELL')
+    page.text(8, 41, 'BOXES TO FIX X3', 3)
+    page.text(8, 57, 'PRIOR CLEARS X2', 3)
+    page.pen.line((8, 83, 151, 83), fill=1)
+    page.text(8, 88, 'BUILD DOWN, RED/BLACK.', 3)
+    page.text(8, 99, 'A TAKE, A PLACE  B HOME', 3)
+    page.tint((8, 99, 13, 106), 2)
+    page.tint((56, 99, 61, 106), 2)
+    page.tint((104, 99, 109, 106), 2)
+    page.text(8, 110, '4 CELLS HOLD ONE CARD.', 3)
+    page.text(8, 121, 'CLOCK 1:00 + 0:06 A CARD', 2)
+    page.text(8, 134, 'A START FREE CELL', 3)
+    return page
+
+
+def mahjong_notice():
+    page = Page('mahjong_notice')
+    header(page, 'MAHJONG')
+    page.text(8, 41, 'BOXES TO FIX X2', 3)
+    page.text(8, 57, 'PRIOR CLEARS', 3)
+    page.pen.line((8, 83, 151, 83), fill=1)
+    page.text(8, 88, 'MATCH TWO FREE TILES.', 3)
+    page.text(8, 99, 'FREE: NOTHING ON TOP,', 3)
+    page.text(8, 110, 'AN OPEN LEFT OR RIGHT.', 3)
+    page.text(8, 121, 'CLOCK 0:30 + 0:08 A PAIR', 2)
+    page.text(8, 134, 'A START MAHJONG', 3)
+    return page
+
+
 def ski_notice():
     page = Page('ski_notice')
     header(page, 'PRISM SKI')
     page.text(8, 41, 'BOXES TO FIX X50', 3)
     page.text(8, 57, 'PRIOR CLEARS X25', 3)
-    page.pen.line((8, 83, 151, 83), fill=1)
-    page.text(8, 88, '< / >   STEER', 3)
-    page.text(8, 99, 'DOWN    TUCK FOR SPEED', 3)
-    page.tint((8, 88, 39, 106), 2)
-    page.text(8, 110, 'SKI PAST THE TREES.', 3)
-    page.text(8, 121, 'MAX GOAL 600 METERS', 2)
+    page.pen.line((8, 73, 151, 73), fill=1)
+    page.text(8, 77, '< / >   STEER', 3)
+    page.text(8, 86, 'DOWN    TUCK FOR SPEED', 3)
+    page.text(8, 95, 'A       HOP OVER TREES', 3)
+    page.text(8, 104, 'RAMP    ARROWS DO TRICKS', 3)
+    page.tint((8, 77, 39, 111), 2)
+    page.text(8, 115, 'GATES, TRICKS ADD METERS', 3)
+    page.text(8, 124, 'MAX GOAL 600 METERS', 2)
     page.text(8, 134, 'A START SKIING', 3)
     return page
 
@@ -630,7 +663,7 @@ if __name__=='__main__':
             'menus':[guide(),pause(),win(),insane_guide()],
             'profiles':[profiles(),editor(),setup(),block_records()],
             'trials':[timed_pause(),timed_win(),challenge_notice(),challenge_notice(True),block_end(),ski_notice()],
-            'confirm':[submit(),link()],'daily':[daily()],'starter':[library(4)]}
+            'confirm':[submit(),link()],'cards':[cells_notice(),mahjong_notice()],'daily':[daily()],'starter':[library(4)]}
     for bundle,pages in groups.items():
         write_art(pages,bundle)
         if options.preview:
