@@ -61,7 +61,8 @@ h1, h2, h3, p { margin: 0; }
 .nameplate .ink-m { color: var(--m); }
 .nameplate .ink-y { color: #f6c900; }
 .flag-links { display: flex; gap: 18px; }
-.flag-links a { text-decoration: none; border-bottom: 2px solid transparent; }
+.flag-links a { text-decoration: none; border-bottom: 2px solid transparent; white-space: nowrap; }
+.flag-links .short { display: none; }
 .flag-links a:hover { background: none; border-bottom-color: var(--m); }
 
 .colorbar { display: flex; height: 8px; }
@@ -201,6 +202,9 @@ kbd {
 @media (max-width: 700px) {
   .page { max-width: 560px; padding-inline: 14px; }
   .flag-links .wide { display: none; }
+  .flag-links { gap: 2px 12px; flex-wrap: wrap; justify-content: flex-end; }
+  .flag-links .long { display: none; }
+  .flag-links .short { display: inline; }
   .headline { grid-template-columns: 1fr; padding: 14px 0 12px; }
   .byline { grid-column: 1; grid-row: auto; text-align: left; }
   .deck { font-size: 1rem; }
