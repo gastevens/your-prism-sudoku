@@ -163,7 +163,7 @@ def practice(p):
     p.press("a", 0)
     require(wait_for(p, 1, 0, "PRISM SKI", 120), "Practice did not open Prism Ski")
     require(wait_for(p, 1, 16, "<> STEER", 200), "Practice ski never left READY")
-    goal = next(t for t in range(20, 400) if has_label(p, 1, 1, f"000/{t:03}M"))
+    goal = next(t for t in range(20, 400) if has_label(p, 4, 1, f"/{t:03}M"))
     ski_course(p, goal)
     require(wait_for(p, 10, 15, "CLEARED", 400), "A finished practice run did not report CLEARED")
     p.label(1, 16, "< PRISM SKI >")

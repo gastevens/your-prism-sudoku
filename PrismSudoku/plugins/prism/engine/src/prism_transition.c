@@ -17,6 +17,7 @@ static UBYTE covered;
 
 void prism_cover(void) BANKED {
     prism_marks_on = 0;
+    prism_marks_tiles = 0;
     vsync();
     set_bkg_palette(0, 8, cover_palettes);
     covered = 1;

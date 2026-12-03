@@ -91,7 +91,7 @@ def pick_challenge(p, kind, timeout_frames=0):
             submit(p)
         if has_label(p, 1, 9, kind):
             return
-        labels = ("LINE GOAL", "SAFE GOAL", "METER GOAL")
+        labels = ("LINE GOAL", "SAFE GOAL", "METER GOAL", "CARD GOAL", "PAIR GOAL")
         require(any(has_label(p, 1, 9, label) for label in labels if label != kind),
                 "Challenge notice has an unknown goal")
     raise AssertionError(f"Did not reach {kind} through 64 different input timings")
@@ -467,7 +467,8 @@ def sample_challenges(p):
     # Vary only the frame of the same Select press. Observe the unmodified
     # release ROM's actual notice each time, then restore the playing board.
     before = p.checkpoint()
-    labels = {"LINE GOAL": "Block Run", "SAFE GOAL": "Minesweeper", "METER GOAL": "Prism Ski"}
+    labels = {"LINE GOAL": "Block Run", "SAFE GOAL": "Minesweeper", "METER GOAL": "Prism Ski",
+              "CARD GOAL": "Free Cell", "PAIR GOAL": "Mahjong"}
     counts = {name: 0 for name in labels.values()}
     for delay in range(90):
         p.restore_checkpoint(before)
@@ -535,31 +536,87 @@ def upcoming_trees(p, top):
     return occupied
 
 
+# Course tiles: pines, slalom flags and ramps, each four tiles aligned to
+# the grid and then six tiles four pixels lower (see tools/make_ski_art.py).
+SKI_OBJECTS = range(8, 38)
+SKI_RIDER_SLOT = 29
+SKI_SKIER_SLOTS = range(33, 39, 2)
+
+
+def ski_obstacles(p):
+    """Top pixel rows of the pines, flags and ramps below the skier, per lane."""
+    tiles = p.gb.tilemap_background
+    tops = [[] for _ in range(7)]
+    for lane in range(7):
+        for row in range(3, 16):
+            tile = tiles[3 + 2 * lane, row] % 256
+            if tile in SKI_OBJECTS and (tile - 8) % 10 in (0, 4):
+                tops[lane].append(row * 8 + (4 if (tile - 8) % 10 == 4 else 0))
+    return tops
+
+
+def ski_sprites(p):
+    rider = p.gb.get_sprite(SKI_RIDER_SLOT)
+    skiers = []
+    for slot in SKI_SKIER_SLOTS:
+        sprite = p.gb.get_sprite(slot)
+        if sprite.on_screen:
+            skiers.append((sprite.x - 24, sprite.y))
+    return (rider.x - 24) // 16, skiers
+
+
 def ski_course(p, goal):
-    lane = 3
-    crossing = 28
+    """Steer clear of pines, flags, ramps and other skiers until FINISH.
+
+    Rows are judged when their top reaches the skier's top at y=40. Other
+    skiers are sprites; any overlap on the ground is a crash.
+    """
     steering = 0
-    while crossing <= goal:
-        distance = ski_distance(p)
-        for _ in range(100):
-            if distance >= crossing - 18:
-                break
-            p.hold(("down",), 4)
-            distance = ski_distance(p)
-        top = 40 + (crossing - distance + distance % 2) * 2
-        occupied = upcoming_trees(p, top)
-        if lane in occupied:
-            destination = min((n for n in range(7) if n not in occupied), key=lambda n: abs(n-lane))
-            for _ in range(abs(destination-lane)):
-                p.press("right" if destination > lane else "left", 4)
-                steering += 1
-            lane = destination
-        crossing += 28
-    for _ in range(100):
-        p.hold(("down",), 5)
+    held = None
+    for frame in range(6000):
         if has_label(p, 1, 16, "FINISH"):
             break
-        require(not has_label(p, 1, 16, "CRASH"), "Skier hit a tree despite following a clear lane")
+        require(not has_label(p, 1, 16, "CRASH"), "Skier crashed despite steering clear")
+        lane, skiers = ski_sprites(p)
+        tops = ski_obstacles(p)
+
+        def threat(l, reach):
+            return any(40 < top <= 40 + reach for top in tops[l])
+
+        def crowded(l, below):
+            return any(abs(x - 16 * l) < 15 and -15 < y - 40 < below for x, y in skiers)
+
+        safe = [l for l in range(7) if not threat(l, 40) and not crowded(l, 40)]
+        target = lane
+        if lane not in safe:
+            for l in sorted(safe, key=lambda l: abs(l - lane)):
+                step = 1 if l > lane else -1
+                path = range(lane + step, l + step, step)
+                if all(not threat(n, 6) and not crowded(n, 16) for n in path):
+                    target = l
+                    break
+        keys = []
+        if target != lane:
+            keys.append("right" if target > lane else "left")
+        elif threat(lane, 4) or crowded(lane, 14):
+            keys.append("a")
+        elif not threat(lane, 64) and not crowded(lane, 72):
+            keys.append("down")
+        # Each new direction press steps one lane; release between steps.
+        if keys and keys == held and keys[0] in ("left", "right"):
+            keys = []
+        if keys != held:
+            for key in held or ():
+                p.gb.button_release(key)
+            for key in keys:
+                p.gb.button_press(key)
+                if key in ("left", "right"):
+                    steering += 1
+            held = keys
+        p.gb.tick(1, True)
+    for key in held or ():
+        p.gb.button_release(key)
+    p.gb.tick(1, True)
     p.label(1, 16, "FINISH")
     p.label(1, 1, f"{goal:03}/{goal:03}M")
     require(steering, "Course finished without exercising steering")

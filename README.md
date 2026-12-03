@@ -1,6 +1,6 @@
 # Prism Sudoku
 
-**Sudoku in stained glass for the Game Boy Color, where one wrong answer on Insane sends you skiing, sweeping mines or stacking blocks to earn your grid back.**
+**Sudoku in stained glass for the Game Boy Color, where one wrong answer on Insane sends you skiing, sweeping mines, stacking blocks, dealing cards or matching tiles to earn your grid back.**
 
 **[Play in your browser](https://gastevens.github.io/your-prism-sudoku/)** · [Game Boy Color ROM (.gbc)](PrismSudoku/build/Prism-Sudoku-v3.gbc?raw=true) · [Analogue Pocket (.pocket)](PrismSudoku/build/Prism-Sudoku-v3.pocket?raw=true)
 
@@ -28,7 +28,7 @@ Pick how you play each one:
 - **Daily.** A fresh remix of a shipped puzzle every day, with streaks and best times. [More below](#how-to-play)
 - **Link Time Attack.** Two handhelds, one cable, five minutes, and bombs. [More below](#link-time-attack).
 
-Around the puzzles: four profiles with their own names, icons and records, five displays including three color-vision presets and a grayscale set, pencil notes with a one-press fill, undo, and three minigames.
+Around the puzzles: four profiles with their own names, icons and records, five displays including three color-vision presets and a grayscale set, pencil notes with a one-press fill, undo, and five minigames.
 
 <img src="media/gameplay/insane-block-run.gif" width="320" alt="Insane. One wrong box sets a one-line Block Run goal. The opening drop clears it for 105 points and the Sudoku comes back."> <img src="media/gameplay/insane-countdown.gif" width="320" alt="Insane. The lights dip as the clock runs down. It expires with one box still wrong and Block Run asks for two lines.">
 
@@ -62,7 +62,7 @@ In the browser: arrow keys, **Z** for A, **X** for B, **Enter** for Start, **Shi
 
 When the cursor sits on a piece, or you're choosing one in the picker, every copy of that piece on the board gets a small white corner tab. Placing a piece wipes it from the notes in its row, column and box. Finishing a row, column or box plays a chime and lights it up for a moment. Notes survive Insane minigames but aren't saved when you leave a puzzle.
 
-**Getting to a puzzle.** Press **Start**, pick one of four profiles (**Select** renames it or changes its icon), and you're in **Game Setup**, which shows the build's version (such as **V3.1**) in the top-right corner. Choose your tiles, game, display and rules, then press **A** on **Solo Play**. In the library, **Left / Right** steps through puzzles, **Up / Down** jumps between books (Starter sits above Dawn), **A** opens one, and **Start** jumps to a random puzzle you haven't cleared.
+**Getting to a puzzle.** Press **Start**, pick one of four profiles (**Select** renames it or changes its icon), and you're in **Game Setup**, which shows the build's version (such as **V3.2**) in the top-right corner. Choose your tiles, game, display and rules, then press **A** on **Solo Play**. In the library, **Left / Right** steps through puzzles, **Up / Down** jumps between books (Starter sits above Dawn), **A** opens one, and **Start** jumps to a random puzzle you haven't cleared.
 
 **Daily puzzle.** Press **Up** from Starter (or **Down** from Nova) for the daily page. Each of 999 days remixes one of the shipped puzzles by relabelling the pieces, swapping rows and bands and sometimes transposing, so it's a fresh grid with the same single solution and the same difficulty. Days cycle through the four books. **Left / Right** picks a day, **Start** jumps to the day after your last clear, and **A** starts a timed run. Clear days in order to build a streak. Each profile keeps its streak, its longest streak and a best daily time for Sane and for Insane.
 
@@ -74,23 +74,27 @@ When the cursor sits on a piece, or you're choosing one in the picker, every cop
 
 **Insane** accepts anything and checks nothing until you ask. Each new or restarted puzzle gets **3:00** in Starter, **4:00** in Dawn, **6:00** in Tide, **8:00** in Ember and **10:00** in Nova, and the library shows the clock for the book you're in. The clock pauses only in the pause menu. Press **Select**, then **A**, to submit. The confirmation tells you how many cells are still empty, and **B** takes you back. A correct grid wins, even if the clock runs out before you submit it.
 
-Submit a wrong grid, or run out of time with a blank or wrong cell, and the game rolls a minigame. Each one has a one-in-three chance, and the same one can come up twice in a row. Win it and you go back to the same grid.
+Submit a wrong grid, or run out of time with a blank or wrong cell, and the game rolls a minigame. Each one has a one-in-five chance, and the same one can come up twice in a row. Win it and you go back to the same grid.
 
 | | Minigame | Goal | Controls |
 | :---: | --- | --- | --- |
 | <img src="media/art/challenge-block-run.png" alt="A stack of colored blocks near the bottom of a well"> | **Block Run** | One line per unfinished or wrong 3×3 box, plus one per minigame already won on this puzzle. | **Left / Right** move, **A / B** turn, **Down** soft drop, **Up** hard drop. |
 | <img src="media/art/challenge-minesweeper.png" alt="A Minesweeper field with numbered squares uncovered"> | **Minesweeper** | Uncover 3 safe squares per unfinished or wrong box, plus 2 per earlier win, up to 36. | **D-pad** move, **A** dig, **B** flag. |
-| <img src="media/art/challenge-prism-ski.png" alt="A skier heading downhill toward a pine tree"> | **Prism Ski** | Ski 50 m per unfinished or wrong box, plus 25 m per earlier win, up to 600 m. | **Left / Right** steer, hold **Down** to tuck at double speed. |
+| <img src="media/art/challenge-prism-ski.png" alt="A skier heading downhill toward a pine tree"> | **Prism Ski** | Ski 50 m per unfinished or wrong box, plus 25 m per earlier win, up to 600 m. | **Left / Right** steer, hold **Down** to tuck at double speed, **A** to hop. Off a ramp, the **arrows** do spins and flips. |
+| <img src="media/art/challenge-free-cell.png" alt="Four columns of playing cards, Ace to 8, in red and black"> | **Free Cell** | Send 3 cards home per unfinished or wrong box, plus 2 per earlier win, up to all 32, before the clock runs out. | **D-pad** move, **A** pick up and put down, **B** send a card home. |
+| <img src="media/art/challenge-mahjong.png" alt="Mahjong tiles showing numbered Sudoku pieces, with pips for stack height"> | **Mahjong** | Take 2 pairs per unfinished or wrong box, plus 1 per earlier win, up to all 18, before the clock runs out. | **D-pad** move, **A** pick and match, **B** let go. |
 
-A box counts once, however many mistakes are in it. Three bad boxes on your first try means three lines, 9 safe squares or 150 m.
+A box counts once, however many mistakes are in it. Three bad boxes on your first try means three lines, 9 safe squares, 150 m, 9 cards or 6 pairs.
 
 - **Block Run** opens with a straight piece that drops into a four-wide gap: one line and **105 points**.
 - **Minesweeper** opens with four squares already uncovered in one corner. A cascade counts every square it opens, even past the goal.
-- **Prism Ski** starts after a short **READY**.
+- **Prism Ski** starts after a short **READY**. Pines and other skiers end the run unless you hop over them. Ski between a gate's two flags for 5 m, or clear a whole slalom run of three or four gates for 15 m on the last one. A ramp launches you over the next row: each spin adds 10 m and each flip 15 m, paid when you land, but land mid-trick and you crash. Other skiers keep their own pace, some straight down and some weaving a slalom, and the fastest can only be passed in a tuck.
+- **Free Cell** deals a short deck, Ace to 8 in four suits, four cards to each of eight columns. Build down in alternating colors; four free cells hold one card each. Pick up a column and put it down on another, and the longest run that fits moves at once. The clock starts at one minute plus six seconds per card in the goal.
+- **Mahjong** stacks 36 tiles, four of each Sudoku piece, in three layers, drawn in your own display. A tile is free when nothing sits on it and its left or right side is open; pips under each stack show its height, bright when the top tile is free. Every deal can be cleared, and if you leave no free pair the tiles still standing are shuffled into a layout that can. The clock starts at thirty seconds plus eight per pair in the goal.
 
-Win and your grid comes back with **2:00** to fix it. Every later win takes 15 seconds off, down to **0:45**, and the lights dip every 20 seconds on the first retry and every 15 on the second. Hit a tree, step on a mine or top out the well and the attempt is over.
+Win and your grid comes back with **2:00** to fix it. Every later win takes 15 seconds off, down to **0:45**, and the lights dip every 20 seconds on the first retry and every 15 on the second. Crash on the slope, step on a mine, top out the well or let a card or tile clock run out and the attempt is over.
 
-<img src="media/gameplay/insane-prism-ski.gif" width="320" alt="A 450 m Prism Ski run. The skier tucks between pine trees until the counter reaches the goal."> <img src="verification/difficulty/mines-cleared.png" width="320" alt="A finished Minesweeper round: 58 safe squares against a goal of 27, and CLEARED.">
+<img src="media/gameplay/insane-prism-ski.gif" width="320" alt="A 450 m Prism Ski run. The skier weaves past pines and other skiers, threads slalom gates, and spins and flips off two ramps until the counter reaches the goal."> <img src="verification/difficulty/mines-cleared.png" width="320" alt="A finished Minesweeper round: 58 safe squares against a goal of 27, and CLEARED.">
 
 Press **Select** in Game Setup for your records: the most minigames won on one puzzle, your lifetime total, puzzles solved, and how many puzzles have a Time Attack best. The same page lets you practise: pick a minigame with **Left / Right** and press **A** to play a three-box round that doesn't touch your records. Sane keeps a best time per tile style. Insane keeps its own best per puzzle, with the clock running through every minigame.
 
@@ -119,7 +123,7 @@ Each box scores and sends a bomb once per puzzle. There are no notes or undo in 
 
 The ROM is MBC5 with 32 KiB of battery-backed save RAM. GB Studio labels its MBC5 cartridges as MBC5 with rumble (header type `0x1E`). The game never uses the motor, and anything that supports MBC5 save RAM loads it normally. Saves from earlier builds carry over. The first time each profile opens, the game converts its records to the current layout, and a power cut partway through is safe.
 
-The links at the top are the current build, with Link Time Attack. The [v3.0.1 release](../../releases/tag/v3.0.1) is the earlier version with point goals: [.gbc](../../releases/download/v3.0.1/Prism-Sudoku-v3.gbc) · [.pocket](../../releases/download/v3.0.1/Prism-Sudoku-v3.pocket)
+The links at the top are the current build. The [v3.2 release](../../releases/tag/v3.2) packages it: [.gbc](../../releases/download/v3.2/Prism-Sudoku-v3.gbc) · [.pocket](../../releases/download/v3.2/Prism-Sudoku-v3.pocket). [v3.0.1](../../releases/tag/v3.0.1) is the earlier version with point goals and Block Run only.
 
 ## Build and verification
 
@@ -131,7 +135,7 @@ gb-studio-cli make:rom project.gbsproj build/Prism-Sudoku-v3.gbc
 gb-studio-cli make:pocket project.gbsproj build/Prism-Sudoku-v3.pocket
 ```
 
-Each of the 160 starting boards, and each of the 999 daily remixes, has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack, and read the markers, notes and finishing glow off the screen. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, all three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
+Each of the 160 starting boards, and each of the 999 daily remixes, has exactly one solution. Controller tests in PyBoy cleared every board in Sane Classic, Insane Classic and Insane Time Attack, and read the markers, notes and finishing glow off the screen. [Puzzle audit](verification/difficulty/puzzle-audit.json) · [Insane campaign results](verification/difficulty/insane-campaign.json) The native Pocket build passed both difficulty modes, the first three minigames, countdowns and save checks in a Pocket-aware SameBoy emulator. Free Cell and Mahjong were played to wins, losses and returns to the grid in PyBoy. [Card and tile results](verification/card-minis/playtest.json) Physical Pocket play remains unverified. [Campaign results](verification/difficulty/campaign.json) · [Pocket results](verification/difficulty/pocket.json) · [Project and test guide](PrismSudoku/README.md)
 
 ## License and attribution
 

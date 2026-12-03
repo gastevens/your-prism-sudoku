@@ -8,6 +8,8 @@
 #include "prism_blocks.h"
 #include "prism_mines.h"
 #include "prism_ski.h"
+#include "prism_cells.h"
+#include "prism_mahjong.h"
 #include "prism_screens.h"
 #include "prism_link.h"
 #include "prism_transition.h"
@@ -31,6 +33,8 @@ void prism_load_insane_guide(void) BANKED;
 void prism_load_block_notice(void) BANKED;
 void prism_load_mine_notice(void) BANKED;
 void prism_load_ski_notice(void) BANKED;
+void prism_load_cells_notice(void) BANKED;
+void prism_load_mahjong_notice(void) BANKED;
 void prism_load_block_end(void) BANKED;
 void prism_load_block_records(void) BANKED;
 void prism_load_submit(void) BANKED;
@@ -44,7 +48,7 @@ enum {
     PAGE_TIMED_PAUSE, PAGE_TIMED_WIN, PAGE_INSANE_GUIDE, PAGE_BLOCK_NOTICE,
     PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS,
     PAGE_LINK_ROLE, PAGE_LINK_WAIT, PAGE_LINK_LOST, PAGE_LINK_SETTLING, PAGE_LINK_RESULT,
-    PAGE_SUBMIT, PAGE_DAILY
+    PAGE_SUBMIT, PAGE_DAILY, PAGE_CELLS_NOTICE, PAGE_MAHJONG_NOTICE
 };
 
 /* Large digits take four tiles each. The large S for Starter puzzles has
@@ -83,6 +87,8 @@ static void show_page(uint8_t page) {
         case PAGE_BLOCK_NOTICE: prism_load_block_notice(); break;
         case PAGE_MINE_NOTICE: prism_load_mine_notice(); break;
         case PAGE_SKI_NOTICE: prism_load_ski_notice(); break;
+        case PAGE_CELLS_NOTICE: prism_load_cells_notice(); break;
+        case PAGE_MAHJONG_NOTICE: prism_load_mahjong_notice(); break;
         case PAGE_BLOCK_END: prism_load_block_end(); break;
         case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
         case PAGE_SUBMIT: prism_load_submit(); break;
@@ -336,7 +342,7 @@ void prism_link_result(UBYTE mine, UWORD my_score, UBYTE theirs, UWORD their_sco
 
 void prism_block_records(UBYTE practice_game, UBYTE result) BANKED {
     static const char * const games[PRISM_CHALLENGE_COUNT] = {
-        "< MINESWEEPER >", "< BLOCK RUN >", "< PRISM SKI >"
+        "< MINESWEEPER >", "< BLOCK RUN >", "< PRISM SKI >", "< FREE CELL >", "< MAHJONG >"
     };
     show_page(PAGE_BLOCK_RECORDS);
     avatar(2, 3, prism_icons[prism_active_profile]);
@@ -370,6 +376,14 @@ void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE u
         show_page(PAGE_SKI_NOTICE);
         goal = prism_ski_goal(unready_boxes, clears);
         unit = "METER GOAL";
+    } else if (challenge == PRISM_CHALLENGE_CELLS) {
+        show_page(PAGE_CELLS_NOTICE);
+        goal = prism_cell_goal(unready_boxes, clears);
+        unit = "CARD GOAL";
+    } else if (challenge == PRISM_CHALLENGE_MAHJONG) {
+        show_page(PAGE_MAHJONG_NOTICE);
+        goal = prism_pair_goal(unready_boxes, clears);
+        unit = "PAIR GOAL";
     } else {
         show_page(PAGE_BLOCK_NOTICE);
         goal = prism_block_line_goal(clears, unready_boxes);
@@ -384,7 +398,8 @@ void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE u
 
 void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED {
     static const char * const endings[PRISM_CHALLENGE_COUNT] = {
-        "YOU HIT A MINE", "STACK HIT THE TOP", "YOU HIT A TREE"
+        "YOU HIT A MINE", "STACK HIT THE TOP", "YOU HIT A TREE",
+        "THE CLOCK RAN OUT", "THE CLOCK RAN OUT"
     };
     show_page(PAGE_BLOCK_END);
     label(1, 4, endings[challenge], 18, 3);

@@ -14,6 +14,10 @@
 
 /* Nonzero while the board shows its markers. Screen changes clear it. */
 extern UBYTE prism_marks_on;
+/* When set, one tile per slot, in RAM. Screen changes clear it. */
+extern const UBYTE *prism_marks_tiles;
 void prism_marks_vbl(void) NONBANKED;
+/* Add the VBlank handler once, before the first slot is shown. */
+void prism_marks_install(void) BANKED;
 
 #endif

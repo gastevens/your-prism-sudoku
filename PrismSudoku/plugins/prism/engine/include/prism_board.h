@@ -29,5 +29,8 @@ void prism_note_set(UINT8 cell, UWORD mask) BANKED;
 void prism_board_glow(const UINT8 *cells, UINT8 cell, UINT8 units, UINT8 on) BANKED;
 /* Set the board lighting from full brightness (0) to a gentle low (3). */
 void prism_board_shade(UBYTE shade) BANKED;
+/* After prism_board_open: the nine given pieces' tile ids (4 each, no
+   dividers) and their palettes, for minigames that borrow them. */
+void prism_board_piece_faces(UBYTE *ids, UBYTE *palettes) BANKED;
 
 #endif
