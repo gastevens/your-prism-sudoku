@@ -9,7 +9,7 @@ from tempfile import TemporaryDirectory
 from PIL import Image
 
 from make_board_art import DIGITS, MOTIFS, WORD_FONT, cursor_pixel
-from playtest import ROOT, require, shipped_boards, steps, to_library, unique_solution, verify_rom_header
+from playtest import sane_opening, ROOT, require, shipped_boards, steps, to_library, unique_solution, verify_rom_header
 from playtest_v2 import Player, record, stopwatch
 
 
@@ -163,6 +163,17 @@ def check_selected_label(image, cell, value, style, mode):
     check_tile(image, (144, (value-1)*16), value, style, mode, rail=True, selected=True)
 
 
+def current_pick(p, cell, style, mode):
+    # Sane opens the picker on a piece that fits, so read where it starts.
+    for value in range(1, 10):
+        try:
+            check_selected_label(p.image(), cell, value, style, mode)
+        except AssertionError:
+            continue
+        return value
+    require(False, f"{MODES[mode]} {style} picker shows no piece")
+
+
 def check_picker(p, board, style, mode):
     first = board.index(0)
     # Choose an empty square on both section dividers, the least available
@@ -170,8 +181,9 @@ def check_picker(p, board, style, mode):
     cell = next(i for i, v in enumerate(board) if not v and i // 9 % 3 == 2 and i % 3 == 2)
     p.move(cell)
     p.press("a")
-    for value in range(1, 10):
-        check_selected_label(p.image(), cell, value, style, mode)
+    start = current_pick(p, cell, style, mode)
+    for step in range(9):
+        check_selected_label(p.image(), cell, (start - 1 + step) % 9 + 1, style, mode)
         p.press("right")
     p.press("b")
     p.move(first)
@@ -186,7 +198,7 @@ def check_piece_input(p, board, style, mode):
     blank = p.image().crop(target).tobytes()
     answer = unique_solution(board)[cell]
     p.press("a")
-    for key in steps(0, answer-1, 9, "left", "right"):
+    for key in steps(current_pick(p, cell, style, mode)-1, answer-1, 9, "left", "right"):
         p.press(key)
     p.press("a")
     p.press("right")  # Inspect the player indicator with the cursor on a neighbor.
@@ -198,7 +210,7 @@ def check_piece_input(p, board, style, mode):
 
     invalid = next(value for value in board[row*9:row*9+9] if value)
     p.press("a")
-    for key in steps(answer-1, invalid-1, 9, "left", "right"):
+    for key in steps(current_pick(p, cell, style, mode)-1, invalid-1, 9, "left", "right"):
         p.press(key)
     preview = p.image().crop(target).tobytes()
     p.press("a")
@@ -230,16 +242,17 @@ def check_timed_solve(p, board):
     p.menu("start")
 
     solution = unique_solution(board)
-    prev = 1
+    prev, grid = 1, list(board)
     for cell, value in enumerate(board):
         if value:
             continue
         p.move(cell)
         p.press("a")
-        for key in steps(prev-1, solution[cell]-1, 9, "left", "right"):
+        start = sane_opening(grid, cell, prev)
+        for key in steps(start-1, solution[cell]-1, 9, "left", "right"):
             p.press(key)
         p.press("a")
-        prev = solution[cell]
+        prev = grid[cell] = solution[cell]
     p.wait()
     p.label(2, 3, "NEW BEST TIME")
     grayscale(p.image(), "Time Attack finish")
@@ -292,8 +305,9 @@ def check_profile_settings(p, board, seconds, points):
     p.label(9, 12, f"{seconds//60:02}:{seconds%60:02}")
     p.open_level(board)
     p.press("a")
+    start = current_pick(p, board.index(0), "WORDS", 1)
     p.press("right")
-    check_selected_label(p.image(), board.index(0), 2, "WORDS", 1)
+    check_selected_label(p.image(), board.index(0), start % 9 + 1, "WORDS", 1)
 
 
 def open_with_guide(p, board, rule, style):

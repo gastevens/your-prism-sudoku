@@ -1,0 +1,11 @@
+--- a/include/actor.h
++++ b/include/actor.h
+@@ -6,7 +6,7 @@
+ #include "gbs_types.h"
+ #include "math.h"
+ 
+-#define MAX_ACTORS            21
++#define MAX_ACTORS            2   /* Prism Sudoku: the player only */
+ #define MAX_ACTORS_ACTIVE     12
+ 
+ #define PLAYER                actors[0]

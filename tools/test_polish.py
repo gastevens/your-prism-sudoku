@@ -152,7 +152,9 @@ def wait_for(p, x, y, text, frames):
 def practice(p):
     p.menu("select")
     p.label(1, 16, "< MINESWEEPER >")
-    p.label(1, 17, "A PLAY     B BACK")
+    p.label(1, 17, "A PLAY")
+    p.label(11, 17, "3 BOXES")
+    p.label(10, 15, "BEST -:--")
     p.menu("right")
     p.label(1, 16, "< BLOCK RUN >")
     p.menu("right")

@@ -104,6 +104,15 @@ class Player(Console):
     def wait(self, frames=40):
         self.pair.advance(frames)
 
+    def enter(self, cell, digit):
+        # A match redraws its effects for several frames after the picker
+        # opens. The picker often opens on the right piece now, so let that
+        # redraw finish before the second A, or the game sees one long press.
+        self.move(cell)
+        self.press("a", settle=12)
+        self.select_digit(digit)
+        self.press("a")
+
 
 def in_tab(x, y):
     """The lower-left corner of a cell, where the same-piece tab sprite sits."""
@@ -536,11 +545,21 @@ def race_options(pair, out):
     for label in ("< TIDE 033 >", "< DAWN REMIX >", "< DAWN 001 >", "< STARTER REMIX >", "< STARTER S01 >"):
         host.press("left", settle=38)
         host.label(1, 11, label)
+    # Select on the host steps the race length: 5, 10, then 3 minutes.
+    host.label(1, 12, "05:00  MOST SOLVED")
+    guest.label(1, 12, "MOST SOLVED WINS")
+    for length in ("10:00", "03:00"):
+        host.press("select", settle=38)
+        host.label(1, 12, length + "  MOST SOLVED")
+    pair.screenshot(out / "race-length.png")
     pair.press("a", None, settle=90)
     pair.press(None, "a")
     wait_until(pair, lambda: all(has_timer(p) for p in pair.players), 480,
                "A Starter race did not start on both systems")
     pair.advance(8)
+    short = [stopwatch(p) for p in pair.players]
+    require(all(178 <= t <= 180 for t in short) and abs(short[0] - short[1]) <= 1,
+            f"A three-minute race started at {short}")
     for player in pair.players:
         expect_grid(player, boards[STARTER_FIRST])
         player.cursor = boards[STARTER_FIRST].index(0)
@@ -548,7 +567,7 @@ def race_options(pair, out):
     finish(pair, ["DRAW", "DRAW"], [(0, 0), (0, 0)])
     return {"remix_race": "Tide 033 and 034 remixed from the session byte on both systems",
             "remix_session_candidates": len(matches), "starter_race": "S01 shipped on both systems",
-            "race_choice_kept_between_rematches": True}
+            "race_choice_kept_between_rematches": True, "three_minute_race_start_seconds": short}
 
 
 def exercise(pair, out):
@@ -574,7 +593,9 @@ def exercise(pair, out):
     guest.press("b")
     set_entry(guest, guest_grid, 32, solution)
     pair.advance(100)
-    require(not cells_changed(base, crop_board(host)), "A previously won box sent a second bomb")
+    # The host's same-piece tabs blink, so only the faces are compared.
+    require(not cells_changed(base, crop_board(host), ignore_tabs=True),
+            "A previously won box sent a second bomb")
 
     remaining = [cell for cell, value in enumerate(host_grid) if not value]
     for cell in remaining[:-1]:

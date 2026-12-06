@@ -65,16 +65,16 @@ def exercise(p):
     p.menu("b")
     expect_grid(p, board)
 
-    # Level select needs a second A press while a run is at stake.
+    # Level select keeps an Insane run on the shelf, and A picks it up again.
     p.menu("start")
+    p.label(1, 17, "LEAVING SAVES RUN")
     p.menu("down")
     p.menu("down")
     p.menu("a")
-    p.label(1, 17, "A AGAIN TO LEAVE")
-    p.picture("leave-confirm")
-    p.menu("up")
-    require(not has_label(p, 1, 17, "A AGAIN TO LEAVE"), "Moving the cursor kept the exit armed")
-    p.menu("b")
+    p.label(1, 16, "A RESUME   B SETUP")
+    p.label(9, 14, "RUN SAVED")
+    p.picture("leave-saves-run")
+    p.menu("a")
     expect_grid(p, board)
 
     fill(p, board, wrong)
@@ -119,7 +119,7 @@ def exercise(p):
     p.menu("start")
     p.label(9, 12, "--:--")
 
-    # Leaving an Insane run takes two presses of A on Level select.
+    # Leaving an Insane run takes one press of A on Level select, and saves it.
     p.menu("b")
     for _ in range(4):
         p.menu("down")
@@ -132,11 +132,11 @@ def exercise(p):
     p.menu("down")
     p.menu("down")
     p.menu("a")
-    p.menu("a")
     p.label(9, 10, "BEST TIME")
+    p.label(1, 16, "A RESUME   B SETUP")
     return {"empty_cells_on_confirm": blanks, "run_time_before_challenge_s": before,
             "run_time_after_three_second_challenge_s": after, "insane_best_s": final,
-            "sane_best_untouched": True, "leave_needs_second_press": True}
+            "sane_best_untouched": True, "insane_leave_saves_run": True}
 
 
 def main():

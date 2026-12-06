@@ -12,6 +12,8 @@
 #define PRISM_SWEEP_STEPS 8u
 #define PRISM_MATCH_SWEEP (2u * PRISM_SWEEP_STEPS * PRISM_SWEEP_STEP_FRAMES)
 #define PRISM_MATCH_SECONDS 300u
+/* The host picks a race of 3, 5 (the default) or 10 minutes. */
+#define PRISM_MATCH_LENGTHS 3u
 
 typedef struct { UBYTE cell, ticks; } prism_match_bomb_t;
 

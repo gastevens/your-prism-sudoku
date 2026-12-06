@@ -78,10 +78,26 @@ class Console:
             self.gb.stop()
             self.gb = None
 
+    # The first five Starter puzzles open on a tip card until begun. Most
+    # tests are about the board, so A on the card is pressed for them;
+    # test_starter turns this off to read the cards.
+    skip_tips = True
+
     def press(self, name, settle=5):
         self.gb.button(name, 3)
         self.gb.tick(3 + settle, True)
         self.keys += 1
+        if self.skip_tips and name in ("a", "start") and self.showing_tip():
+            self.gb.button("a", 3)
+            self.gb.tick(3 + max(settle, 5), True)
+            self.keys += 1
+
+    def showing_tip(self):
+        try:
+            self.label(1, 2, "STARTER TIP")
+            return True
+        except AssertionError:
+            return False
 
     def wait(self, frames=40):
         self.gb.tick(frames, True)
@@ -264,6 +280,18 @@ def solve_level(console, level, givens, current):
             console.wait(20)
             console.board(current, f"Level {level+1} half solved")
     console.wait()
+
+
+def sane_opening(grid, cell, last):
+    """The piece a Sane picker opens on in an empty cell without notes: the
+    last piece used if it fits, else the next one round that does."""
+    row, col = divmod(cell, 9)
+    box = row // 3 * 27 + col // 3 * 3
+    used = {grid[row * 9 + k] for k in range(9)} | {grid[k * 9 + col] for k in range(9)}
+    used |= {grid[box + k // 3 * 9 + k % 3] for k in range(9)}
+    if last not in used or len(used - {0}) == 9:
+        return last
+    return next(d for d in [(last + k - 1) % 9 + 1 for k in range(1, 10)] if d not in used)
 
 
 def verify_rom_header(rom):

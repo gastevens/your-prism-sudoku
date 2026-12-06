@@ -346,8 +346,13 @@ def check_mine_flag(p, cursor, hidden, target):
 def mine_play(p, cursor, hidden, target, seek_mine=False):
     # Replay legal digs from a checkpoint to exercise a cascade and a mine
     # independently on each generated layout, using only visible LCD state.
+    # The first mine of a round is shown and spent as a shield instead of
+    # ending it. Winning play steps around it; seek_mine spends it, then
+    # finds a second mine.
     score = 0
     first_cascade = 0
+    require(has_label(p, 13, 12, "SHIELD"), "A Minesweeper round opened without its shield")
+    shield = True
     while score < target:
         before = p.checkpoint()
         covered = {pos for pos, tile in mine_centers(p).items() if tile == hidden}
@@ -358,10 +363,20 @@ def mine_play(p, cursor, hidden, target, seek_mine=False):
             mine_move(p, cursor, choice)
             p.press("a", 12)
             if has_label(p, 2, 15, "MINE HIT"):
+                require(not shield, "A mine ended the round while the shield was up")
                 if seek_mine:
                     return
                 continue
-            exposed = sum(tile != hidden for tile in mine_centers(p).values()) - 4
+            if shield and not has_label(p, 13, 12, "SHIELD"):
+                require(not has_label(p, 2, 15, "CLEARED"), "A shielded mine cleared the round")
+                if seek_mine:
+                    shield = False
+                    cursor = choice
+                    p.picture("mines-shield-spent")
+                    break
+                continue
+            # A spent shield leaves its mine on show; it is not a safe square.
+            exposed = sum(tile != hidden for tile in mine_centers(p).values()) - 4 - (not shield)
             p.label(13, 6, f"{exposed}/{target}")
             require(exposed > score, "A new safe dig left the count unchanged")
             if seek_mine or (not first_cascade and exposed == score + 1):

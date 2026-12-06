@@ -40,6 +40,13 @@ void prism_load_clues(UBYTE level, UBYTE *out);
 void prism_load_clues(UBYTE level, UBYTE *out) {
     for (int i = 0; i < 11; ++i) out[i] = prism_levels[level][41 + i];
 }
+uint8_t board_notes[176];
+UBYTE prism_notes_tile(UBYTE tile, UBYTE *bytes);
+UBYTE prism_notes_tile(UBYTE tile, UBYTE *bytes) {
+    UBYTE any = 0;
+    for (int i = 0; i < 16; ++i) any |= bytes[i] = board_notes[tile * 16 + i];
+    return any;
+}
 #endif
 static uint8_t *sram(unsigned offset) {
     assert(enabled && sim_bank >= 0 && sim_bank < 4 && offset < 8192);
@@ -76,6 +83,7 @@ int interrupt_after(int writes, int action) {
             case 12: prism_delete_profile(0); break;
 #ifndef PRISM_V3
             case 13: prism_daily_finish(5, 0, 250); break;
+            case 14: prism_store_notes(73); break;
 #endif
             default: assert(0);
         }
@@ -112,7 +120,8 @@ def build(path, source, name, defines=()):
     for fname, kind in (("prism_best", Word), ("prism_run_score", Word),
                         ("prism_save_init", Byte), ("prism_select_profile", Byte),
                         ("prism_submit_time", Byte), ("prism_delete_profile", Byte),
-                        ("prism_daily_stat", Word), ("prism_daily_finish", Byte)):
+                        ("prism_daily_stat", Word), ("prism_daily_finish", Byte),
+                        ("prism_suspended_level", Byte), ("prism_resume", Byte)):
         if hasattr(api, fname):
             getattr(api, fname).restype = kind
     return api
@@ -143,7 +152,7 @@ class SaveTest(unittest.TestCase):
         # finds the 128-puzzle header rather than the current one.
         (path / "v3src").mkdir()
         for name in ("src/prism_save.c", "include/prism_save.h"):
-            old = subprocess.run(["git", "show", f"427f89e:PrismSudoku/plugins/prism/engine/{name}"],
+            old = subprocess.run(["git", "show", f"74b83aa:PrismSudoku/plugins/prism/engine/{name}"],
                                  cwd=ENGINE, check=True, capture_output=True).stdout
             (path / "v3src" / Path(name).name).write_bytes(old)
         cls.v3 = build(path, path / "v3src/prism_save.c", "v3", ("-DPRISM_V3",))
@@ -658,6 +667,154 @@ class SaveTest(unittest.TestCase):
         def check(_):
             self.assertIn(self.daily(), (before, [5, 2, 2, 250, 0]))
         self.assertGreater(self.cut_at_every_byte(13, check), 5)
+
+    def test_blank_names_fall_back_to_a_name_per_slot(self):
+        self.api.prism_save_init()
+        for slot, name in enumerate((b"PLAYER", b"SECOND", b"THIRD", b"FOURTH")):
+            self.api.prism_set_identity(slot, b"  ", 0)
+            self.assertEqual(self.names[slot].value, name)
+
+    def sound(self):
+        return self.var("muted"), self.var("music_off")
+
+    def test_sound_setting_stays_with_profile_beside_insane(self):
+        self.api.prism_save_init()
+        self.assertEqual((self.sound(), self.var("insane")), ((0, 0), 0))
+        self.api.prism_set_sound(2)
+        self.api.prism_set_insane(1)
+        self.api.prism_save_init()
+        self.assertEqual((self.sound(), self.var("insane")), ((1, 1), 1))
+        self.api.prism_set_insane(0)
+        self.api.prism_save_init()
+        self.assertEqual((self.sound(), self.var("insane")), ((1, 1), 0))
+        # Effects only: the music is off but the effects stay on.
+        self.api.prism_set_sound(1)
+        self.api.prism_save_init()
+        self.assertEqual(self.sound(), (0, 1))
+        # A second profile starts with music and effects on.
+        self.api.prism_set_identity(1, b"NORTH", 1)
+        self.api.prism_select_profile(1)
+        self.assertEqual(self.sound(), (0, 0))
+        self.api.prism_select_profile(0)
+        self.assertEqual(self.sound(), (0, 1))
+
+    def test_practice_bests_per_game_and_profile(self):
+        self.api.prism_save_init()
+        self.assertEqual([self.api.prism_practice_best(g) for g in range(5)], [0] * 5)
+        self.assertEqual(self.api.prism_record_practice(4, 95), 1)
+        self.assertEqual(self.api.prism_record_practice(4, 120), 0)
+        self.assertEqual(self.api.prism_record_practice(4, 80), 1)
+        self.assertEqual(self.api.prism_record_practice(1, 300), 1)
+        self.api.prism_save_init()
+        self.assertEqual([self.api.prism_practice_best(g) for g in range(5)], [0, 300, 0, 0, 80])
+        # A second profile keeps its own times.
+        self.api.prism_set_identity(1, b"NORTH", 1)
+        self.api.prism_select_profile(1)
+        self.assertEqual(self.api.prism_practice_best(4), 0)
+        self.api.prism_select_profile(0)
+        self.assertEqual(self.api.prism_practice_best(4), 80)
+
+    def test_suspended_insane_run_resumes_once(self):
+        class Run(ct.Structure):
+            _fields_ = [("level", Byte), ("flags", Byte), ("cursor", Byte), ("choice", Byte),
+                        ("seconds", Word), ("elapsed", Word), ("clears", Word)]
+        self.api.prism_save_init()
+        self.assertEqual(self.api.prism_suspended_level(0x81), 0xff)
+        cells = Grid(*LEVELS[73])
+        cells[4], cells[80] = 9, 3
+        self.api.prism_suspend(ct.byref(Run(73, 0x81, 80, 3, 412, 188, 2)), cells)
+        self.api.prism_save_init()
+        # Other modes don't see it; the same modes do.
+        self.assertEqual(self.api.prism_suspended_level(0x80), 0xff)
+        self.assertEqual(self.api.prism_suspended_level(0x81), 73)
+        out, grid = Run(), Grid()
+        self.assertEqual(self.api.prism_resume(72, 0x81, ct.byref(out), grid), 0)
+        self.assertEqual(self.api.prism_resume(73, 0x80, ct.byref(out), grid), 0)
+        self.assertEqual(self.api.prism_resume(73, 0x81, ct.byref(out), grid), 1)
+        self.assertEqual(list(grid), list(cells))
+        self.assertEqual((out.level, out.flags, out.cursor, out.choice, out.seconds, out.elapsed, out.clears),
+                         (73, 0x81, 80, 3, 412, 188, 2))
+        # It resumes only once, and the puzzle records around it are untouched.
+        self.assertEqual(self.api.prism_resume(73, 0x81, ct.byref(out), grid), 0)
+        self.assertEqual(self.api.prism_suspended_level(0x81), 0xff)
+        # A damaged slot is ignored, and another profile has its own slot.
+        self.api.prism_suspend(ct.byref(Run(10, 0x80, 0, 1, 60, 0, 0)), cells)
+        bank = next(b for b in range(4) if self.ram[b * 8192 + 0x1aa0] == 0xc5)
+        self.ram[bank * 8192 + 0x1aa0 + 20] ^= 1
+        self.assertEqual(self.api.prism_resume(10, 0x80, ct.byref(out), grid), 0)
+        self.api.prism_set_identity(1, b"NORTH", 1)
+        self.api.prism_select_profile(1)
+        self.assertEqual(self.api.prism_suspended_level(0x80), 0xff)
+
+    def set_board_notes(self, masks):
+        notes = (Byte * 176).in_dll(self.api, "board_notes")
+        ct.memset(notes, 0, 176)
+        for cell, mask in masks.items():
+            notes[cell * 2], notes[cell * 2 + 1] = mask & 255, mask >> 8
+
+    def saved_notes(self, level):
+        masks = (Word * 88)()
+        if not self.api.prism_restore_notes(level, masks):
+            return None
+        return {cell: masks[cell] for cell in range(81) if masks[cell]}
+
+    def test_notes_follow_the_last_puzzle_and_profile(self):
+        self.api.prism_save_init()
+        self.assertIsNone(self.saved_notes(73))
+        self.set_board_notes({3: 0x1ff, 80: 0x101})
+        self.api.prism_store_notes(73)
+        self.assertEqual(self.saved_notes(73), {3: 0x1ff, 80: 0x101})
+        self.assertIsNone(self.saved_notes(74))
+        # Reboots keep them; a second puzzle's notes replace them.
+        self.api.prism_save_init()
+        self.assertEqual(self.saved_notes(73), {3: 0x1ff, 80: 0x101})
+        self.set_board_notes({5: 2})
+        self.api.prism_store_notes(74)
+        self.assertIsNone(self.saved_notes(73))
+        self.assertEqual(self.saved_notes(74), {5: 2})
+        # An empty board clears the slot.
+        self.set_board_notes({})
+        self.api.prism_store_notes(74)
+        self.assertIsNone(self.saved_notes(74))
+        # Each profile has its own slot, and Insane never reads or writes it.
+        self.set_board_notes({7: 4})
+        self.api.prism_store_notes(10)
+        self.api.prism_set_identity(1, b"NORTH", 1)
+        self.api.prism_select_profile(1)
+        self.assertIsNone(self.saved_notes(10))
+        self.api.prism_select_profile(0)
+        self.api.prism_set_insane(1)
+        self.assertIsNone(self.saved_notes(10))
+        self.api.prism_store_notes(11)
+        self.api.prism_set_insane(0)
+        self.assertEqual(self.saved_notes(10), {7: 4})
+        # Deleting the profile clears its notes.
+        self.api.prism_select_profile(1)
+        self.api.prism_delete_profile(0)
+        self.api.prism_set_identity(0, b"SOUTH", 2)
+        self.api.prism_select_profile(0)
+        self.assertIsNone(self.saved_notes(10))
+
+    def test_notes_do_not_disturb_a_v3_bank_before_conversion(self):
+        # The slot reuses the v3 Insane table, so it must stay untouched
+        # until the bank is converted.
+        self.api.prism_save_init()
+        bank = 3 * 8192  # profile 0
+        self.ram[bank + 0x1fe8:bank + 0x1fec] = b"OLD!"
+        before = bytes(self.ram[bank + 0x1ec0:bank + 0x1fc0])
+        self.set_board_notes({1: 1})
+        self.api.prism_store_notes(73)
+        self.assertEqual(bytes(self.ram[bank + 0x1ec0:bank + 0x1fc0]), before)
+
+    def test_torn_notes(self):
+        self.api.prism_save_init()
+        self.set_board_notes({3: 0x1ff})
+        self.api.prism_store_notes(73)
+        self.set_board_notes({3: 0x0f0, 9: 1})
+        def check(_):
+            self.assertIn(self.saved_notes(73), (None, {3: 0x1ff}, {3: 0x0f0, 9: 1}))
+        self.assertGreater(self.cut_at_every_byte(14, check), 100)
+        self.assertEqual(self.saved_notes(73), {3: 0x0f0, 9: 1})
 
 
 if __name__ == "__main__":

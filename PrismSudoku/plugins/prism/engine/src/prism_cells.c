@@ -6,6 +6,7 @@
 #include "palette.h"
 #include "prism_face.h"
 #include "prism_cells.h"
+#include "prism_sound.h"
 #include "prism_render.h"
 #include "prism_save.h"
 #include "prism_transition.h"
@@ -155,13 +156,15 @@ static void draw_counter(void) {
 }
 
 static void draw_clock(void) {
-    UBYTE seconds = (UBYTE)((cells.frames + 59u) / 60u);
-    if (seconds == cells.shown) return;
-    cells.shown = seconds;
+    /* A full deck allows 5:16, past what a byte holds; the low byte still
+       changes every second. */
+    UWORD seconds = (cells.frames + 59u) / 60u;
+    if ((UBYTE)seconds == cells.shown) return;
+    cells.shown = (UBYTE)seconds;
     char clock[5];
-    clock[0] = '0' + seconds / 60u;
+    clock[0] = '0' + (UBYTE)(seconds / 60u);
     clock[1] = ':';
-    two_digits(clock + 2, seconds % 60u);
+    two_digits(clock + 2, (UBYTE)(seconds % 60u));
     clock[4] = 0;
     text_at(15, 0, clock);
 }
@@ -267,8 +270,10 @@ void prism_cells_open(UBYTE goal, UBYTE vision, UWORD seed) BANKED {
     cells.pick = NONE;
     cells.row = 1;
     cells.shown = 0xff;
-    /* A minute, then six more seconds for each card the goal asks for. */
-    cells.frames = (60u + 6u * goal) * 60u;
+    /* A minute, then eight more seconds for each card the goal asks for.
+       At six, a steady player with no wasted moves used about four fifths
+       of the clock. */
+    cells.frames = (60u + 8u * goal) * 60u;
     deal(seed);
     if (vision >= PRISM_VISION_COUNT) vision = PRISM_VISION_ORIGINAL;
     prism_cover();
@@ -333,6 +338,7 @@ static UBYTE send_home(UBYTE pick) {
     take_source(pick);
     cells.home[SUIT(card)] = RANK(card);
     ++cells.sent;
+    prism_sfx(PRISM_SFX_SCORE);
     draw_slot(FREE_CELLS + SUIT(card));
     draw_pick(pick);
     draw_counter();
@@ -402,6 +408,7 @@ static UBYTE finish(UBYTE outcome) {
     draw_pick(old);
     fill_bkg_rect(1, 0, 13, 1, TABLE);
     text_at(1, 0, outcome == PRISM_CELLS_CLEARED ? "CLEARED" : "TIME UP");
+    if (outcome == PRISM_CELLS_CLEARED) prism_sfx(PRISM_SFX_GOAL);
     return outcome == PRISM_CELLS_CLEARED ? PRISM_CELLS_GOAL_MET : PRISM_CELLS_PLAYING;
 }
 
@@ -437,15 +444,19 @@ UBYTE prism_cells_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
             /* Homes are never picked up. */
             if ((cells.row || cells.col < FREE_CELLS) && source_card(here)) {
                 cells.pick = here;
+                prism_sfx(PRISM_SFX_PICK);
                 draw_pick(here);
             }
         } else {
             UBYTE old = cells.pick;
             if (old == here || (moved = drop(old))) {
+                /* A card sent home already chimed. */
+                if (moved && cells.row) prism_sfx(PRISM_SFX_KNOCK);
+                else if (old == here) prism_sfx(PRISM_SFX_DROP);
                 cells.pick = NONE;
                 draw_pick(old);
                 draw_place(cells.row, cells.col);
-            }
+            } else prism_sfx(PRISM_SFX_REJECT);
         }
     } else if (pressed & J_B) {
         if (cells.pick != NONE) {
