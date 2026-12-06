@@ -1,0 +1,11 @@
+--- a/include/trigger.h
++++ b/include/trigger.h
+@@ -6,7 +6,7 @@
+ #include "gbs_types.h"
+ #include "math.h"
+ 
+-#define MAX_TRIGGERS 31
++#define MAX_TRIGGERS 1  /* Prism Sudoku has no triggers */
+ #define MAX_ACTIVE_TRIGGERS 11
+ #define NO_TRIGGER_COLLISON 0xFF
+ 

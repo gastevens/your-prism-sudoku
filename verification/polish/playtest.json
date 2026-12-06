@@ -7,8 +7,8 @@
     "next_step_cells": 3,
     "check_cell": 6
   },
-  "keys": 83,
-  "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "9e6e2f8101abf1f7bef4682b0b2e062471ff29e444e4382fc406f58f9fa6a183",
+  "keys": 77,
+  "rom": "prism.gbc",
+  "sha256": "004b460bb989ad8923797bfaafbabc2e66879fe91a4a539dd7b671e6812eb866",
   "result": "passed"
 }

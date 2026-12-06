@@ -5,6 +5,7 @@
 #include <string.h>
 #include "palette.h"
 #include "prism_blocks.h"
+#include "prism_sound.h"
 #include "prism_render.h"
 #include "prism_face.h"
 #include "prism_save.h"
@@ -211,6 +212,7 @@ static UBYTE lock_piece(void) {
     UBYTE lines = clear_lines();
     blocks.score = add_saturated(blocks.score, 5u + bonus[lines]);
     write_number(7, blocks.score);
+    prism_sfx(lines ? PRISM_SFX_SCORE : PRISM_SFX_KNOCK);
     if (lines) {
         blocks.lines = add_saturated(blocks.lines, lines);
         write_progress();
@@ -221,7 +223,7 @@ static UBYTE lock_piece(void) {
             return PRISM_BLOCKS_GOAL_MET;
         }
     }
-    if (!spawn()) return PRISM_BLOCKS_TOPPED_OUT;
+    if (!spawn()) { prism_sfx(PRISM_SFX_CRASH); return PRISM_BLOCKS_TOPPED_OUT; }
     draw_next();
     memset(blocks.dirty, 1, sizeof(blocks.dirty));
     draw_well(1);
@@ -261,7 +263,9 @@ static void set_palettes(UBYTE vision) {
 void prism_blocks_open(UWORD cleared, UBYTE vision, UBYTE unready_boxes) BANKED {
     UBYTE tier = cleared >= 9 ? 9 : (UBYTE)cleared;
     blocks.line_goal = prism_block_line_goal(cleared, unready_boxes);
-    blocks.speed = 52u - 5u * tier;
+    /* Frames per row: 52 at first, down to 16 after nine clears (it used
+       to reach 7, faster than most players can place pieces). */
+    blocks.speed = 52u - 4u * tier;
     blocks.score = blocks.lines = 0;
     blocks.clear_hold = 0;
     blocks.seed = DIV_REG ^ (UBYTE)cleared;

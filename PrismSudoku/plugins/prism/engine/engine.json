@@ -19,8 +19,10 @@
       "src/prism_screens.c", "src/prism_art_title.c", "src/prism_art_books_a.c",
       "src/prism_art_books_b.c", "src/prism_art_menus.c",
       "src/prism_art_profiles.c", "src/prism_art_trials.c", "src/prism_art_confirm.c",
-      "src/prism_art_cards.c",
+      "src/prism_art_cards.c", "include/prism_mini.h", "src/prism_art_minis_a.c",
+      "src/prism_art_minis_b.c",
       "include/prism_save.h", "src/prism_save.c",
+      "include/prism_sound.h", "src/prism_sound.c",
       "include/prism_transition.h", "src/prism_transition.c",
       "include/prism_pack.h", "src/prism_pack.c", "src/prism_levels.h"
     ]

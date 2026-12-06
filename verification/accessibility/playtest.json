@@ -53,12 +53,12 @@
   "grayscale_fixed_symbols_for_both_profile_preferences": true,
   "grayscale_place_erase_and_duplicate_rejection": true,
   "grayscale_time_attack": {
-    "best_seconds": 34,
-    "high_score": 738
+    "best_seconds": 23,
+    "high_score": 822
   },
   "settings_survived_cold_boot_and_profile_switch": true,
   "symbols_and_words_share_the_non_numbered_record": true,
-  "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "9e6e2f8101abf1f7bef4682b0b2e062471ff29e444e4382fc406f58f9fa6a183",
+  "rom": "prism.gbc",
+  "sha256": "004b460bb989ad8923797bfaafbabc2e66879fe91a4a539dd7b671e6812eb866",
   "result": "passed"
 }

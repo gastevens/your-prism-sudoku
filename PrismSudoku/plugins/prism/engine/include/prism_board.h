@@ -22,6 +22,9 @@ void prism_notes_clear(void) BANKED;
 UWORD prism_note_get(UINT8 cell) BANKED;
 /* Replace all 81 masks at once from an array of at least 88 words. */
 void prism_notes_replace(UWORD *masks) BANKED;
+/* Copy store tile 0-10 (cells 8t to 8t+7, two bytes each) into bytes,
+   clearing cells without notes. Returns nonzero if any note is set. */
+UBYTE prism_notes_tile(UBYTE tile, UBYTE *bytes) BANKED;
 /* Store a cell's mask and redraw that cell on the next board draw. */
 void prism_note_set(UINT8 cell, UWORD mask) BANKED;
 /* Light (on) or restore the finished units of a cell: bit 0 its row,

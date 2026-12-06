@@ -41,7 +41,7 @@ typedef union {
         /* One sentinel cell on each side of the 9x9 field. The queue doubles
            as the candidate list during generation, before the first reveal. */
         UBYTE field[11 * 11], queue[9 * 9];
-        UBYTE cursor, goal, safe, hold, outcome;
+        UBYTE cursor, goal, safe, hold, outcome, shield;
     } mines;
     struct {
         UWORD seed, goal, distance;

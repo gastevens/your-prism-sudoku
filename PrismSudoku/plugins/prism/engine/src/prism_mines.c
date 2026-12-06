@@ -6,6 +6,7 @@
 #include "palette.h"
 #include "prism_face.h"
 #include "prism_mines.h"
+#include "prism_sound.h"
 #include "prism_render.h"
 #include "prism_save.h"
 #include "prism_transition.h"
@@ -148,6 +149,7 @@ static UBYTE glyph(char c) {
     if (c >= 'A' && c <= 'Z') return FONT + 11 + c - 'A';
     if (c >= '0' && c <= '9') return FONT + 1 + c - '0';
     if (c == '/') return FONT + 37;
+    if (c == '-') return FONT + 40;
     return BLANK_TILE;
 }
 
@@ -171,7 +173,7 @@ static void draw_counter(void) {
 
 static UBYTE face_at(UBYTE pos) {
     UBYTE value = mines.field[pos];
-    if (mines.outcome == PRISM_MINES_LOST && (value & BOMB)) return BOMB_FACE;
+    if ((value & BOMB) && (mines.outcome == PRISM_MINES_LOST || (value & OPEN))) return BOMB_FACE;
     if (value & FLAG) return FLAG_FACE;
     return value & OPEN ? OPEN_FACE + (value & ADJACENT) : COVER_FACE;
 }
@@ -214,6 +216,7 @@ static void draw_cell(UBYTE pos) {
 
 void prism_mines_open(UBYTE goal, UBYTE vision, UWORD seed) BANKED {
     mines.safe = mines.hold = 0;
+    mines.shield = 1;
     mines.goal = goal;
     mines.outcome = PRISM_MINES_PLAYING;
     make_field(seed);
@@ -230,20 +233,38 @@ void prism_mines_open(UBYTE goal, UBYTE vision, UWORD seed) BANKED {
     draw_counter();
     text_at(13, 9, "MINES");
     text_at(13, 10, "10");
+    text_at(13, 12, "SHIELD");
     draw_field();
     fill_bkg_rect(1, 13, 18, 1, RULE_TILE);
     text_at(2, 15, "A DIG   B FLAG");
-    text_at(2, 16, "D PAD MOVE");
+    text_at(2, 16, "D-PAD MOVE");
 }
 
 static UBYTE dig(void) {
     UBYTE cell = mines.field[mines.cursor];
     if (cell & (OPEN | FLAG)) return PRISM_MINES_PLAYING;
-    if (cell & BOMB) mines.outcome = PRISM_MINES_LOST;
-    else {
-        mines.safe += reveal(mines.cursor);
+    if ((cell & BOMB) && mines.shield) {
+        /* Most fields need a guess after the opening, and even the best
+           guess finds a mine about one time in nine. The first mine of a
+           round is shown instead of ending it. */
+        mines.shield = 0;
+        mines.field[mines.cursor] = cell | OPEN;
+        fill_bkg_rect(13, 12, 6, 1, BLANK_TILE);
+        prism_sfx(PRISM_SFX_REJECT);
+        draw_cell(mines.cursor);
+        return PRISM_MINES_PLAYING;
+    }
+    if (cell & BOMB) {
+        mines.outcome = PRISM_MINES_LOST;
+        prism_sfx(PRISM_SFX_CRASH);
+    } else {
+        UBYTE opened = reveal(mines.cursor);
+        mines.safe += opened;
         draw_counter();
         if (mines.safe >= mines.goal) mines.outcome = PRISM_MINES_CLEARED;
+        /* A cascade sounds brighter than a single square. */
+        prism_sfx(mines.outcome == PRISM_MINES_CLEARED ? PRISM_SFX_GOAL
+                  : opened > 1 ? PRISM_SFX_SCORE : PRISM_SFX_DROP);
     }
     draw_field();
     if (mines.outcome == PRISM_MINES_PLAYING) return PRISM_MINES_PLAYING;
@@ -273,6 +294,7 @@ UBYTE prism_mines_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
     if (pressed & J_A) return dig();
     if ((pressed & J_B) && !(mines.field[mines.cursor] & OPEN)) {
         mines.field[mines.cursor] ^= FLAG;
+        prism_sfx(PRISM_SFX_PICK);
         draw_cell(mines.cursor);
     }
     return PRISM_MINES_PLAYING;

@@ -274,8 +274,14 @@ def play_mahjong(p, goal):
             cursor.go(place % WIDE, place // WIDE, DEEP)
             p.press("a", 4)
         pairs += 1
-        # A shuffle can take a few frames to lay out. Read a settled board.
+        # A shuffle can hold the game for most of a second before it redraws
+        # anything, so first wait for the board to change, then for it to settle.
         settled = read_mahjong(p)
+        for _ in range(60):
+            if settled != places:
+                break
+            p.wait(5)
+            settled = read_mahjong(p)
         for _ in range(30):
             p.wait(10)
             now = read_mahjong(p)
@@ -301,7 +307,7 @@ def practice(p):
     require(wait_for(p, 1, 0, "FREE CELL", 120), "Practice did not open Free Cell")
     p.label(2, 1, "CELLS")
     p.label(15, 1, "00/09")
-    p.label(15, 0, "1:54")
+    p.label(15, 0, "2:12")
     p.picture("free-cell")
     moves = play_cells(p, 9)
     p.label(1, 0, "CLEARED")
@@ -312,7 +318,7 @@ def practice(p):
     p.restore_checkpoint(records)
     p.press("a", 0)
     require(wait_for(p, 1, 0, "FREE CELL", 120), "Practice did not open Free Cell again")
-    p.wait(114 * 60)
+    p.wait(132 * 60)
     p.label(1, 0, "TIME UP")
     p.label(15, 0, "0:00")
     require(wait_for(p, 10, 15, "TRY AGAIN", 200), "An unplayed Free Cell practice did not time out")
@@ -323,7 +329,7 @@ def practice(p):
     require(wait_for(p, 1, 0, "MAHJONG", 120), "Practice did not open Mahjong")
     p.label(9, 1, "PAIRS")
     p.label(15, 1, "00/06")
-    p.label(15, 0, "1:18")
+    p.label(15, 0, "1:06")
     p.label(1, 16, "A MATCH   B DROP")
     p.picture("mahjong")
     play_mahjong(p, 6)
@@ -331,11 +337,35 @@ def practice(p):
     p.picture("mahjong-cleared")
     require(wait_for(p, 10, 15, "CLEARED", 200), "A finished Mahjong practice did not report CLEARED")
     p.label(1, 16, "< MAHJONG >")
+    p.label(10, 15, "CLEARED")
+
+    # Down picks the size: 1, 3, 6 or 9 boxes, or a full game. Only a full
+    # game sets the best, shown beside PRACTICE.
+    sizes = []
+    for _ in range(5):
+        p.menu("down")
+        sizes.append(next(t for t in ("1 BOX", "3 BOXES", "6 BOXES", "9 BOXES", "FULL") if has_label(p, 11, 17, t)))
+    require(sizes == ["6 BOXES", "9 BOXES", "FULL", "1 BOX", "3 BOXES"], f"Down stepped sizes {sizes}")
+    p.label(10, 15, "BEST -:--")
+    for _ in range(3):
+        p.menu("down")
+    p.label(11, 17, "FULL")
+    p.press("a", 0)
+    require(wait_for(p, 1, 0, "MAHJONG", 120), "A full Mahjong practice did not open")
+    p.label(15, 1, "00/18")
+    play_mahjong(p, 18)
+    require(wait_for(p, 10, 15, "NEW BEST", 200), "A full Mahjong practice did not report a new best")
+    p.picture("mahjong-new-best")
+    p.menu("right")
+    p.menu("left")
+    p.label(10, 15, "BEST ")
+    require(not has_label(p, 10, 15, "BEST -:--"), "The Mahjong best was not kept")
     p.menu("right")
     p.label(1, 16, "< MINESWEEPER >")
+    p.label(10, 15, "BEST -:--")
     p.menu("b")
     return {"free_cell_goal": 9, "free_cell_moves": moves, "mahjong_goal": 6,
-            "free_cell_timeout": "TRY AGAIN"}
+            "free_cell_timeout": "TRY AGAIN", "sizes": sizes, "mahjong_full_best": True}
 
 
 def notice(p, kind, boxes, previous, goal, title):
@@ -364,19 +394,19 @@ def insane(p):
     fill(p, board, edited)
 
     notice(p, "CARD GOAL", 9, 0, 27, "FREE CELL")
-    p.label(15, 0, "3:42")
+    p.label(15, 0, "4:36")
     moves = play_cells(p, 27)
     p.wait(90)
     require(119 <= stopwatch(p) <= 120, "A Free Cell win did not return to a two-minute timer")
 
     notice(p, "PAIR GOAL", 9, 1, 18, "MAHJONG")
-    p.label(15, 0, "2:54")
+    p.label(15, 0, "2:18")
     shuffles = play_mahjong(p, 18)
     p.wait(90)
     require(104 <= stopwatch(p) <= 105, "A Mahjong win did not return to the 105s timer")
 
     notice(p, "CARD GOAL", 9, 2, 31, "FREE CELL")
-    p.wait(246 * 60)
+    p.wait(308 * 60)
     p.label(1, 0, "TIME UP")
     p.wait(100)
     p.label(1, 4, "THE CLOCK RAN OUT")

@@ -4,7 +4,7 @@
 Game Setup shows the build's version. A new profile opens on Starter S01, the
 shelf before Dawn. The test reads the
 Starter cover against its authored drawing, walks the shelf order and its
-wraparound, clears S01 for 50 points, follows A into S02, and checks that the
+wraparound, reads the tip cards on S01 and S02, clears S01 for 50 points, follows A into S02, and checks that the
 bookmark and clear survive a cold boot.
 """
 import argparse
@@ -65,6 +65,16 @@ def exercise(p):
     p.menu("down")
     p.label(1, 12, "S01", large=True)
 
+    # S01 to S05 open on a tip card until begun. B goes back to the shelf.
+    p.skip_tips = False
+    p.menu("a")
+    p.label(1, 2, "STARTER TIP 1/5")
+    p.label(1, 5, "EVERY ROW")
+    p.picture("starter-tip")
+    p.menu("b")
+    p.label(1, 12, "S01", large=True)
+    p.menu("a")
+    p.label(1, 2, "STARTER TIP 1/5")
     # Clear S01: the result page names it and A opens S02.
     p.menu("a")
     p.cursor = first.index(0)
@@ -77,6 +87,11 @@ def exercise(p):
     p.label(10, 14, "50")
     p.picture("starter-cleared")
     p.menu("a")
+    p.label(1, 2, "STARTER TIP 2/5")
+    p.label(1, 5, "FIND A ROW COLUMN")
+    p.menu("a")
+    p.skip_tips = True
+    report["tips"] = ["S01 1/5", "S02 2/5"]
     p.cursor = second.index(0)
     expect_grid(p, second)
 

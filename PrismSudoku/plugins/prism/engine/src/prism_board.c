@@ -154,6 +154,20 @@ void prism_board_glow(const UINT8 *cells, UINT8 cell, UINT8 units, UINT8 on) BAN
     }
 }
 
+/* One store tile's eight masks, with cells that hold no notes cleared.
+   Returns nonzero if any of them has a note. */
+UBYTE prism_notes_tile(UBYTE tile, UBYTE *bytes) BANKED {
+    UBYTE any = 0;
+    VBK_REG = 1;
+    get_bkg_data(NOTE_STORE + tile, 1, bytes);
+    VBK_REG = 0;
+    for (UBYTE k = 0; k < 8u; ++k) {
+        if (!(noted[tile] & (1u << k))) bytes[k << 1] = bytes[(k << 1) + 1u] = 0;
+        any |= bytes[k << 1] | bytes[(k << 1) + 1u];
+    }
+    return any;
+}
+
 /* Replace every note at once: 81 masks, padded to 88, become the 11 store
    tiles in one VRAM write. The masks may live in this module's render
    memory, because the caller reopens the board afterwards. */

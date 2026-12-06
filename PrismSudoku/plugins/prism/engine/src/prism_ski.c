@@ -9,6 +9,7 @@
 #include "prism_render.h"
 #include "prism_save.h"
 #include "prism_ski.h"
+#include "prism_sound.h"
 #include "prism_ski_art.h"
 #include "prism_transition.h"
 
@@ -219,14 +220,7 @@ static void announce(const char *text, UBYTE meters) {
 
 /* Short square-wave notes on channel 1 leave the board's channel alone. */
 static void chirp(UWORD frequency, UBYTE envelope) {
-    NR52_REG = 0x80;
-    NR50_REG = 0x77;
-    NR51_REG |= 0x11;
-    NR10_REG = 0;
-    NR11_REG = 0x80;
-    NR12_REG = envelope;
-    NR13_REG = (UBYTE)frequency;
-    NR14_REG = 0x80 | (frequency >> 8);
+    prism_note(1, frequency, envelope);
 }
 
 static void object_row(UBYTE *row, UBYTE *colors, UBYTE k, int16_t top, UBYTE y) {

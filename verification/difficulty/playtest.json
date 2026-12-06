@@ -29,17 +29,19 @@
   "sane_classic_keeps_picker_rail_past_five_minutes": true,
   "prism_ski": {
     "90_submit_timings": {
-      "Block Run": 36,
-      "Minesweeper": 30,
-      "Prism Ski": 24
+      "Block Run": 17,
+      "Minesweeper": 10,
+      "Prism Ski": 21,
+      "Free Cell": 20,
+      "Mahjong": 22
     },
     "nine_box_opening_goal_m": 450,
     "meters_after_equal_input_frames": {
       "glide": 9,
-      "tuck": 19
+      "tuck": 18
     },
     "consecutive_readable_distance_frames": 100,
-    "steering_inputs_to_win": 8,
+    "steering_inputs_to_win": 17,
     "finish_distance_m": 450,
     "timed_sudoku_retained_player_entry_after_ski_win": true,
     "one_box_minesweeper_goal_after_ski": 5,
@@ -57,8 +59,8 @@
       "goal": 27,
       "free_open_cells": 4,
       "initial_score": 0,
-      "first_cascade": 50,
-      "winning_count": 50
+      "first_cascade": 30,
+      "winning_count": 30
     },
     "flag_protected_covered_cell": true,
     "timed_sudoku_retained_player_entry_after_mine_win": true,
@@ -123,7 +125,7 @@
   ],
   "measured_gravity_frames_per_row": [
     52,
-    47
+    48
   ],
   "timed_grid_retained_after_each_challenge": true,
   "countdowns_seconds": [
@@ -160,7 +162,7 @@
     0
   ],
   "sane_partial_preserved_after_insane_win": true,
-  "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "9e6e2f8101abf1f7bef4682b0b2e062471ff29e444e4382fc406f58f9fa6a183",
+  "rom": "prism.gbc",
+  "sha256": "004b460bb989ad8923797bfaafbabc2e66879fe91a4a539dd7b671e6812eb866",
   "result": "passed"
 }

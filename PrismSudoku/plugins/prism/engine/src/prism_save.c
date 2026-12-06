@@ -40,6 +40,26 @@
 #define DAILY_A 0x1da0u
 #define DAILY_MARK 0xb9u
 #define DAILY_SIZE 14u
+/* Pencil notes for the last Sane Classic puzzle touched: mark, level, the
+   board's 11 note-store tiles (81 masks of two bytes, padded to 88) and a
+   checksum. They reuse the v3 Insane table, which nothing reads once the
+   bank carries the layout signature. */
+#define NOTES_A OLD_TIMES
+#define NOTES_MARK 0xe1u
+#define NOTES_TILES 11u
+#define NOTES_SIZE (2u + NOTES_TILES * 16u + 2u)
+/* Fastest full practice round per minigame, after the notes in the same
+   spare table: a mark, then per game the seconds (two bytes) and a check
+   byte, so a torn write loses at most the one time being replaced. */
+#define PRACTICE_A (OLD_TIMES + 0xe0u)
+#define PRACTICE_MARK 0x9du
+/* One suspended Insane run per profile, in the spare record slots after
+   the 160 puzzles (cleared with them): mark, level, mode flags, cursor,
+   choice, the clock, time used and wins, all 81 cells and a checksum. */
+#define SUSPEND_A (LEVEL_BASE + (UWORD)PRISM_LEVELS * RECORD_SIZE)
+#define SUSPEND_MARK 0xc5u
+#define SUSPEND_HEAD 11u
+#define SUSPEND_SIZE (SUSPEND_HEAD + 81u + 2u)
 #define MIGRATE_A 0x1fe0u
 #define MIGRATE_B 0x1fe4u
 #define LAYOUT_SIGN 0x1fe8u
@@ -70,7 +90,7 @@ UBYTE prism_icons[PRISM_PROFILES], prism_profile_used[PRISM_PROFILES];
 UBYTE prism_status[LEVELS], prism_total;
 UBYTE prism_colors_only, prism_time_attack, prism_vision;
 UWORD prism_classic_score, prism_high_score;
-UBYTE prism_insane;
+UBYTE prism_insane, prism_muted, prism_music_off;
 UWORD prism_blocks_best;
 uint32_t prism_blocks_total;
 
@@ -155,7 +175,9 @@ static void save_active(UBYTE slot) {
 static void save_blocks(void) {
     ENABLE_RAM;
     SWITCH_RAM(PROFILE_BANK(prism_active_profile));
-    scratch[2] = prism_insane;
+    /* Bit 1 turns all sound off, bit 2 the music only. Older builds read
+       bit 0 only. */
+    scratch[2] = prism_insane | (prism_muted << 1) | (prism_music_off << 2);
     write_word(scratch + 3, prism_blocks_best);
     write_word(scratch + 5, (UWORD)prism_blocks_total);
     write_word(scratch + 7, (UWORD)(prism_blocks_total >> 16));
@@ -165,11 +187,13 @@ static void save_blocks(void) {
 
 static void load_blocks(UBYTE slot) {
     volatile UBYTE *rec = latest(PRISM_SRAM(BLOCKS_A), BLOCKS_SIZE, slot, BLOCKS_MARK);
-    prism_insane = 0;
+    prism_insane = prism_muted = prism_music_off = 0;
     prism_blocks_best = 0;
     prism_blocks_total = 0;
     if (rec) {
         prism_insane = rec[2] & 1u;
+        prism_muted = (rec[2] >> 1) & 1u;
+        prism_music_off = prism_muted | ((rec[2] >> 2) & 1u);
         prism_blocks_best = read_word(rec + 3);
         prism_blocks_total = ((uint32_t)read_word(rec + 7) << 16) | read_word(rec + 5);
     }
@@ -298,6 +322,8 @@ static void clear_records(void) {
     PRISM_WRITE(PRISM_SRAM(DAILY_A), 0);
     PRISM_WRITE(PRISM_SRAM(DAILY_A + SECOND_COPY), 0);
     PRISM_WRITE(PRISM_SRAM(JOURNAL), 0);
+    PRISM_WRITE(PRISM_SRAM(NOTES_A), 0);
+    PRISM_WRITE(PRISM_SRAM(PRACTICE_A), 0);
     PRISM_WRITE(PRISM_SRAM(INSANE_SIGN), 0);
     for (UBYTE i = 0; i < LEVEL_SLOTS; i++) PRISM_WRITE(level_record(i), 0);
     sign_layout();
@@ -460,6 +486,11 @@ static void migrate_legacy(void) {
     save_active(0);
 }
 
+void prism_default_name(UBYTE slot, char *out) BANKED {
+    static const char names[PRISM_PROFILES][PRISM_NAME_LENGTH + 1] = { "PLAYER", "SECOND", "THIRD", "FOURTH" };
+    memcpy(out, names[slot & 3u], PRISM_NAME_LENGTH + 1);
+}
+
 UBYTE prism_save_init(void) BANKED {
     ENABLE_RAM;
     SWITCH_RAM(PROFILE_BANK(0));
@@ -512,7 +543,7 @@ void prism_set_identity(UBYTE slot, const char *name, UBYTE icon) BANKED {
         if ((c >= 'A' && c <= 'Z') || (c == ' ' && length)) normalized[length++] = c;
     }
     while (length && normalized[length - 1] == ' ') normalized[--length] = 0;
-    if (!length) memcpy(normalized, "PLAYER", 7);
+    if (!length) prism_default_name(slot, normalized);
     ENABLE_RAM;
     SWITCH_RAM(PROFILE_BANK(slot));
     if (!prism_profile_used[slot]) {
@@ -574,6 +605,14 @@ void prism_set_insane(UBYTE insane) BANKED {
     insane = !!insane;
     if (prism_insane == insane) return;
     prism_insane = insane;
+    save_blocks();
+}
+
+void prism_set_sound(UBYTE mode) BANKED {
+    UBYTE muted = mode >= PRISM_SOUND_OFF, music_off = mode != PRISM_SOUND_ON;
+    if (prism_muted == muted && prism_music_off == music_off) return;
+    prism_muted = muted;
+    prism_music_off = music_off;
     save_blocks();
 }
 
@@ -731,4 +770,178 @@ UBYTE prism_daily_finish(UWORD day, UBYTE insane, UWORD seconds) BANKED {
     save_metadata(PRISM_SRAM(DAILY_A), DAILY_SIZE, prism_active_profile, DAILY_MARK);
     close_ram();
     return improved;
+}
+
+/* From prism_board.c; declared here so the save module builds on a host. */
+UBYTE prism_notes_tile(UBYTE tile, UBYTE *bytes) BANKED;
+
+static UWORD notes_seed(UBYTE level) {
+    return (UWORD)(level ^ 0x5au) + prism_active_profile * 11u;
+}
+
+/* Writes the board's notes for a Sane Classic puzzle. The mark is cleared
+   first and set last, so a torn write leaves no notes rather than wrong
+   ones. A board without notes just clears the mark. */
+void prism_store_notes(UBYTE level) BANKED {
+    volatile UBYTE *slot;
+    UBYTE a = (UBYTE)notes_seed(level), b = 0x65, any = 0;
+    if (level >= LEVELS || prism_insane) return;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    slot = PRISM_SRAM(NOTES_A);
+    if (!layout_ready()) { close_ram(); return; }
+    PRISM_WRITE(slot, 0);
+    PRISM_WRITE(slot + 1, level);
+    a += level;
+    b += a;
+    for (UBYTE t = 0; t < NOTES_TILES; ++t) {
+        volatile UBYTE *to = slot + 2u + (t << 4);
+        any |= prism_notes_tile(t, scratch);
+        for (UBYTE k = 0; k < 16u; ++k) {
+            PRISM_WRITE(to + k, scratch[k]);
+            a += scratch[k];
+            b += a;
+        }
+    }
+    if (any) {
+        PRISM_WRITE(slot + NOTES_SIZE - 2u, a);
+        PRISM_WRITE(slot + NOTES_SIZE - 1u, b);
+        PRISM_WRITE(slot, NOTES_MARK);
+    }
+    close_ram();
+}
+
+/* Copies saved notes for this puzzle into 88 masks. Returns 1 if the slot
+   holds this puzzle's notes. */
+UBYTE prism_restore_notes(UBYTE level, UWORD *masks) BANKED {
+    volatile UBYTE *slot;
+    UBYTE *bytes = (UBYTE *)masks, ok = 0;
+    UBYTE a = (UBYTE)notes_seed(level), b = 0x65;
+    if (prism_insane || level >= LEVELS) return 0;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    slot = PRISM_SRAM(NOTES_A);
+    if (layout_ready() && slot[0] == NOTES_MARK && slot[1] == level) {
+        for (UBYTE i = 1; i < NOTES_SIZE - 2u; ++i) {
+            a += slot[i];
+            b += a;
+            if (i >= 2u) bytes[i - 2u] = slot[i];
+        }
+        ok = slot[NOTES_SIZE - 2u] == a && slot[NOTES_SIZE - 1u] == b;
+    }
+    close_ram();
+    return ok;
+}
+
+static UBYTE practice_check(UBYTE game, UBYTE lo, UBYTE hi) {
+    return (UBYTE)(lo ^ (hi << 1) ^ 0xa5u ^ (game * 37u) ^ (prism_active_profile * 11u));
+}
+
+UWORD prism_practice_best(UBYTE game) BANKED {
+    UWORD seconds = 0;
+    if (game >= PRISM_PRACTICE_GAMES) return 0;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    volatile UBYTE *slot = PRISM_SRAM(PRACTICE_A);
+    if (layout_ready() && slot[0] == PRACTICE_MARK) {
+        volatile UBYTE *entry = slot + 1u + game * 3u;
+        if (entry[2] == practice_check(game, entry[0], entry[1])) seconds = entry[0] | ((UWORD)entry[1] << 8);
+    }
+    close_ram();
+    return seconds;
+}
+
+UBYTE prism_record_practice(UBYTE game, UWORD seconds) BANKED {
+    UWORD best = prism_practice_best(game);
+    if (game >= PRISM_PRACTICE_GAMES || !seconds || (best && best <= seconds)) return 0;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    volatile UBYTE *slot = PRISM_SRAM(PRACTICE_A);
+    if (!layout_ready()) { close_ram(); return 0; }
+    if (slot[0] != PRACTICE_MARK) {
+        for (UBYTE i = 1; i <= PRISM_PRACTICE_GAMES * 3u; ++i) PRISM_WRITE(slot + i, 0);
+        PRISM_WRITE(slot, PRACTICE_MARK);
+    }
+    volatile UBYTE *entry = slot + 1u + game * 3u;
+    PRISM_WRITE(entry + 2, 0);
+    PRISM_WRITE(entry, (UBYTE)seconds);
+    PRISM_WRITE(entry + 1, (UBYTE)(seconds >> 8));
+    PRISM_WRITE(entry + 2, practice_check(game, (UBYTE)seconds, (UBYTE)(seconds >> 8)));
+    close_ram();
+    return 1;
+}
+
+static UWORD suspend_seed(void) {
+    return 0x3cu + prism_active_profile * 13u;
+}
+
+void prism_suspend(const prism_run_t *run, const UBYTE *cells) BANKED {
+    UBYTE head[SUSPEND_HEAD], a = (UBYTE)suspend_seed(), b = 0x65;
+    if (run->level >= LEVELS) return;
+    head[0] = SUSPEND_MARK;
+    head[1] = run->level;
+    head[2] = run->flags;
+    head[3] = run->cursor;
+    head[4] = run->choice;
+    write_word(head + 5, run->seconds);
+    write_word(head + 7, run->elapsed);
+    write_word(head + 9, run->clears);
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    volatile UBYTE *slot = PRISM_SRAM(SUSPEND_A);
+    if (!layout_ready()) { close_ram(); return; }
+    PRISM_WRITE(slot, 0);
+    for (UBYTE i = 1; i < SUSPEND_SIZE - 2u; ++i) {
+        UBYTE value = i < SUSPEND_HEAD ? head[i] : cells[i - SUSPEND_HEAD];
+        PRISM_WRITE(slot + i, value);
+        a += value;
+        b += a;
+    }
+    PRISM_WRITE(slot + SUSPEND_SIZE - 2u, a);
+    PRISM_WRITE(slot + SUSPEND_SIZE - 1u, b);
+    PRISM_WRITE(slot, SUSPEND_MARK);
+    close_ram();
+}
+
+UBYTE prism_resume(UBYTE level, UBYTE flags, prism_run_t *run, UBYTE *cells) BANKED {
+    UBYTE a = (UBYTE)suspend_seed(), b = 0x65, ok = 0;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    volatile UBYTE *slot = PRISM_SRAM(SUSPEND_A);
+    if (layout_ready() && slot[0] == SUSPEND_MARK && slot[1] == level && slot[2] == flags) {
+        for (UBYTE i = 1; i < SUSPEND_SIZE - 2u; ++i) {
+            a += slot[i];
+            b += a;
+        }
+        ok = slot[SUSPEND_SIZE - 2u] == a && slot[SUSPEND_SIZE - 1u] == b;
+    }
+    if (ok) {
+        UBYTE head[SUSPEND_HEAD];
+        for (UBYTE i = 0; i < SUSPEND_HEAD; ++i) head[i] = slot[i];
+        for (UBYTE i = 0; i < 81u; ++i) {
+            UBYTE value = slot[SUSPEND_HEAD + i];
+            cells[i] = value > 9u ? 0 : value;
+        }
+        run->level = level;
+        run->flags = flags;
+        run->cursor = head[3] < 81u ? head[3] : 0;
+        run->choice = head[4] >= 1u && head[4] <= 9u ? head[4] : 1;
+        run->seconds = read_word(head + 5);
+        run->elapsed = read_word(head + 7);
+        run->clears = read_word(head + 9);
+        /* A run resumes once: leaving again saves it afresh. */
+        PRISM_WRITE(slot, 0);
+    }
+    close_ram();
+    return ok;
+}
+
+UBYTE prism_suspended_level(UBYTE flags) BANKED {
+    UBYTE level = 0xffu;
+    ENABLE_RAM;
+    SWITCH_RAM(PROFILE_BANK(prism_active_profile));
+    volatile UBYTE *slot = PRISM_SRAM(SUSPEND_A);
+    if (layout_ready() && slot[0] == SUSPEND_MARK && slot[2] == flags) level = slot[1];
+    close_ram();
+    return level;
 }

@@ -15,10 +15,10 @@
     297,
     297
   ],
-  "fuse_frames": 121,
+  "fuse_frames": 120,
   "blast_frames": 301,
   "flame_end_frames": {
-    "3": 8,
+    "3": 9,
     "45": 6,
     "53": 10,
     "75": 7
@@ -60,13 +60,17 @@
   "disconnect_and_rematch": true,
   "overlapping_locks_restored": true,
   "serial_clock_edges": [
-    444024,
+    415344,
     0
   ],
   "remix_race": "Tide 033 and 034 remixed from the session byte on both systems",
   "remix_session_candidates": 1,
   "starter_race": "S01 shipped on both systems",
   "race_choice_kept_between_rematches": true,
-  "rom_sha256": "9e6e2f8101abf1f7bef4682b0b2e062471ff29e444e4382fc406f58f9fa6a183",
+  "three_minute_race_start_seconds": [
+    180,
+    180
+  ],
+  "rom_sha256": "004b460bb989ad8923797bfaafbabc2e66879fe91a4a539dd7b671e6812eb866",
   "sameboy_revision": "ea667ad79aa28409f034b1fd6da7304e1844750d"
 }

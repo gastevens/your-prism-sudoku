@@ -1,0 +1,13 @@
+--- a/include/projectiles.h
++++ b/include/projectiles.h
+@@ -7,8 +7,8 @@
+ #include "collision.h"
+ #include "gbs_types.h"
+ 
+-#define MAX_PROJECTILES 5
+-#define MAX_PROJECTILE_DEFS 5
++#define MAX_PROJECTILES 1  /* Prism Sudoku has no projectiles */
++#define MAX_PROJECTILE_DEFS 1
+ 
+ extern projectile_def_t projectile_defs[MAX_PROJECTILES];
+ extern projectile_t *projectiles_active_head;

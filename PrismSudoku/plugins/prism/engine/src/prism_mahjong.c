@@ -7,6 +7,7 @@
 #include "prism_board.h"
 #include "prism_face.h"
 #include "prism_mahjong.h"
+#include "prism_sound.h"
 #include "prism_render.h"
 #include "prism_save.h"
 #include "prism_transition.h"
@@ -281,8 +282,9 @@ void prism_mahjong_open(UBYTE goal, UBYTE colors_only, UBYTE vision, UWORD seed)
     mahjong.pick = NONE;
     mahjong.cursor = WIDE + 2u;
     mahjong.shown = 0xff;
-    /* Thirty seconds, then eight more for each pair the goal asks for. */
-    mahjong.frames = (30u + 8u * goal) * 60u;
+    /* Thirty seconds, then six more for each pair the goal asks for. At
+       eight, a steady player used well under half of the clock. */
+    mahjong.frames = (30u + 6u * goal) * 60u;
     memcpy(mahjong.height, floor_height, PLACES);
     for (UBYTE layer = 0, n = 0; layer < 3u; ++layer)
         for (UBYTE place = 0; place < PLACES; ++place)
@@ -310,6 +312,7 @@ static UBYTE finish(UBYTE outcome) {
     fill_bkg_rect(1, 0, 13, 1, BLANK);
     text_at(1, 0, outcome == PRISM_MAHJONG_CLEARED ? "CLEARED" : "TIME UP");
     hint("");
+    if (outcome == PRISM_MAHJONG_CLEARED) prism_sfx(PRISM_SFX_GOAL);
     return outcome == PRISM_MAHJONG_CLEARED ? PRISM_MAHJONG_GOAL_MET : PRISM_MAHJONG_PLAYING;
 }
 
@@ -319,6 +322,7 @@ static UBYTE take(UBYTE first, UBYTE second) {
     --mahjong.height[second];
     mahjong.pick = NONE;
     ++mahjong.pairs;
+    prism_sfx(PRISM_SFX_SCORE);
     draw_counter();
     if (mahjong.pairs >= mahjong.goal) {
         draw_all();
@@ -369,13 +373,17 @@ UBYTE prism_mahjong_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
         if (pick != NONE) draw_place(pick);
     } else if (pressed & J_A) {
         UBYTE here = mahjong.cursor, pick = mahjong.pick;
-        if (!mahjong.height[here] || !free_in(mahjong.height, here)) return PRISM_MAHJONG_PLAYING;
+        if (!mahjong.height[here] || !free_in(mahjong.height, here)) {
+            prism_sfx(PRISM_SFX_REJECT);
+            return PRISM_MAHJONG_PLAYING;
+        }
         if (pick == here) {
             mahjong.pick = NONE;
         } else if (pick != NONE && top_face(pick) == top_face(here)) {
             return take(pick, here);
         } else {
             mahjong.pick = here;
+            prism_sfx(PRISM_SFX_PICK);
             if (pick != NONE) draw_place(pick);
         }
         draw_place(here);

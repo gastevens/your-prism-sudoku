@@ -14,6 +14,7 @@
 #include "prism_link.h"
 #include "prism_transition.h"
 #include "prism_face.h"
+#include "prism_mini.h"
 
 /* Generated artwork lives in separate auto-banked translation units. */
 void prism_load_title(void) BANKED;
@@ -37,10 +38,19 @@ void prism_load_cells_notice(void) BANKED;
 void prism_load_mahjong_notice(void) BANKED;
 void prism_load_block_end(void) BANKED;
 void prism_load_block_records(void) BANKED;
+void prism_load_books(void) BANKED;
 void prism_load_submit(void) BANKED;
 void prism_load_link(void) BANKED;
 void prism_load_library_daily(void) BANKED;
 void prism_load_library_starter(void) BANKED;
+#if PRISM_MINI
+void prism_load_mini_mines(void) BANKED;
+void prism_load_mini_blocks(void) BANKED;
+void prism_load_mini_ski(void) BANKED;
+void prism_load_mini_cells(void) BANKED;
+void prism_load_mini_mahjong(void) BANKED;
+void prism_load_mini_end(void) BANKED;
+#endif
 
 enum {
     PAGE_BOARD, PAGE_TITLE, PAGE_DAWN, PAGE_TIDE, PAGE_EMBER, PAGE_NOVA, PAGE_STARTER,
@@ -48,7 +58,8 @@ enum {
     PAGE_TIMED_PAUSE, PAGE_TIMED_WIN, PAGE_INSANE_GUIDE, PAGE_BLOCK_NOTICE,
     PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS,
     PAGE_LINK_ROLE, PAGE_LINK_WAIT, PAGE_LINK_LOST, PAGE_LINK_SETTLING, PAGE_LINK_RESULT,
-    PAGE_SUBMIT, PAGE_DAILY, PAGE_CELLS_NOTICE, PAGE_MAHJONG_NOTICE
+    PAGE_SUBMIT, PAGE_DAILY, PAGE_CELLS_NOTICE, PAGE_MAHJONG_NOTICE,
+    PAGE_MINI_INTRO, PAGE_MINI_END, PAGE_BOOKS, PAGE_TIP
 };
 
 /* Large digits take four tiles each. The large S for Starter puzzles has
@@ -91,8 +102,21 @@ static void show_page(uint8_t page) {
         case PAGE_MAHJONG_NOTICE: prism_load_mahjong_notice(); break;
         case PAGE_BLOCK_END: prism_load_block_end(); break;
         case PAGE_BLOCK_RECORDS: prism_load_block_records(); break;
+        case PAGE_BOOKS: prism_load_books(); break;
         case PAGE_SUBMIT: prism_load_submit(); break;
         case PAGE_DAILY: prism_load_library_daily(); break;
+#if PRISM_MINI
+        case PAGE_MINI_INTRO:
+            switch (PRISM_MINI - 1) {
+                case PRISM_CHALLENGE_MINES: prism_load_mini_mines(); break;
+                case PRISM_CHALLENGE_BLOCKS: prism_load_mini_blocks(); break;
+                case PRISM_CHALLENGE_SKI: prism_load_mini_ski(); break;
+                case PRISM_CHALLENGE_CELLS: prism_load_mini_cells(); break;
+                default: prism_load_mini_mahjong(); break;
+            }
+            break;
+        case PAGE_MINI_END: prism_load_mini_end(); break;
+#endif
         case PAGE_LINK_ROLE: case PAGE_LINK_WAIT: case PAGE_LINK_LOST:
         case PAGE_LINK_SETTLING: case PAGE_LINK_RESULT: prism_load_link(); break;
         default:
@@ -281,7 +305,7 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     label(15, 3, PRISM_VERSION, 4, 3);
     label(1, 5, timed ? "HIGH SCORE" : "CLASSIC SCORE", 14, 0);
     draw_number(15, 5, timed ? prism_high_score : prism_classic_score, 5);
-    for (i = SETUP_SOLO; i <= SETUP_DIFFICULTY; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
+    for (i = SETUP_SOLO; i <= SETUP_SOUND; ++i) label(1, 7 + i * 2, i == row ? ">" : "", 1, 2);
     label(2, 7, "SOLO PLAY", 9, row == SETUP_SOLO ? 2 : 0);
     label(11, 7, row == SETUP_LINK ? ">" : "", 1, 2);
     label(12, 7, "LINK 2P", 7, row == SETUP_LINK ? 2 : 0);
@@ -289,9 +313,10 @@ void prism_setup(UBYTE row, UBYTE unnumbered, UBYTE timed) BANKED {
     label(8, 11, timed ? "TIME ATTACK" : "CLASSIC", 11, 2);
     label(8, 13, displays[prism_vision], 12, 2);
     label(8, 15, prism_insane ? "INSANE" : "SANE", 11, 2);
+    label(8, 17, prism_muted ? "OFF" : prism_music_off ? "FX" : "ON", 3, 2);
 }
 
-void prism_link_menu(UBYTE page, UBYTE selection, UBYTE race) BANKED {
+void prism_link_menu(UBYTE page, UBYTE selection, UBYTE race, UBYTE minutes) BANKED {
     static const char * const races[PRISM_RACE_BOOKS * 2] = {
         "< DAWN 001 >", "< DAWN REMIX >", "< TIDE 033 >", "< TIDE REMIX >",
         "< EMBER 065 >", "< EMBER REMIX >", "< NOVA 097 >", "< NOVA REMIX >",
@@ -306,8 +331,13 @@ void prism_link_menu(UBYTE page, UBYTE selection, UBYTE race) BANKED {
         /* The host picks where the race starts; the guest follows. */
         label(1, 11, selection ? "HOST PICKS RACE" : races[PRISM_RACE_BOOK(race) * 2u + (race >> 3)], 18,
               selection ? 0 : 3);
-        label(1, 12, "05:00  MOST SOLVED", 18, 3);
+        /* The host also sets the race length: 3, 5 or 10 minutes. */
+        char line[19] = "05:00  MOST SOLVED";
+        line[0] = '0' + minutes / 10u;
+        line[1] = '0' + minutes % 10u;
+        label(1, 12, selection ? "MOST SOLVED WINS" : line, 18, 3);
         label(1, 14, "TIES USE BOX SCORE", 18, 0);
+        label(1, 15, selection ? "" : "SEL RACE TIME", 18, 0);
         label(1, 16, "A CHOOSE   B BACK", 18, 0);
     } else if (page == PRISM_MATCH_WAIT) {
         label(1, 4, selection ? "GUEST READY" : "HOST READY", 18, 3);
@@ -340,7 +370,7 @@ void prism_link_result(UBYTE mine, UWORD my_score, UBYTE theirs, UWORD their_sco
     label(1, 16, "B BACK", 18, 2);
 }
 
-void prism_block_records(UBYTE practice_game, UBYTE result) BANKED {
+void prism_block_records(UBYTE practice_game, UBYTE practice_size, UBYTE result) BANKED {
     static const char * const games[PRISM_CHALLENGE_COUNT] = {
         "< MINESWEEPER >", "< BLOCK RUN >", "< PRISM SKI >", "< FREE CELL >", "< MAHJONG >"
     };
@@ -359,10 +389,104 @@ void prism_block_records(UBYTE practice_game, UBYTE result) BANKED {
         if (prism_best(level, 0, 0) || prism_best(level, 1, 0) || prism_best(level, 0, 1)) ++bests;
     three_digits(bests, number);
     label(16, 13, number, 3, 3);
-    label(10, 15, result == PRISM_PRACTICE_WON ? "CLEARED" : result == PRISM_PRACTICE_LOST ? "TRY AGAIN" : "",
-          9, 3);
+    label(12, 3, "^ BOOKS", 7, 2);
+    static const char * const sizes[PRISM_PRACTICE_SIZES] = {
+        "A PLAY  ^ 1 BOX", "A PLAY  ^ 3 BOXES", "A PLAY  ^ 6 BOXES", "A PLAY  ^ 9 BOXES", "A PLAY  ^ FULL"
+    };
+    /* The small font has no down arrow: flip its up arrow. */
+    static const UBYTE flipped = 0x40u;
+    if (result == PRISM_PRACTICE_NONE) {
+        /* The fastest full game of the minigame on show. */
+        UWORD best = prism_practice_best(practice_game);
+        char text[10] = "BEST -:--";
+        if (best) {
+            if (best > 599u) best = 599u;
+            text[5] = '0' + best / 60u;
+            text[7] = '0' + (best % 60u) / 10u;
+            text[8] = '0' + best % 10u;
+        }
+        label(10, 15, text, 9, 2);
+    } else label(10, 15, result == PRISM_PRACTICE_BEST ? "NEW BEST" : result == PRISM_PRACTICE_WON ? "CLEARED" : "TRY AGAIN",
+                 9, 3);
     label(1, 16, games[practice_game], 18, 2);
-    label(1, 17, "A PLAY     B BACK", 18, 0);
+    label(1, 17, sizes[practice_size < PRISM_PRACTICE_SIZES ? practice_size : 1], 18, 0);
+    VBK_REG = 1;
+    set_bkg_tiles(9, 17, 1, 1, &flipped);
+    VBK_REG = 0;
+}
+
+/* A tip before each of the first Starter puzzles, on a plain page. The
+   small font has no commas or apostrophes. */
+void prism_starter_tip(UBYTE tip) BANKED {
+    static const char * const lines[PRISM_STARTER_TIPS][5] = {
+        { "EVERY ROW", "EVERY COLUMN AND", "EVERY 3X3 BOX", "HOLDS EACH PIECE", "EXACTLY ONCE." },
+        { "FIND A ROW COLUMN", "OR BOX WITH ONE", "GAP LEFT. THE", "MISSING PIECE", "GOES THERE." },
+        { "PICK A PIECE AND A", "BOX THAT LACKS IT.", "ROWS AND COLUMNS", "THAT HAVE IT RULE", "OUT CELLS THERE." },
+        { "WHEN STUCK OPEN", "THE PICKER AND", "PRESS SELECT TO", "PENCIL A NOTE.", "" },
+        { "IN SANE UP AND", "DOWN IN THE PICKER", "SKIP PIECES THAT", "CANNOT GO THERE.", "" }
+    };
+    char title[16] = "STARTER TIP 1/5";
+    if (tip >= PRISM_STARTER_TIPS) tip = 0;
+    title[12] = '1' + tip;
+    show_page(PAGE_TIP);
+    label(1, 2, title, 18, 3);
+    for (UBYTE i = 0; i < 5u; ++i) label(1, 5u + 2u * i, lines[tip][i], 18, 0);
+    label(1, 16, "A START    B BACK", 18, 2);
+}
+
+/* Records > Books: a square per puzzle, sixteen to a row and two rows per
+   book. Nine tiles cover every pair of neighbors: to do, solved, or solved
+   with an Insane best. */
+enum { SQUARE_TILES = 120 };
+
+void prism_books(void) BANKED {
+    static const UBYTE firsts[5] = { PRISM_STARTER_FIRST, 0, 32, 64, 96 };
+    static const UBYTE slots[5] = { 5, 1, 2, 3, 4 };
+    UBYTE tile[16];
+    show_page(PAGE_BOOKS);
+    for (UBYTE pair = 0; pair < 9u; ++pair) {
+        for (UBYTE y = 0; y < 8u; ++y) {
+            UBYTE lo = 0, hi = 0;
+            for (UBYTE half = 0; half < 2u; ++half) {
+                UBYTE state = half ? pair % 3u : pair / 3u, shift = half ? 3u : 7u;
+                if (y < 1u || y > 6u) continue;
+                if (state) {
+                    hi |= 7u << (shift - 2u);
+                    if (state == 2u) lo |= 7u << (shift - 2u);
+                } else lo |= (y == 1u || y == 6u ? 7u : 5u) << (shift - 2u);
+            }
+            tile[2u * y] = lo;
+            tile[2u * y + 1u] = hi;
+        }
+        set_bkg_data(SQUARE_TILES + pair, 1, tile);
+    }
+    for (UBYTE book = 0; book < 5u; ++book) {
+        UBYTE row = 3u + 3u * book, solved = 0, state[32];
+        char count[6];
+        for (UBYTE i = 0; i < 32u; ++i) {
+            UBYTE level = firsts[book] + i;
+            state[i] = prism_best(level, 0, 1) ? 2u : (prism_status[level] & PRISM_CLEARED) ? 1u : 0u;
+            if (state[i]) ++solved;
+        }
+        for (UBYTE half = 0; half < 2u; ++half) {
+            for (UBYTE x = 0; x < 8u; ++x) {
+                UBYTE i = half * 16u + x * 2u;
+                menu_line[x] = SQUARE_TILES + state[i] * 3u + state[i + 1u];
+            }
+            set_bkg_tiles(9, row + half, 8, 1, menu_line);
+            memset(menu_line, slots[book], 8);
+            VBK_REG = 1;
+            set_bkg_tiles(9, row + half, 8, 1, menu_line);
+            VBK_REG = 0;
+        }
+        count[0] = '0' + solved / 10u;
+        count[1] = '0' + solved % 10u;
+        count[2] = '/';
+        count[3] = '3';
+        count[4] = '2';
+        count[5] = 0;
+        label(2, row + 1u, count, 5, 2);
+    }
 }
 
 void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE unready_boxes) BANKED {
@@ -407,6 +531,38 @@ void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED {
     draw_number(14, 12, prism_blocks_best, 5);
 }
 
+#if PRISM_MINI
+/* A standalone mini plays round after round. Each round won raises the goal
+   the way a won challenge does in Insane, starting from three boxes. */
+void prism_mini_intro(UWORD round) BANKED {
+    static const char * const units[PRISM_CHALLENGE_COUNT] = {
+        "SAFE GOAL", "LINE GOAL", "METER GOAL", "CARD GOAL", "PAIR GOAL"
+    };
+    UBYTE game = PRISM_MINI - 1;
+    UWORD clears = round - 1u, goal;
+    if (game == PRISM_CHALLENGE_MINES) goal = prism_mine_goal(PRISM_MINI_BOXES, clears);
+    else if (game == PRISM_CHALLENGE_BLOCKS) goal = prism_block_line_goal(clears, PRISM_MINI_BOXES);
+    else if (game == PRISM_CHALLENGE_SKI) goal = prism_ski_goal(PRISM_MINI_BOXES, clears);
+    else if (game == PRISM_CHALLENGE_CELLS) goal = prism_cell_goal(PRISM_MINI_BOXES, clears);
+    else goal = prism_pair_goal(PRISM_MINI_BOXES, clears);
+    show_page(PAGE_MINI_INTRO);
+    draw_number(14, 5, round, 5);
+    label(1, 7, units[game], 11, 2);
+    draw_number(14, 7, goal, 5);
+}
+
+void prism_mini_end(UWORD wins) BANKED {
+    static const char * const endings[PRISM_CHALLENGE_COUNT] = {
+        "YOU HIT A MINE", "STACK HIT THE TOP", "YOU HIT A TREE",
+        "THE CLOCK RAN OUT", "THE CLOCK RAN OUT"
+    };
+    show_page(PAGE_MINI_END);
+    label(1, 4, endings[PRISM_MINI - 1], 18, 3);
+    draw_number(14, 10, wins, 5);
+    draw_number(14, 12, prism_blocks_best, 5);
+}
+#endif
+
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
                    UBYTE unnumbered, UBYTE timed, UWORD best) BANKED {
     static const char * const insane_clock[] = {
@@ -424,7 +580,9 @@ void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
     if (!timed && prism_vision != PRISM_VISION_ORIGINAL) heading = tile_style(unnumbered);
     if (!timed && prism_insane) heading = "INSANE";
     label(9, 10, heading, 10, 0);
-    label(1, 16, timed || prism_insane ? "A NEW RUN  B SETUP" : "A PLAY     B SETUP", 18, 0);
+    /* For Insane, progress means a run left through Level Select. */
+    label(1, 16, progress && prism_insane ? "A RESUME   B SETUP" : timed || prism_insane ? "A NEW RUN  B SETUP"
+          : "A PLAY     B SETUP", 18, 0);
     if (timed) {
         clock_label(9, 12, best, 1);
         label(9, 13, prism_insane ? "INSANE" : tile_style(unnumbered), 10, book + 1);
@@ -433,7 +591,7 @@ void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
         completion_count(9, 13, total, 0);
     }
     /* Insane opens with 3, 4, 6, 8 or 10 minutes, by book. */
-    label(9, 14, prism_insane ? insane_clock[book] : "", 11, 0);
+    label(9, 14, prism_insane ? (progress ? "RUN SAVED" : insane_clock[book]) : "", 11, progress ? book + 1 : 0);
 }
 
 /* The daily page: the day in large digits, the best time for the current
@@ -506,6 +664,7 @@ void prism_pause(UBYTE level, UBYTE item, UBYTE timed, UWORD elapsed, UWORD best
     if (leave_armed == PRISM_ARMED_RESTART) label(1, 17, "A AGAIN TO RESTART", 19, 3);
     else if (leave_armed == PRISM_NOTE_CLEAN) label(1, 17, "NO MISTAKES FOUND", 19, 3);
     else if (leave_armed) label(1, 17, "A AGAIN TO LEAVE", 19, 3);
+    else if (prism_insane && !day) label(1, 17, "LEAVING SAVES RUN", 19, timed ? 2 : 3);
     else if (timed) label(1, 17, "LEAVING ENDS RUN", 19, 2);
     else if (prism_insane) label(1, 17, "LEAVING ENDS RUN", 19, 3);
     else label(1, 17, "A CHOOSE    B BACK", 19, 2);
