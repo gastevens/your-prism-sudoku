@@ -772,7 +772,11 @@ class SaveTest(unittest.TestCase):
         self.api.prism_store_notes(74)
         self.assertIsNone(self.saved_notes(73))
         self.assertEqual(self.saved_notes(74), {5: 2})
-        # An empty board clears the slot.
+        # Restarting or solving another puzzle without notes keeps them.
+        self.set_board_notes({})
+        self.api.prism_store_notes(73)
+        self.assertEqual(self.saved_notes(74), {5: 2})
+        # An empty board clears its own puzzle's slot.
         self.set_board_notes({})
         self.api.prism_store_notes(74)
         self.assertIsNone(self.saved_notes(74))

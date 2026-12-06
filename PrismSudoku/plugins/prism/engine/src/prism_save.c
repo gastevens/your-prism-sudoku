@@ -781,33 +781,38 @@ static UWORD notes_seed(UBYTE level) {
 
 /* Writes the board's notes for a Sane Classic puzzle. The mark is cleared
    first and set last, so a torn write leaves no notes rather than wrong
-   ones. A board without notes just clears the mark. */
+   ones. A board without notes clears only its own puzzle's notes, so
+   playing another puzzle without notes keeps the last noted one. */
 void prism_store_notes(UBYTE level) BANKED {
     volatile UBYTE *slot;
     UBYTE a = (UBYTE)notes_seed(level), b = 0x65, any = 0;
     if (level >= LEVELS || prism_insane) return;
+    for (UBYTE t = 0; t < NOTES_TILES; ++t) any |= prism_notes_tile(t, scratch);
     ENABLE_RAM;
     SWITCH_RAM(PROFILE_BANK(prism_active_profile));
     slot = PRISM_SRAM(NOTES_A);
     if (!layout_ready()) { close_ram(); return; }
+    if (!any) {
+        if (slot[1] == level) PRISM_WRITE(slot, 0);
+        close_ram();
+        return;
+    }
     PRISM_WRITE(slot, 0);
     PRISM_WRITE(slot + 1, level);
     a += level;
     b += a;
     for (UBYTE t = 0; t < NOTES_TILES; ++t) {
         volatile UBYTE *to = slot + 2u + (t << 4);
-        any |= prism_notes_tile(t, scratch);
+        prism_notes_tile(t, scratch);
         for (UBYTE k = 0; k < 16u; ++k) {
             PRISM_WRITE(to + k, scratch[k]);
             a += scratch[k];
             b += a;
         }
     }
-    if (any) {
-        PRISM_WRITE(slot + NOTES_SIZE - 2u, a);
-        PRISM_WRITE(slot + NOTES_SIZE - 1u, b);
-        PRISM_WRITE(slot, NOTES_MARK);
-    }
+    PRISM_WRITE(slot + NOTES_SIZE - 2u, a);
+    PRISM_WRITE(slot + NOTES_SIZE - 1u, b);
+    PRISM_WRITE(slot, NOTES_MARK);
     close_ram();
 }
 
