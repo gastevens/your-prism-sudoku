@@ -154,13 +154,50 @@ def apply(state, move):
     return tuple(c), tuple(f), tuple(h)
 
 
+def safe_home(state, card):
+    """prism_cells.c's safe_home(): no card still out could need this one."""
+    home = state[2]
+    rank, suit = card
+    if home[suit] + 1 != rank:
+        return False
+    if rank <= 2:
+        return True
+    other = (suit & 1) ^ 1
+    return home[other] + 1 >= rank and home[other + 2] + 1 >= rank
+
+
+def auto_home(state):
+    """Safe cards fly home by themselves until none is left."""
+    while True:
+        for src in range(COLUMNS + CELLS):
+            card = source(state, src)
+            if card and safe_home(state, card):
+                state = apply(state, (src, "home", None))
+                break
+        else:
+            return state
+
+
+def settled_cells(p):
+    """Read the table once the cards flying home have landed."""
+    state = read_cells(p)
+    for _ in range(40):
+        p.wait(12)
+        now = read_cells(p)
+        if now == state:
+            return state
+        state = now
+    raise AssertionError("Free Cell cards kept moving")
+
+
 def canonical(state):
     columns, free, home = state
     return tuple(sorted(columns)), tuple(sorted(free, key=lambda c: c or (0, 0))), home
 
 
 def plan(state, goal, limit=400000):
-    """Depth-first search for moves that send `goal` cards home."""
+    """Depth-first search for moves that send `goal` cards home. After each
+    move, safe cards fly home as they do on the cartridge."""
     seen = set()
     path = []
 
@@ -175,6 +212,7 @@ def plan(state, goal, limit=400000):
         for src in range(COLUMNS + CELLS):
             after = apply(state, (src, "home", None))
             if after:
+                after = auto_home(after)
                 path.append((src, "home", None))
                 if search(after):
                     return True
@@ -193,6 +231,7 @@ def plan(state, goal, limit=400000):
         for move in moves:
             after = apply(state, move)
             if after:
+                after = auto_home(after)
                 path.append(move)
                 if search(after):
                     return True
@@ -227,11 +266,16 @@ class Cursor:
 
 
 def play_cells(p, goal):
+    """Plan from the table once safe cards have flown home, then make each
+    move and let the safe cards it frees fly home before the next."""
     cursor = Cursor(p, 0, 1, COLUMNS)
-    state = read_cells(p)
-    moves = plan(state, goal)
-    for src, kind, where in moves:
-        expected = apply(state, (src, kind, where))
+    state = settled_cells(p)
+    made = 0
+    for src, kind, where in plan(state, goal) if sum(state[2]) < goal else ():
+        made += 1
+        moved = apply(state, (src, kind, where))
+        expected = auto_home(moved)
+        flying = sum(expected[2]) - sum(moved[2])
         cursor.go(src if src < COLUMNS else src - COLUMNS, 1 if src < COLUMNS else 0)
         if kind == "home":
             p.press("b", 4)
@@ -239,11 +283,17 @@ def play_cells(p, goal):
             p.press("a", 4)
             cursor.go(where, 1 if kind == "column" else 0)
             p.press("a", 4)
+        if sum(expected[2]) >= goal:
+            # The goal ends the round, perhaps as a freed card flies home.
+            if flying:
+                p.wait(10 * flying + 6)
+            break
+        # One safe card flies home every ten frames, once the hand is empty.
+        if flying:
+            p.wait(10 * flying + 6)
         state = read_cells(p)
         require(state == expected, f"Free Cell move {src}->{kind} {where} left {state}, expected {expected}")
-        if sum(state[2]) >= goal:
-            break
-    return len(moves)
+    return made
 
 
 # Mahjong ---------------------------------------------------------------------
@@ -274,6 +324,8 @@ def play_mahjong(p, goal):
             cursor.go(place % WIDE, place // WIDE, DEEP)
             p.press("a", 4)
         pairs += 1
+        # A matched pair flickers for 18 frames before it is taken.
+        p.wait(20)
         # A shuffle can hold the game for most of a second before it redraws
         # anything, so first wait for the board to change, then for it to settle.
         settled = read_mahjong(p)

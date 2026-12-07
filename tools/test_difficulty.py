@@ -292,7 +292,12 @@ def restart_insane(p, board):
 
 def mine_centers(p):
     # The cursor changes the corner pixels. The middle of each cell identifies
-    # its tile even while the cursor is resting there.
+    # its tile even while the cursor is resting there. A mine shakes the
+    # screen sideways for a moment; read it once it is still.
+    for _ in range(60):
+        if p.gb.memory[0xFF43] == 0:
+            break
+        p.wait(1)
     image = p.image()
     return {(x, y): image.crop((18 + 8*x, 34 + 8*y, 22 + 8*x, 38 + 8*y)).tobytes()
             for y in range(9) for x in range(9)}
@@ -361,7 +366,8 @@ def mine_play(p, cursor, hidden, target, seek_mine=False):
             if index:
                 p.restore_checkpoint(before)
             mine_move(p, cursor, choice)
-            p.press("a", 12)
+            # A mine shakes the screen for up to half a second.
+            p.press("a", 36)
             if has_label(p, 2, 15, "MINE HIT"):
                 require(not shield, "A mine ended the round while the shield was up")
                 if seek_mine:
@@ -386,9 +392,18 @@ def mine_play(p, cursor, hidden, target, seek_mine=False):
             score = exposed
             cursor = choice
             if score < target:
-                # Pressing A twice on the same revealed tile earns no credit.
-                p.press("a")
-                p.label(13, 6, f"{score}/{target}")
+                # A second press on a revealed square earns nothing, unless
+                # it is a digit whose mines are all shown: then it digs the
+                # squares around it, which must all be safe.
+                p.press("a", 36)
+                require(not has_label(p, 2, 15, "MINE HIT"), "A chord dig set off a mine")
+                if not has_label(p, 2, 15, "CLEARED"):
+                    again = sum(tile != hidden for tile in mine_centers(p).values()) - 4 - (not shield)
+                    require(again >= score, "A second press hid squares")
+                    p.label(13, 6, f"{again}/{target}")
+                    score = again
+                else:
+                    score = max(score, target)
             break
         else:
             raise AssertionError("Could not find the requested safe cascade or mine on this field")
@@ -588,12 +603,20 @@ def ski_course(p, goal):
     """
     steering = 0
     held = None
+    steered = 3
     for frame in range(6000):
         if has_label(p, 1, 16, "FINISH"):
             break
         require(not has_label(p, 1, 16, "CRASH"), "Skier crashed despite steering clear")
         lane, skiers = ski_sprites(p)
         tops = ski_obstacles(p)
+        # Steering changes lanes at once, but the rider slides across over a
+        # few frames. Until it arrives, go by the lane last steered to.
+        sliding = p.gb.get_sprite(SKI_RIDER_SLOT).x % 16 != 8
+        if sliding:
+            lane = steered
+        else:
+            steered = lane
 
         def threat(l, reach):
             return any(40 < top <= 40 + reach for top in tops[l])
@@ -617,8 +640,9 @@ def ski_course(p, goal):
             keys.append("a")
         elif not threat(lane, 64) and not crowded(lane, 72):
             keys.append("down")
-        # Each new direction press steps one lane; release between steps.
-        if keys and keys == held and keys[0] in ("left", "right"):
+        # Each new direction press steps one lane; release between steps,
+        # and wait for the rider to arrive before the next step.
+        if keys and keys[0] in ("left", "right") and (keys == held or sliding):
             keys = []
         if keys != held:
             for key in held or ():
@@ -627,6 +651,7 @@ def ski_course(p, goal):
                 p.gb.button_press(key)
                 if key in ("left", "right"):
                     steering += 1
+                    steered += 1 if key == "right" else -1
             held = keys
         p.gb.tick(1, True)
     for key in held or ():

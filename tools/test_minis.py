@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Play each standalone mini ROM from tools/build_minis.py.
 
-Every mini must boot straight to ROUND 1 with the three-box goal. Minesweeper,
+Every mini must boot to its own title page with the best run, and START
+must open ROUND 1 with the three-box goal. Minesweeper,
 Prism Ski, Free Cell and Mahjong are won once, which must open ROUND 2 with a
 larger goal, and then lost. Block Run is lost at once. Each loss must show
-the run's rounds and the best run, and A must start again at ROUND 1.
+the run's rounds and the best run. B must return to the title, now showing
+that best run, and A must start again at ROUND 1.
 
     python3 tools/test_minis.py build/minis --output verification/minis
 """
@@ -34,6 +36,12 @@ def intro(p, title, unit, round_, goal):
     p.label(14, 7, str(goal))
 
 
+def title_page(p, slug, best):
+    require(wait_for(p, 4, 13, 'BEST RUN', 600), f"{slug}: the title page did not appear")
+    p.label(13, 13, str(best))
+    require(wait_for(p, 5, 15, 'PRESS START', 60), f"{slug}: PRESS START did not blink on")
+
+
 def start(p):
     p.wait(20)
     p.press('a', 30)
@@ -59,6 +67,9 @@ def win(p, slug, goal):
     elif slug == 'free-cell':
         play_cells(p, goal)
     else:
+        # Mahjong borrows the board's piece art and lays out a deal first.
+        require(wait_for(p, 1, 0, 'MAHJONG', 120), "Mahjong did not open")
+        p.wait(10)
         play_mahjong(p, goal)
 
 
@@ -81,6 +92,9 @@ def play(rom, slug, evidence):
     title, unit, first, second, ending = MINIS[slug]
     p = DifficultyPlayer(rom, evidence)
     try:
+        title_page(p, slug, 0)
+        p.picture(f'{slug}-title')
+        p.press('start', 20)
         intro(p, title, unit, 1, first)
         p.picture(f'{slug}-round-1')
         start(p)
@@ -97,6 +111,8 @@ def play(rom, slug, evidence):
         p.label(14, 12, str(wins))
         p.picture(f'{slug}-run-over')
         p.wait(20)
+        p.press('b', 20)
+        title_page(p, slug, wins)
         p.press('a', 20)
         intro(p, title, unit, 1, first)
     except AssertionError:

@@ -24,7 +24,8 @@
 
 enum { TITLE, PROFILES, EDITOR, SETUP, LIBRARY, GUIDE, BOARD, PAUSE, SOLVED,
        CHALLENGE_NOTICE, CHALLENGE_GAME, CHALLENGE_END, BLOCK_RECORDS, SUBMIT_CONFIRM,
-       LINK_ROLE, LINK_WAITING, LINK_BOARD, LINK_SETTLING, LINK_SCORE, LINK_LOST, BOOKS, TIP };
+       LINK_ROLE, LINK_WAITING, LINK_BOARD, LINK_SETTLING, LINK_SCORE, LINK_LOST, BOOKS, TIP,
+       MINI_TITLE };
 static UBYTE screen, guide_return, level, cells[81], givens[81];
 static UBYTE cursor, choice, picking, flash, pause_item, initialized, leave_armed;
 static UBYTE held_direction, repeat_wait, victory_ticks;
@@ -1121,6 +1122,15 @@ static void mini_round(void) {
     screen = CHALLENGE_NOTICE;
     prism_mini_intro(challenge_clears + 1u);
 }
+
+/* The mini opens on its own title page, with the best run so far. */
+static UBYTE mini_blink;
+static void mini_title(void) {
+    screen = MINI_TITLE;
+    mini_blink = 0;
+    challenge_clears = 0;
+    prism_mini_title(prism_blocks_best);
+}
 #endif
 
 /* The menus share one loop; a puzzle plays its book's song, and the
@@ -1157,8 +1167,7 @@ void prism_update(void) BANKED {
         }
 #if PRISM_MINI
         prism_insane = 1;
-        challenge_clears = 0;
-        mini_round();
+        mini_title();
 #endif
         return;
     }
@@ -1206,6 +1215,7 @@ void prism_update(void) BANKED {
             UBYTE goal_met, cleared, lost;
             UWORD ticks = frame_delta();
             add_elapsed(ticks);
+            prism_shake_tick(ticks);
             if (challenge_kind == PRISM_CHALLENGE_BLOCKS) {
                 UBYTE result = prism_blocks_tick(joy, joy_pressed, dir, ticks);
                 goal_met = result == PRISM_BLOCKS_GOAL_MET;
@@ -1254,6 +1264,16 @@ void prism_update(void) BANKED {
         }
         case CHALLENGE_END:
             if (INPUT_A_PRESSED || INPUT_START_PRESSED) { challenge_clears = 0; mini_round(); }
+            else if (INPUT_B_PRESSED) mini_title();
+            break;
+        case MINI_TITLE:
+            /* PRESS START blinks about twice a second. */
+            if (!(++mini_blink & 15u)) prism_mini_blink(!(mini_blink & 16u));
+            if (INPUT_A_PRESSED || INPUT_START_PRESSED) {
+                prism_sfx(PRISM_SFX_MENU);
+                challenge_clears = 0;
+                mini_round();
+            }
             break;
 #else
             if (cleared) resume_after_challenge();

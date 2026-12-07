@@ -1,5 +1,5 @@
 {
-  "version": "V3.3",
+  "version": "V3.4",
   "starter_puzzles": 32,
   "givens": [
     56,
@@ -41,6 +41,6 @@
   ],
   "keys": 169,
   "rom": "Prism-Sudoku-v3.gbc",
-  "sha256": "dcc2d35ffd54d49c754709646cd769f444a90a09ad2ff93231b289bb5db518d2",
+  "sha256": "519562a31c9b3e227ab5f0abfd19cc81c60440c48ea4ac255c3af3ae3a0ab33e",
   "result": "passed"
 }

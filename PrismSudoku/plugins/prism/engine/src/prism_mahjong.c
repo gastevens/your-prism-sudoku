@@ -19,7 +19,8 @@
    grid shows only its top tile. */
 enum { WIDE = PRISM_MAHJONG_WIDE, DEEP = PRISM_MAHJONG_DEEP, PLACES = WIDE * DEEP,
        TILES = 36, PAIRS = TILES / 2, FACES = 9, RESULT_FRAMES = 75,
-       NONE = 0xff, GRID_X = 1, GRID_Y = 3, NOTE_FRAMES = 90, TRIES = 24 };
+       NONE = 0xff, GRID_X = 1, GRID_Y = 3, NOTE_FRAMES = 90, TRIES = 24,
+       FLASH_FRAMES = 18, HINT_FRAMES = 150, HINT_COST = 5 * 60, WARN_SECONDS = 10 };
 /* The board's pieces use tiles 0-193 and its cursor copies 248-255. */
 enum { FONT = 194, BLANK = FONT + 44, PIP = BLANK + 1, DIM_PIP = PIP + 3,
        LEFT_MARK = DIM_PIP + 3, RIGHT_MARK, PICK_MARK };
@@ -152,12 +153,20 @@ static UBYTE top_face(UBYTE place) {
     return mahjong.face[mahjong.height[place] - 1u][place];
 }
 
+/* Find two free tiles that match. The first is kept in hint_a and the
+   second in hint_b. */
 static UBYTE any_pair(void) {
     UBYTE seen[FACES];
-    memset(seen, 0, sizeof(seen));
+    memset(seen, NONE, sizeof(seen));
     for (UBYTE place = 0; place < PLACES; ++place) {
         if (!mahjong.height[place] || !free_in(mahjong.height, place)) continue;
-        if (seen[top_face(place)]++) return 1;
+        UBYTE face = top_face(place);
+        if (seen[face] != NONE) {
+            mahjong.hint_a = seen[face];
+            mahjong.hint_b = place;
+            return 1;
+        }
+        seen[face] = place;
     }
     return 0;
 }
@@ -193,6 +202,7 @@ static UBYTE glyph(char c) {
     if (c >= '0' && c <= '9') return FONT + 1 + c - '0';
     if (c == '/') return FONT + 37;
     if (c == ':') return FONT + 42;
+    if (c == '-') return FONT + 40;
     return BLANK;
 }
 
@@ -225,6 +235,14 @@ static void draw_clock(void) {
     clock[1] = ':';
     two_digits(clock + 2, seconds % 60u);
     clock[4] = 0;
+    /* The last ten seconds tick, and the clock blinks. */
+    if (seconds && seconds <= WARN_SECONDS && mahjong.outcome == PRISM_MAHJONG_PLAYING) {
+        prism_sfx(PRISM_SFX_NOTE);
+        if (!(seconds & 1u)) {
+            fill_bkg_rect(15, 0, 4, 1, BLANK);
+            return;
+        }
+    }
     text_at(15, 0, clock);
 }
 
@@ -243,9 +261,15 @@ static void draw_place(UBYTE place) {
         UBYTE face = top_face(place);
         memcpy(tiles, mahjong.ids[face], 4);
         memset(colors, mahjong.palettes[face], 4);
-        below[0] = place == mahjong.pick ? PICK_MARK
+        /* A hinted tile blinks the pick mark under it. */
+        UBYTE marked = place == mahjong.pick ||
+            (mahjong.hint && (mahjong.hint & 8u) && (place == mahjong.hint_a || place == mahjong.hint_b));
+        below[0] = marked ? PICK_MARK
                  : (free_in(mahjong.height, place) ? PIP : DIM_PIP) + height - 1u;
-        if (place == mahjong.pick) below[1] = PICK_MARK;
+        if (marked) below[1] = PICK_MARK;
+        /* A matched pair flickers out. */
+        if (mahjong.flash && (mahjong.flash & 2u) && (place == mahjong.flash_a || place == mahjong.flash_b))
+            memset(tiles, BLANK, 4);
     } else {
         memset(tiles, BLANK, 4);
         memset(colors, 0, 4);
@@ -300,6 +324,7 @@ void prism_mahjong_open(UBYTE goal, UBYTE colors_only, UBYTE vision, UWORD seed)
     draw_counter();
     draw_clock();
     hint("A MATCH   B DROP");
+    text_at(1, 17, "SELECT HINT -0:05");
     draw_all();
 }
 
@@ -312,17 +337,32 @@ static UBYTE finish(UBYTE outcome) {
     fill_bkg_rect(1, 0, 13, 1, BLANK);
     text_at(1, 0, outcome == PRISM_MAHJONG_CLEARED ? "CLEARED" : "TIME UP");
     hint("");
+    fill_bkg_rect(1, 17, 18, 1, BLANK);
     if (outcome == PRISM_MAHJONG_CLEARED) prism_sfx(PRISM_SFX_GOAL);
     return outcome == PRISM_MAHJONG_CLEARED ? PRISM_MAHJONG_GOAL_MET : PRISM_MAHJONG_PLAYING;
+}
+
+static void end_hint(void) {
+    mahjong.hint = 0;
+    draw_place(mahjong.hint_a);
+    draw_place(mahjong.hint_b);
+}
+
+/* A matched pair flickers for a moment before it is taken. */
+static void match(UBYTE first, UBYTE second) {
+    if (mahjong.hint) end_hint();
+    mahjong.pick = NONE;
+    mahjong.flash = FLASH_FRAMES;
+    mahjong.flash_a = first;
+    mahjong.flash_b = second;
+    prism_sfx(PRISM_SFX_SCORE);
 }
 
 /* Take a matched pair, then make sure a match is still on the board. */
 static UBYTE take(UBYTE first, UBYTE second) {
     --mahjong.height[first];
     --mahjong.height[second];
-    mahjong.pick = NONE;
     ++mahjong.pairs;
-    prism_sfx(PRISM_SFX_SCORE);
     draw_counter();
     if (mahjong.pairs >= mahjong.goal) {
         draw_all();
@@ -356,6 +396,30 @@ UBYTE prism_mahjong_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
             hint("A MATCH   B DROP");
         } else mahjong.note -= (UBYTE)ticks;
     }
+    if (mahjong.flash) {
+        if (ticks < mahjong.flash) {
+            UBYTE was = mahjong.flash & 2u;
+            mahjong.flash -= (UBYTE)ticks;
+            if (was != (mahjong.flash & 2u)) {
+                draw_place(mahjong.flash_a);
+                draw_place(mahjong.flash_b);
+            }
+            return PRISM_MAHJONG_PLAYING;
+        }
+        mahjong.flash = 0;
+        return take(mahjong.flash_a, mahjong.flash_b);
+    }
+    if (mahjong.hint) {
+        UBYTE was = mahjong.hint & 8u;
+        if (ticks >= mahjong.hint) end_hint();
+        else {
+            mahjong.hint -= (UBYTE)ticks;
+            if (was != (mahjong.hint & 8u)) {
+                draw_place(mahjong.hint_a);
+                draw_place(mahjong.hint_b);
+            }
+        }
+    }
     UBYTE old = mahjong.cursor, x = old % WIDE, y = old / WIDE;
     if (dir & J_LEFT) x = x ? x - 1u : WIDE - 1u;
     else if (dir & J_RIGHT) x = x + 1u == WIDE ? 0 : x + 1u;
@@ -367,7 +431,17 @@ UBYTE prism_mahjong_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
         draw_cursor(old, 0);
         draw_cursor(next, 1);
     }
-    if (pressed & J_B) {
+    if ((pressed & J_SELECT) && !mahjong.hint) {
+        /* A hint costs five seconds of clock, never the last one. */
+        if (any_pair()) {
+            UWORD cost = mahjong.frames > HINT_COST + 60u ? HINT_COST : mahjong.frames - 60u;
+            if (mahjong.frames <= 60u) cost = 0;
+            mahjong.frames -= cost;
+            mahjong.hint = HINT_FRAMES;
+            prism_sfx(PRISM_SFX_MENU);
+            draw_clock();
+        }
+    } else if (pressed & J_B) {
         UBYTE pick = mahjong.pick;
         mahjong.pick = NONE;
         if (pick != NONE) draw_place(pick);
@@ -380,7 +454,10 @@ UBYTE prism_mahjong_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
         if (pick == here) {
             mahjong.pick = NONE;
         } else if (pick != NONE && top_face(pick) == top_face(here)) {
-            return take(pick, here);
+            match(pick, here);
+            draw_place(pick);
+            draw_place(here);
+            return PRISM_MAHJONG_PLAYING;
         } else {
             mahjong.pick = here;
             prism_sfx(PRISM_SFX_PICK);

@@ -29,19 +29,19 @@
   "sane_classic_keeps_picker_rail_past_five_minutes": true,
   "prism_ski": {
     "90_submit_timings": {
-      "Block Run": 17,
-      "Minesweeper": 10,
-      "Prism Ski": 21,
-      "Free Cell": 20,
-      "Mahjong": 22
+      "Block Run": 22,
+      "Minesweeper": 20,
+      "Prism Ski": 12,
+      "Free Cell": 19,
+      "Mahjong": 17
     },
     "nine_box_opening_goal_m": 450,
     "meters_after_equal_input_frames": {
       "glide": 9,
-      "tuck": 18
+      "tuck": 19
     },
     "consecutive_readable_distance_frames": 100,
-    "steering_inputs_to_win": 17,
+    "steering_inputs_to_win": 27,
     "finish_distance_m": 450,
     "timed_sudoku_retained_player_entry_after_ski_win": true,
     "one_box_minesweeper_goal_after_ski": 5,
@@ -162,7 +162,7 @@
     0
   ],
   "sane_partial_preserved_after_insane_win": true,
-  "rom": "prism.gbc",
-  "sha256": "004b460bb989ad8923797bfaafbabc2e66879fe91a4a539dd7b671e6812eb866",
+  "rom": "Prism-Sudoku-v3.gbc",
+  "sha256": "a58601a5cbc5f7292f89a9fa8636e6443151b130eeea5ee21ec3a3d7dc553163",
   "result": "passed"
 }

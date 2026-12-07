@@ -4,7 +4,7 @@
 #include <gbdk/platform.h>
 
 /* Shown on Game Setup. Bump it with each release. */
-#define PRISM_VERSION "V3.3"
+#define PRISM_VERSION "V3.4"
 
 void prism_title(void) BANKED;
 void prism_profiles(UBYTE slot) BANKED;
@@ -38,6 +38,8 @@ void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED;
 #define PRISM_MINI_BOXES 3u
 void prism_mini_intro(UWORD round) BANKED;
 void prism_mini_end(UWORD wins) BANKED;
+void prism_mini_title(UWORD best) BANKED;
+void prism_mini_blink(UBYTE on) BANKED;
 void prism_library(UBYTE level, UBYTE cleared, UBYTE progress, UBYTE total,
                    UBYTE unnumbered, UBYTE timed, UWORD best) BANKED;
 void prism_guide(UBYTE unnumbered, UBYTE timed) BANKED;

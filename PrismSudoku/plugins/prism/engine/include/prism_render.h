@@ -35,20 +35,21 @@ typedef union {
         UBYTE piece, next_piece, offsets[PRISM_MINOS], bag[PRISM_SHAPES], bag_index, seed;
         int8_t px, py, landing;
         UWORD score, lines, line_goal, fall_ticks;
-        UBYTE speed, clear_hold;
+        UBYTE speed, clear_hold, flash, over, lock, lock_moves;
+        UWORD full;
     } blocks;
     struct {
         /* One sentinel cell on each side of the 9x9 field. The queue doubles
            as the candidate list during generation, before the first reveal. */
         UBYTE field[11 * 11], queue[9 * 9];
-        UBYTE cursor, goal, safe, hold, outcome, shield;
+        UBYTE cursor, goal, safe, hold, outcome, shield, boom, note;
     } mines;
     struct {
         UWORD seed, goal, distance;
         /* The passed row, the next row to cross and the one after it. */
         UBYTE trees[3], flags[3], ramps[3];
         UBYTE rows, gate_meters, run, run_gap, streak, spawn;
-        UBYTE lane, tracks[2], ticks, tucked, hold, outcome;
+        UBYTE lane, rider_x, tracks[2], ticks, tucked, hold, outcome;
         /* Air and recovery count course ticks, three to a meter. */
         UBYTE air, air_len, ramp_air, recover;
         UBYTE trick, trick_frames, trick_bonus, message, hint;
@@ -61,7 +62,7 @@ typedef union {
         /* Each column holds at most eleven cards: four dealt, then 7 to A. */
         UBYTE stack[PRISM_CELLS_COLUMNS][PRISM_CELLS_DEPTH];
         UBYTE height[PRISM_CELLS_COLUMNS], free[4], home[4];
-        UBYTE row, col, pick, goal, sent, outcome, hold, shown;
+        UBYTE row, col, pick, goal, sent, outcome, hold, shown, auto_wait;
         UWORD frames;
         /* The deal, then one column's tiles or colors while drawing. The
            stack has little room to spare, so the minigames keep work here. */
@@ -73,6 +74,7 @@ typedef union {
         UBYTE height[PRISM_MAHJONG_WIDE * PRISM_MAHJONG_DEEP];
         UBYTE ids[9][4], palettes[9];
         UBYTE cursor, pick, goal, pairs, outcome, hold, shown, note;
+        UBYTE flash, flash_a, flash_b, hint, hint_a, hint_b;
         UWORD frames, seed;
         /* Layout work: heights built so far and the pairs to lay. */
         UBYTE built[PRISM_MAHJONG_WIDE * PRISM_MAHJONG_DEEP], kinds[18];

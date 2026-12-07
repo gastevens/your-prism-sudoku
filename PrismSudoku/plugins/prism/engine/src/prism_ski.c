@@ -17,6 +17,9 @@
 
 extern volatile OAM_item_t shadow_OAM2[40];
 
+/* What ended the last run, for the result page. */
+UBYTE prism_ski_crash;
+
 enum { LANES = 7, FIELD_X = 3, FIELD_Y = 3, FIELD_W = 14, FIELD_H = 13,
        RIDER_Y = 40, GATE_SPACING = 28, RESULT_FRAMES = 75, READY_FRAMES = 45,
        MESSAGE_FRAMES = 70 };
@@ -312,7 +315,13 @@ static UBYTE height(void) {
 }
 
 static void draw_rider(void) {
-    UBYTE x = FIELD_X * 8u + ski.lane * 16u, y = RIDER_Y, tiles, prop = RIDER_PALETTE;
+    /* Steering slides the rider across to the new lane over a few frames,
+       leaning into the turn. Collisions still go by lane. */
+    UBYTE goal = ski.lane * 16u, leaning = 0;
+    if (ski.rider_x + 4u < goal) { ski.rider_x += 4u; leaning = 1; }
+    else if (ski.rider_x > goal + 4u) { ski.rider_x -= 4u; leaning = 2; }
+    else ski.rider_x = goal;
+    UBYTE x = FIELD_X * 8u + ski.rider_x, y = RIDER_Y, tiles, prop = RIDER_PALETTE;
     if (ski.outcome == PRISM_SKI_LOST) tiles = CRASH;
     else if (ski.trick_frames) {
         UBYTE phase = (UBYTE)(TRICK_FRAMES - ski.trick_frames) >> 3;
@@ -326,6 +335,9 @@ static void draw_rider(void) {
             if (phase == 1u || phase == 2u) prop |= S_FLIPY;
             if (ski.trick == BACK_FLIP && phase == 2u) prop |= S_FLIPX;
         }
+    } else if (leaning && !ski.air && !ski.tucked) {
+        tiles = SIDE;
+        if (leaning == 2u) prop |= S_FLIPX;
     } else tiles = ski.tucked ? TUCK : GLIDE;
     if (ski.air) {
         figure(SHADOW_SLOT, x, y, SHADOW, RIDER_PALETTE);
@@ -350,6 +362,8 @@ void prism_ski_open(UWORD goal, UBYTE vision, UWORD seed) BANKED {
     ski.seed = seed ? seed : 1;
     ski.goal = goal;
     ski.lane = ski.tracks[0] = ski.tracks[1] = LANES / 2;
+    ski.rider_x = ski.lane * 16u;
+    prism_ski_crash = PRISM_SKI_TREE;
     next_row();
     next_row();
     ski.spawn = 30;
@@ -404,6 +418,7 @@ static void land(void) {
     ski.recover = RECOVER;
     if (ski.trick_frames) {
         ski.outcome = PRISM_SKI_LOST;
+        prism_ski_crash = PRISM_SKI_TRICK;
         return;
     }
     if (ski.trick_bonus) {
@@ -538,7 +553,10 @@ static void move_skiers(UBYTE frames) {
         if (!ski.air && ski.outcome == PRISM_SKI_PLAYING) {
             UBYTE dx = ski.skiers[i].x > rider_x ? ski.skiers[i].x - rider_x : rider_x - ski.skiers[i].x;
             int16_t dy = y - RIDER_Y;
-            if (dx < 12u && dy > -10 && dy < 10) ski.outcome = PRISM_SKI_LOST;
+            if (dx < 12u && dy > -10 && dy < 10) {
+                ski.outcome = PRISM_SKI_LOST;
+                prism_ski_crash = PRISM_SKI_SKIER;
+            }
         }
     }
 }
