@@ -50,6 +50,11 @@ void prism_load_mini_ski(void) BANKED;
 void prism_load_mini_cells(void) BANKED;
 void prism_load_mini_mahjong(void) BANKED;
 void prism_load_mini_end(void) BANKED;
+void prism_load_mini_title_mines(void) BANKED;
+void prism_load_mini_title_blocks(void) BANKED;
+void prism_load_mini_title_ski(void) BANKED;
+void prism_load_mini_title_cells(void) BANKED;
+void prism_load_mini_title_mahjong(void) BANKED;
 #endif
 
 enum {
@@ -59,7 +64,7 @@ enum {
     PAGE_MINE_NOTICE, PAGE_SKI_NOTICE, PAGE_BLOCK_END, PAGE_BLOCK_RECORDS,
     PAGE_LINK_ROLE, PAGE_LINK_WAIT, PAGE_LINK_LOST, PAGE_LINK_SETTLING, PAGE_LINK_RESULT,
     PAGE_SUBMIT, PAGE_DAILY, PAGE_CELLS_NOTICE, PAGE_MAHJONG_NOTICE,
-    PAGE_MINI_INTRO, PAGE_MINI_END, PAGE_BOOKS, PAGE_TIP
+    PAGE_MINI_INTRO, PAGE_MINI_END, PAGE_BOOKS, PAGE_TIP, PAGE_MINI_TITLE
 };
 
 /* Large digits take four tiles each. The large S for Starter puzzles has
@@ -116,6 +121,15 @@ static void show_page(uint8_t page) {
             }
             break;
         case PAGE_MINI_END: prism_load_mini_end(); break;
+        case PAGE_MINI_TITLE:
+            switch (PRISM_MINI - 1) {
+                case PRISM_CHALLENGE_MINES: prism_load_mini_title_mines(); break;
+                case PRISM_CHALLENGE_BLOCKS: prism_load_mini_title_blocks(); break;
+                case PRISM_CHALLENGE_SKI: prism_load_mini_title_ski(); break;
+                case PRISM_CHALLENGE_CELLS: prism_load_mini_title_cells(); break;
+                default: prism_load_mini_title_mahjong(); break;
+            }
+            break;
 #endif
         case PAGE_LINK_ROLE: case PAGE_LINK_WAIT: case PAGE_LINK_LOST:
         case PAGE_LINK_SETTLING: case PAGE_LINK_RESULT: prism_load_link(); break;
@@ -520,13 +534,20 @@ void prism_challenge_notice(UBYTE reason, UBYTE challenge, UWORD clears, UBYTE u
     draw_number(14, 9, goal, 5);
 }
 
-void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED {
+/* Why a minigame was lost. Prism Ski names what the skier ran into. */
+static const char *ending(UBYTE challenge) {
     static const char * const endings[PRISM_CHALLENGE_COUNT] = {
         "YOU HIT A MINE", "STACK HIT THE TOP", "YOU HIT A TREE",
         "THE CLOCK RAN OUT", "THE CLOCK RAN OUT"
     };
+    if (challenge == PRISM_CHALLENGE_SKI && prism_ski_crash == PRISM_SKI_SKIER) return "YOU HIT A SKIER";
+    if (challenge == PRISM_CHALLENGE_SKI && prism_ski_crash == PRISM_SKI_TRICK) return "TRICK NOT FINISHED";
+    return endings[challenge];
+}
+
+void prism_challenge_end(UBYTE challenge, UWORD wins) BANKED {
     show_page(PAGE_BLOCK_END);
-    label(1, 4, endings[challenge], 18, 3);
+    label(1, 4, ending(challenge), 18, 3);
     draw_number(14, 10, wins, 5);
     draw_number(14, 12, prism_blocks_best, 5);
 }
@@ -551,13 +572,21 @@ void prism_mini_intro(UWORD round) BANKED {
     draw_number(14, 7, goal, 5);
 }
 
+/* The mini's own title: its art, the best run and a blinking prompt. */
+void prism_mini_title(UWORD best) BANKED {
+    show_page(PAGE_MINI_TITLE);
+    label(4, 13, "BEST RUN", 8, 2);
+    draw_number(13, 13, best, 3);
+    prism_mini_blink(1);
+}
+
+void prism_mini_blink(UBYTE on) BANKED {
+    label(5, 15, on ? "PRESS START" : "", 11, 0);
+}
+
 void prism_mini_end(UWORD wins) BANKED {
-    static const char * const endings[PRISM_CHALLENGE_COUNT] = {
-        "YOU HIT A MINE", "STACK HIT THE TOP", "YOU HIT A TREE",
-        "THE CLOCK RAN OUT", "THE CLOCK RAN OUT"
-    };
     show_page(PAGE_MINI_END);
-    label(1, 4, endings[PRISM_MINI - 1], 18, 3);
+    label(1, 4, ending(PRISM_MINI - 1), 18, 3);
     draw_number(14, 10, wins, 5);
     draw_number(14, 12, prism_blocks_best, 5);
 }

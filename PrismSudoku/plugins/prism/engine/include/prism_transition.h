@@ -3,4 +3,6 @@
 #include <gb/gb.h>
 void prism_cover(void) BANKED;
 void prism_present(void) BANKED;
+void prism_shake(UBYTE frames, UBYTE blank) BANKED;
+void prism_shake_tick(UWORD ticks) BANKED;
 #endif

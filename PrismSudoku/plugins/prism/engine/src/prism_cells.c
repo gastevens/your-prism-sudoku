@@ -18,7 +18,8 @@
    Spades and clubs are black; hearts and diamonds (odd suits) are red. */
 enum { COLUMNS = PRISM_CELLS_COLUMNS, FREE_CELLS = 4, SUITS = 4, RANKS = 8,
        DECK = SUITS * RANKS, DEAL = DECK / COLUMNS, RESULT_FRAMES = 75,
-       NONE = 0xff, TOP_Y = 2, STACK_Y = 5, STACK_ROWS = 13, LEFT_X = 2 };
+       NONE = 0xff, TOP_Y = 2, STACK_Y = 5, STACK_ROWS = 13, LEFT_X = 2,
+       AUTO_FRAMES = 10, OPEN_FRAMES = 45, WARN_SECONDS = 10 };
 enum { TABLE, RANK_TILE, SUIT_TILE = RANK_TILE + RANKS, BODY_LEFT = SUIT_TILE + SUITS,
        BODY_RIGHT, SLOT_TL, SLOT_TR, SLOT_BL, SLOT_BR, FONT };
 enum { TEXT_PAL, BLACK_PAL, RED_PAL, BLACK_CURSOR, RED_CURSOR, BLACK_PICKED, RED_PICKED };
@@ -167,6 +168,12 @@ static void draw_clock(void) {
     two_digits(clock + 2, (UBYTE)(seconds % 60u));
     clock[4] = 0;
     text_at(15, 0, clock);
+    /* The last ten seconds tick, and the clock flashes red. */
+    UBYTE warn = seconds && seconds <= WARN_SECONDS && cells.outcome == PRISM_CELLS_PLAYING;
+    VBK_REG = 1;
+    fill_bkg_rect(15, 0, 4, 1, warn && (seconds & 1u) ? RED_PAL : TEXT_PAL);
+    VBK_REG = 0;
+    if (warn) prism_sfx(PRISM_SFX_NOTE);
 }
 
 static UBYTE card_palette(UBYTE card, UBYTE state) {
@@ -204,10 +211,19 @@ static void draw_slot(UBYTE col) {
     set_bkg_tiles(x, TOP_Y, 2, 2, tiles);
 }
 
-/* Columns draw in two passes through the scratch row: colors, then tiles. */
+static UBYTE run_length(UBYTE col);
+static UBYTE capacity(UBYTE dest);
+
+/* Columns draw in two passes through the scratch row: colors, then tiles.
+   A picked column lights every card of the run that can move with it. */
 static void draw_column(UBYTE col) {
     UBYTE *buffer = cells.scratch;
-    UBYTE height = cells.height[col], state = place_state(1, col);
+    UBYTE height = cells.height[col], state = place_state(1, col), lit = 1;
+    if (cells.pick == col && height) {
+        UBYTE room = capacity(NONE);
+        lit = run_length(col);
+        if (lit > room) lit = room;
+    }
     UBYTE x = LEFT_X + 2u * col;
     for (UBYTE pass = 0; pass < 2; ++pass) {
         memset(buffer, pass ? TABLE : TEXT_PAL, 2 * STACK_ROWS);
@@ -227,7 +243,8 @@ static void draw_column(UBYTE col) {
                     at[3] = BODY_RIGHT;
                 }
             } else {
-                UBYTE color = card_palette(card, i + 1u == height ? state : 0);
+                UBYTE color = card_palette(card, i + 1u == height ? state
+                                           : i + lit >= height && cells.pick == col ? 2u : 0);
                 at[0] = at[1] = color;
                 if (i + 1u == height) at[2] = at[3] = color;
             }
@@ -274,6 +291,7 @@ void prism_cells_open(UBYTE goal, UBYTE vision, UWORD seed) BANKED {
        At six, a steady player with no wasted moves used about four fifths
        of the clock. */
     cells.frames = (60u + 8u * goal) * 60u;
+    cells.auto_wait = AUTO_FRAMES;
     deal(seed);
     if (vision >= PRISM_VISION_COUNT) vision = PRISM_VISION_ORIGINAL;
     prism_cover();
@@ -394,6 +412,25 @@ static UBYTE to_column(UBYTE pick, UBYTE dest) {
     return 1;
 }
 
+/* A card is safe to send home when no card still out could need to sit on
+   it: a 2 or lower, or one whose rank the other color's homes have nearly
+   reached. Safe cards go home by themselves, one at a time. */
+static UBYTE safe_home(UBYTE card) {
+    UBYTE rank = RANK(card), suit = SUIT(card);
+    if (cells.home[suit] + 1u != rank) return 0;
+    if (rank <= 2u) return 1;
+    UBYTE other = (suit & 1u) ^ 1u;
+    return cells.home[other] + 1u >= rank && cells.home[other + 2u] + 1u >= rank;
+}
+
+static UBYTE auto_home(void) {
+    for (UBYTE pick = 0; pick < COLUMNS + FREE_CELLS; ++pick) {
+        UBYTE card = source_card(pick);
+        if (card && safe_home(card)) return send_home(pick);
+    }
+    return 0;
+}
+
 static UBYTE drop(UBYTE pick) {
     if (cells.row) return to_column(pick, cells.col);
     if (cells.col >= FREE_CELLS) return send_home(pick);
@@ -425,6 +462,17 @@ UBYTE prism_cells_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
     }
     cells.frames -= ticks;
     draw_clock();
+    /* Nothing flies home while a card is in hand. */
+    if (cells.pick == NONE) {
+        if (ticks < cells.auto_wait) cells.auto_wait -= (UBYTE)ticks;
+        else {
+            cells.auto_wait = AUTO_FRAMES;
+            if (auto_home()) {
+                draw_place(cells.row, cells.col);
+                if (cells.sent >= cells.goal) return finish(PRISM_CELLS_CLEARED);
+            }
+        }
+    }
     UBYTE row = cells.row, col = cells.col;
     if (dir & J_LEFT) col = col ? col - 1u : COLUMNS - 1u;
     else if (dir & J_RIGHT) col = col + 1u == COLUMNS ? 0 : col + 1u;
@@ -446,9 +494,10 @@ UBYTE prism_cells_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
                 cells.pick = here;
                 prism_sfx(PRISM_SFX_PICK);
                 draw_pick(here);
-            }
+            } else prism_sfx(PRISM_SFX_REJECT);
         } else {
             UBYTE old = cells.pick;
+            cells.auto_wait = AUTO_FRAMES;
             if (old == here || (moved = drop(old))) {
                 /* A card sent home already chimed. */
                 if (moved && cells.row) prism_sfx(PRISM_SFX_KNOCK);
@@ -465,6 +514,7 @@ UBYTE prism_cells_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
             draw_pick(old);
         } else if (cells.row || cells.col < FREE_CELLS) {
             moved = send_home(cells.row ? cells.col : COLUMNS + cells.col);
+            if (!moved) prism_sfx(PRISM_SFX_REJECT);
         }
     }
     if (moved && cells.sent >= cells.goal) return finish(PRISM_CELLS_CLEARED);

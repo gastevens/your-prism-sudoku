@@ -37,6 +37,15 @@ def build(cli, slug, title, kind, out):
         header = work / 'plugins/prism/engine/include/prism_mini.h'
         text = header.read_text()
         header.write_text(text.replace('#ifndef PRISM_MINI\n', f'#define PRISM_MINI {kind + 1}\n#ifndef PRISM_MINI\n'))
+        # The pre-game scene shows the mini's own title, drawn by
+        # tools/draw_screens.py, so the Sudoku title never flashes up.
+        launch = ROOT / 'tools/mini_launch'
+        backgrounds = work / 'assets/backgrounds'
+        shutil.copyfile(launch / f'{slug}.png', backgrounds / 'prism_title.png')
+        descriptor = backgrounds / 'prism_title.png.gbsres'
+        resource = json.loads(descriptor.read_text())
+        resource['tileColors'] = json.loads((launch / f'{slug}.json').read_text())['tileColors']
+        descriptor.write_text(json.dumps(resource, indent=2) + '\n')
         project = work / 'project.gbsproj'
         data = json.loads(project.read_text())
         data['name'] = title

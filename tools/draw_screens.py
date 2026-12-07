@@ -332,7 +332,7 @@ def challenge_notice(mines=False):
     if mines:
         page.text(8, 88, 'DIGITS COUNT NEARBY MINES', 3)
         page.text(8, 99, 'A DIG   B FLAG', 3)
-        page.text(8, 110, 'CASCADES COUNT TOO.', 2)
+        page.text(8, 110, 'A ON A DIGIT DIGS AROUND.', 2)
         page.text(8, 134, 'A START MINESWEEPER', 3)
     else:
         for y, key, action in ((88, '< / >', 'MOVE'), (99, 'A / B', 'TURN'),
@@ -356,7 +356,7 @@ def cells_notice():
     page.tint((56, 99, 61, 106), 2)
     page.tint((104, 99, 109, 106), 2)
     page.text(8, 110, '4 CELLS HOLD ONE CARD.', 3)
-    page.text(8, 121, 'CLOCK 1:00 + 0:06 A CARD', 2)
+    page.text(8, 121, 'CLOCK 1:00 + 0:08 A CARD', 2)
     page.text(8, 134, 'A START FREE CELL', 3)
     return page
 
@@ -370,7 +370,7 @@ def mahjong_notice():
     page.text(8, 88, 'MATCH TWO FREE TILES.', 3)
     page.text(8, 99, 'FREE: NOTHING ON TOP,', 3)
     page.text(8, 110, 'AN OPEN LEFT OR RIGHT.', 3)
-    page.text(8, 121, 'CLOCK 0:30 + 0:08 A PAIR', 2)
+    page.text(8, 121, 'CLOCK 0:30 + 0:06 A PAIR', 2)
     page.text(8, 134, 'A START MAHJONG', 3)
     return page
 
@@ -423,7 +423,201 @@ def mini_end():
     page.text(16, 80, 'THIS RUN', 3)
     page.text(16, 96, 'BEST RUN', 3)
     page.pen.line((8, 119, 151, 119), fill=1)
-    page.text(16, 132, 'A PLAY AGAIN', 3)
+    page.text(16, 132, 'A PLAY AGAIN   B TITLE', 3)
+    return page
+
+
+def logo(page, word, y):
+    """A mini's name in double-size lettering, lit from above, over a
+    rainbow of the menu palettes like the title's PRISM."""
+    width = 12 * len(word) - 2
+    x = (160 - width) // 2
+    shade = Image.new('L', (160, 144))
+    lettering(shade, (x + 1, y + 1), word, 1, 2, 12)
+    face = Image.new('L', (160, 144))
+    lettering(face, (x, y), word, 3, 2, 12)
+    for py in range(y, y + 16):
+        for px in range(160):
+            if face.getpixel((px, py)):
+                page.pixels.putpixel((px, py), 3 if py < y + 8 else 2)
+            elif shade.getpixel((px, py)):
+                page.pixels.putpixel((px, py), 1)
+    rainbow = (2, 2, 5, 5, 4, 4, 6, 6, 1, 1, 3, 3, 7, 7, 2, 2, 5, 5, 4, 4)
+    for col in range(20):
+        page.tint((col * 8, y, col * 8 + 7, y + 15), rainbow[col])
+
+
+def mini_frame(page, word):
+    """Shared parts of a mini's title page. The game writes the best run
+    on tile row 13 and a blinking PRESS START on row 15."""
+    p = page.pen
+    page.text(48, 2, 'PRISM MINIS', 2)
+    for x, slot in ((36, 3), (123, 2)):
+        p.polygon([(x - 3, 5), (x, 2), (x + 3, 5), (x, 8)], fill=2)
+        p.line([(x - 3, 5), (x, 2), (x + 2, 4)], fill=3)
+        page.tint((x - 3, 0, x + 3, 7), slot)
+    logo(page, word, 72)
+    p.line((16, 95, 143, 95), fill=1)
+    for x in (10, 149):
+        page.star(x, 95, 2)
+    page.text(26, 137, 'A COLOR PAGES MINI', 1)
+
+
+def bevel(page, box, face=2, light=3, dark=1):
+    l, t, r, b = box
+    p = page.pen
+    p.rectangle(box, fill=face)
+    p.line((l, t, r - 1, t), fill=light)
+    p.line((l, t, l, b - 1), fill=light)
+    p.line((l + 1, b, r, b), fill=dark)
+    p.line((r, t + 1, r, b), fill=dark)
+
+
+def title_mines():
+    page = Page('mini_title_mines')
+    # A corner of a field: covered glass, a cascade of clues, a flag and
+    # the mine the clues point at.
+    rows = ['CC21CCCC',
+            'C21.1FCC',
+            '21...1CM']
+    for gy, row in enumerate(rows):
+        for gx, cell in enumerate(row):
+            l, t = 16 + 16 * gx, 16 + 16 * gy
+            box = (l, t, l + 15, t + 15)
+            if cell in 'CFM':
+                bevel(page, box)
+                page.tint(box, 2)
+                if cell == 'F':
+                    p = page.pen
+                    p.line((l + 6, t + 3, l + 6, t + 12), fill=0)
+                    p.polygon([(l + 7, t + 3), (l + 12, t + 5), (l + 7, t + 8)], fill=3)
+                    p.line((l + 4, t + 12, l + 9, t + 12), fill=0)
+                    page.tint(box, 1)
+                elif cell == 'M':
+                    p = page.pen
+                    p.ellipse((l + 4, t + 4, l + 11, t + 11), fill=0)
+                    for dx, dy in ((0, -6), (0, 6), (-6, 0), (6, 0)):
+                        p.line((l + 7 + dx // 2, t + 7 + dy // 2, l + 7 + dx, t + 7 + dy), fill=0)
+                    p.point((l + 6, t + 6), fill=3)
+                    page.tint(box, 3)
+            else:
+                page.pen.rectangle(box, outline=1)
+                if cell != '.':
+                    page.text(l + 3, t + 1, cell, 3, 2)
+                page.tint(box, {'1': 5, '2': 1}.get(cell, 0))
+    mini_frame(page, 'MINESWEEPER')
+    return page
+
+
+def title_blocks():
+    page = Page('mini_title_blocks')
+    p = page.pen
+    # A well in cross-section: a stack with one gap and a bar on its way down.
+    p.line((39, 16, 39, 64), fill=1)
+    p.line((120, 16, 120, 64), fill=1)
+    p.line((39, 64, 120, 64), fill=1)
+    stack = {(0, 5): 1, (1, 5): 1, (2, 5): 3, (3, 5): 3, (5, 5): 2, (6, 5): 2, (7, 5): 5, (8, 5): 5, (9, 5): 4,
+             (0, 4): 4, (1, 4): 1, (2, 4): 3, (3, 4): 3, (5, 4): 6, (6, 4): 6, (7, 4): 5, (8, 4): 4, (9, 4): 4,
+             (0, 3): 4, (1, 3): 7, (7, 3): 6, (8, 3): 6, (9, 3): 7,
+             (4, 0): 2, (4, 1): 2, (4, 2): 2}
+    for (cx, cy), slot in stack.items():
+        l, t = 40 + 8 * cx, 16 + 8 * cy
+        bevel(page, (l, t, l + 7, t + 7))
+        page.tint((l, t, l + 7, t + 7), slot)
+    # Open brackets mark where the bar will land.
+    for cy in (4, 5):
+        l, t = 40 + 8 * 4, 16 + 8 * cy
+        p.line((l + 1, t + 1, l + 2, t + 1), fill=2); p.line((l + 1, t + 1, l + 1, t + 2), fill=2)
+        p.line((l + 5, t + 6, l + 6, t + 6), fill=2); p.line((l + 6, t + 5, l + 6, t + 6), fill=2)
+        page.tint((l, t, l + 7, t + 7), 2)
+    for x, y in ((20, 24), (140, 36), (26, 52)):
+        page.star(x, y, 2)
+    mini_frame(page, 'BLOCK RUN')
+    return page
+
+
+def title_ski():
+    page = Page('mini_title_ski')
+    p = page.pen
+    # Peaks against a dawn sky, then a slope of snow with pines, a gate and
+    # a skier. Each band keeps to one palette, so the snow stays one color.
+    p.rectangle((0, 16, 159, 39), fill=3)
+    p.polygon([(0, 36), (24, 20), (44, 30), (70, 17), (98, 32), (124, 19), (159, 34), (159, 39), (0, 39)], fill=1)
+    for x, y in ((24, 20), (70, 17), (124, 19)):
+        p.polygon([(x, y), (x + 6, y + 4), (x + 2, y + 3), (x, y + 5), (x - 2, y + 3), (x - 6, y + 4)], fill=2)
+    page.tint((0, 16, 159, 39), 4)
+    p.rectangle((0, 40, 159, 63), fill=3)
+    for x, y in ((6, 44), (40, 52), (118, 46), (150, 56)):
+        p.line((x, y, x + 9, y), fill=2)
+    page.tint((0, 40, 159, 63), 5)
+    for x, y in ((16, 41), (138, 45), (110, 40), (30, 48)):
+        p.polygon([(x, y), (x + 5, y + 8), (x - 5, y + 8)], fill=1)
+        p.polygon([(x, y + 4), (x + 6, y + 13), (x - 6, y + 13)], fill=1)
+        p.line((x - 4, y + 12, x + 1, y + 9), fill=2)
+        p.line((x, y + 14, x, y + 15), fill=0)
+    for x in (58, 94):
+        p.line((x, 47, x, 60), fill=0)
+        p.polygon([(x + 1, 47), (x + 7, 50), (x + 1, 53)], fill=1 if x < 70 else 2)
+    # The skier, mid-carve between the gate poles, throwing up snow.
+    sx, sy = 74, 44
+    p.ellipse((sx + 3, sy, sx + 7, sy + 4), fill=0)
+    p.polygon([(sx + 2, sy + 5), (sx + 8, sy + 5), (sx + 9, sy + 11), (sx + 1, sy + 11)], fill=0)
+    p.line((sx + 3, sy + 6, sx + 7, sy + 6), fill=2)
+    p.line((sx, sy + 7, sx - 3, sy + 13), fill=1)
+    p.line((sx + 10, sy + 7, sx + 13, sy + 12), fill=1)
+    p.line((sx - 2, sy + 14, sx + 12, sy + 11), fill=0)
+    p.line((sx - 1, sy + 15, sx + 13, sy + 12), fill=1)
+    for dx, dy in ((-6, 12), (-8, 9), (-4, 8), (-10, 13)):
+        p.point((sx + dx, sy + dy), fill=2)
+    mini_frame(page, 'PRISM SKI')
+    return page
+
+
+SUIT_ART = {'S': (4, 14, 31, 31, 31, 4, 14), 'H': (10, 31, 31, 31, 14, 4, 0),
+            'C': (14, 14, 31, 31, 21, 4, 14), 'D': (4, 14, 14, 31, 14, 14, 4)}
+
+
+def title_cells():
+    page = Page('mini_title_cells')
+    p = page.pen
+    # A run of five cards, red and black in turn, fanned in an arch.
+    for i, (rank, suit) in enumerate((('8', 'S'), ('7', 'H'), ('6', 'C'), ('5', 'D'), ('4', 'S'))):
+        l, t = 20 + 24 * i, (26, 19, 16, 19, 26)[i]
+        # Card faces sit on ink, the same in every palette, so each card's
+        # palette can fill its columns from the top of the art to the logo.
+        p.rectangle((l, t, l + 21, t + 37), fill=3, outline=1)
+        page.text(l + 3, t + 3, rank, 0 if suit in 'SC' else 1)
+        for row, bits in enumerate(SUIT_ART[suit]):
+            for col in range(5):
+                if bits & (16 >> col):
+                    p.point((l + 9 + col, t + 3 + row), fill=0 if suit in 'SC' else 1)
+        # A large pip in the middle of the face.
+        for row, bits in enumerate(SUIT_ART[suit]):
+            for col in range(5):
+                if bits & (16 >> col):
+                    p.rectangle((l + 6 + 2 * col, t + 16 + 2 * row, l + 7 + 2 * col, t + 17 + 2 * row),
+                                fill=0 if suit in 'SC' else 1)
+        page.tint((l, 16, l + 23, 71), 0 if suit in 'SC' else 1)
+    mini_frame(page, 'FREE CELL')
+    return page
+
+
+def title_mahjong():
+    page = Page('mini_title_mahjong')
+    p = page.pen
+    # A small pyramid of tiles bearing Sudoku pieces.
+    layout = [((64, 16), '5', 4), ((88, 16), '9', 6),
+              ((40, 32), '2', 2), ((64, 32), '7', 3), ((88, 32), '4', 5), ((112, 32), '2', 2),
+              ((16, 48), '1', 1), ((40, 48), '6', 7), ((64, 48), '3', 2), ((88, 48), '8', 4),
+              ((112, 48), '6', 7), ((136, 48), '1', 1)]
+    for (l, t), digit, slot in layout:
+        p.rectangle((l, t, l + 15, t + 13), fill=2, outline=1)
+        p.line((l + 1, t + 14, l + 15, t + 14), fill=1)
+        p.line((l + 1, t + 15, l + 15, t + 15), fill=0)
+        p.line((l + 1, t + 1, l + 14, t + 1), fill=3)
+        page.text(l + 5, t + 4, digit, 3)
+        page.tint((l, t, l + 15, t + 15), slot)
+    mini_frame(page, 'MAHJONG')
     return page
 
 
@@ -661,29 +855,45 @@ def write_font():
     (ROOT/'include/prism_face.h').write_text(data)
 
 
-def write_launch_background(page):
-    """Give GB Studio's pre-game scene the same pixels and RGB555 ramps as the title."""
-    project = ROOT.parents[2]
-    backgrounds = project / 'assets/backgrounds'
+def launch_pixels(page, path):
+    """Save a page as a GB Studio background PNG and return its tileColors."""
     # tileDataIndexFn in GB Studio maps green >=205 to 0, >=130 to 1,
     # >=65 to 2, and below 65 to 3. The engine palette puts ink at index 0.
     engine_shades = ['e0f8cf', '86c06c', '306850', '071821']
     source = page.pixels.convert('P')
     source.putpalette(b''.join(bytes.fromhex(color) for color in engine_shades))
-    source.convert('RGB').save(backgrounds / 'prism_title.png')
-
-    def write_json(path, data):
-        path.write_text(json.dumps(data, indent=2) + '\n')
+    source.convert('RGB').save(path)
 
     def encoded_run(value, run):
         count = sum(1 for _ in run)
         suffix = '!' if count == 1 else f'{count:x}+'
         return f'{value:02x}' + suffix
 
+    return ''.join(encoded_run(n, run) for n, run in groupby(page.attrs.tobytes()))
+
+
+def write_mini_launch(page, slug):
+    """A mini ROM's pre-game scene shows its own title. tools/build_minis.py
+    puts these in place of the Sudoku title in its copy of the project."""
+    folder = Path(__file__).resolve().parent / 'mini_launch'
+    folder.mkdir(exist_ok=True)
+    colors = launch_pixels(page, folder / (slug + '.png'))
+    (folder / (slug + '.json')).write_text(json.dumps({'tileColors': colors}, indent=2) + '\n')
+
+
+def write_launch_background(page):
+    """Give GB Studio's pre-game scene the same pixels and RGB555 ramps as the title."""
+    project = ROOT.parents[2]
+    backgrounds = project / 'assets/backgrounds'
+
+    def write_json(path, data):
+        path.write_text(json.dumps(data, indent=2) + '\n')
+
+    colors = launch_pixels(page, backgrounds / 'prism_title.png')
     descriptor = backgrounds / 'prism_title.png.gbsres'
     resource = json.loads(descriptor.read_text())
     resource['autoColor'] = False
-    resource['tileColors'] = ''.join(encoded_run(n, run) for n, run in groupby(page.attrs.tobytes()))
+    resource['tileColors'] = colors
     write_json(descriptor, resource)
 
     palette_ids = []
@@ -712,7 +922,9 @@ if __name__=='__main__':
     # of the Sudoku's notices. The full game leaves them out.
     minis={'minis_a':[mini_intro('mines',challenge_notice(True),82),mini_intro('blocks',challenge_notice(),82),
                       mini_intro('ski',ski_notice(),72)],
-           'minis_b':[mini_intro('cells',cells_notice(),82),mini_intro('mahjong',mahjong_notice(),82),mini_end()]}
+           'minis_b':[mini_intro('cells',cells_notice(),82),mini_intro('mahjong',mahjong_notice(),82),mini_end()],
+           'minis_c':[title_mines(),title_blocks(),title_ski()],
+           'minis_d':[title_cells(),title_mahjong()]}
     for bundle,pages in list(groups.items())+list(minis.items()):
         write_art(pages,bundle,'PRISM_MINI' if bundle in minis else None)
         if options.preview:
@@ -720,3 +932,6 @@ if __name__=='__main__':
             for page in pages:page.rgb().resize((480,432),Image.Resampling.NEAREST).save(options.preview/(page.name+'.png'))
     write_font()
     write_launch_background(groups['title'][0])
+    for page, slug in zip(minis['minis_c'] + minis['minis_d'],
+                          ('minesweeper', 'block-run', 'prism-ski', 'free-cell', 'mahjong')):
+        write_mini_launch(page, slug)

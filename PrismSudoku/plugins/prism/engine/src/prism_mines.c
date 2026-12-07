@@ -13,9 +13,10 @@
 
 #define mines prism_render.mines
 
-enum { SIDE = 9, STRIDE = 11, TOTAL_MINES = 10, RESULT_FRAMES = 75 };
+enum { SIDE = 9, STRIDE = 11, TOTAL_MINES = 10, RESULT_FRAMES = 75, NOTE_FRAMES = 100,
+       NO_CELL = 0 };
 enum { ADJACENT = 0x0f, BOMB = 0x10, OPEN = 0x20, FLAG = 0x40, WALL = 0x80 };
-enum { COVER_FACE, FLAG_FACE, BOMB_FACE, OPEN_FACE, FACE_COUNT = OPEN_FACE + 9 };
+enum { COVER_FACE, FLAG_FACE, BOMB_FACE, WRONG_FACE, OPEN_FACE, FACE_COUNT = OPEN_FACE + 9 };
 enum { BLANK_TILE, FIRST_FACE, RULE_TILE = FIRST_FACE + 2 * FACE_COUNT, FONT };
 enum { FIELD_X = 2, FIELD_Y = 4 };
 
@@ -97,6 +98,8 @@ static const UBYTE icons[][16] = {
     {0x01,0xfe,0x7e,0x80,0x7e,0x80,0x7e,0x80,0x76,0x88,0x7e,0x80,0x7e,0x80,0x80,0x00},
     {0x01,0x00,0x01,0x1c,0x01,0x3c,0x01,0x3c,0x01,0x20,0x01,0x20,0x71,0x70,0xff,0x00},
     {0x11,0x10,0x55,0x54,0x01,0x38,0xd7,0xfe,0x01,0x38,0x55,0x54,0x11,0x10,0xff,0x00},
+    /* A flag that was wrong, crossed out when the round is lost. */
+    {0x01,0x00,0x45,0x44,0x29,0x28,0x11,0x10,0x29,0x28,0x45,0x44,0x01,0x00,0xff,0x00},
     {0x01,0x00,0x01,0x00,0x01,0x00,0x01,0x00,0x01,0x00,0x01,0x00,0x01,0x00,0xff,0x00}
 };
 
@@ -143,6 +146,11 @@ static void load_palettes(UBYTE vision) {
         ramp[2] = accents[vision][i == 2 ? 1 : i == 3 ? 2 : 0];
         ramp[3] = gray ? RGB(31,31,31) : RGB(31,31,29);
     }
+    /* The mine that ended the round burns on a light ground. */
+    ramp[0] = gray ? RGB(31,31,31) : RGB(31,13,9);
+    ramp[1] = gray ? RGB(16,16,16) : RGB(20,4,4);
+    ramp[2] = gray ? RGB(8,8,8) : RGB(31,27,10);
+    ramp[3] = RGB(2,3,5);
 }
 
 static UBYTE glyph(char c) {
@@ -159,6 +167,34 @@ static void text_at(UBYTE x, UBYTE y, const char *text) {
     set_bkg_tiles(x, y, length, 1, tiles);
 }
 
+/* Mines not yet accounted for: ten, less the flags and any mine the
+   shield showed. It never goes below zero. */
+static void draw_left(void) {
+    UBYTE known = 0;
+    char count[3];
+    for (UBYTE pos = STRIDE + 1u; pos < STRIDE * (SIDE + 1u); ++pos) {
+        UBYTE cell = mines.field[pos];
+        if ((cell & FLAG) || ((cell & (BOMB | OPEN)) == (BOMB | OPEN))) ++known;
+    }
+    known = known >= TOTAL_MINES ? 0 : TOTAL_MINES - known;
+    count[0] = known >= 10 ? '1' : '0' + known;
+    count[1] = known >= 10 ? '0' : ' ';
+    count[2] = 0;
+    text_at(13, 10, count);
+}
+
+static void controls(void) {
+    fill_bkg_rect(2, 15, 17, 2, BLANK_TILE);
+    text_at(2, 15, "A DIG   B FLAG");
+    text_at(2, 16, "D-PAD MOVE");
+}
+
+static void note(const char *text) {
+    fill_bkg_rect(2, 15, 17, 2, BLANK_TILE);
+    text_at(2, 15, text);
+    mines.note = NOTE_FRAMES;
+}
+
 static void draw_counter(void) {
     UBYTE n = 0;
     char count[6];
@@ -173,8 +209,10 @@ static void draw_counter(void) {
 
 static UBYTE face_at(UBYTE pos) {
     UBYTE value = mines.field[pos];
-    if ((value & BOMB) && (mines.outcome == PRISM_MINES_LOST || (value & OPEN))) return BOMB_FACE;
+    UBYTE lost = mines.outcome == PRISM_MINES_LOST;
+    if ((value & FLAG) && !(value & BOMB) && lost) return WRONG_FACE;
     if (value & FLAG) return FLAG_FACE;
+    if ((value & BOMB) && (lost || (value & OPEN))) return BOMB_FACE;
     return value & OPEN ? OPEN_FACE + (value & ADJACENT) : COVER_FACE;
 }
 
@@ -182,9 +220,10 @@ static UBYTE tile_id(UBYTE pos, UBYTE face) {
     return FIRST_FACE + face + (pos == mines.cursor ? FACE_COUNT : 0);
 }
 
-static UBYTE face_palette(UBYTE face) {
+static UBYTE face_palette(UBYTE pos, UBYTE face) {
+    if (pos == mines.boom) return 4;
     if (face == COVER_FACE) return 1;
-    if (face == FLAG_FACE || face == BOMB_FACE) return 2;
+    if (face <= WRONG_FACE) return 2;
     return 3;
 }
 
@@ -195,7 +234,7 @@ static void draw_field(void) {
         for (UBYTE x = 0; x < SIDE; ++x, ++pos) {
             UBYTE face = face_at(pos);
             tiles[x] = tile_id(pos, face);
-            colors[x] = face_palette(face);
+            colors[x] = face_palette(pos, face);
         }
         VBK_REG = 1;
         set_bkg_tiles(FIELD_X, FIELD_Y + y, SIDE, 1, colors);
@@ -207,7 +246,7 @@ static void draw_field(void) {
 static void draw_cell(UBYTE pos) {
     UBYTE face = face_at(pos);
     UBYTE x = FIELD_X + pos % STRIDE - 1u, y = FIELD_Y + pos / STRIDE - 1u;
-    UBYTE tile = tile_id(pos, face), color = face_palette(face);
+    UBYTE tile = tile_id(pos, face), color = face_palette(pos, face);
     VBK_REG = 1;
     set_bkg_tiles(x, y, 1, 1, &color);
     VBK_REG = 0;
@@ -215,7 +254,8 @@ static void draw_cell(UBYTE pos) {
 }
 
 void prism_mines_open(UBYTE goal, UBYTE vision, UWORD seed) BANKED {
-    mines.safe = mines.hold = 0;
+    mines.safe = mines.hold = mines.note = 0;
+    mines.boom = NO_CELL;
     mines.shield = 1;
     mines.goal = goal;
     mines.outcome = PRISM_MINES_PLAYING;
@@ -232,43 +272,79 @@ void prism_mines_open(UBYTE goal, UBYTE vision, UWORD seed) BANKED {
     text_at(13, 4, "SAFE");
     draw_counter();
     text_at(13, 9, "MINES");
-    text_at(13, 10, "10");
+    draw_left();
     text_at(13, 12, "SHIELD");
     draw_field();
     fill_bkg_rect(1, 13, 18, 1, RULE_TILE);
-    text_at(2, 15, "A DIG   B FLAG");
-    text_at(2, 16, "D-PAD MOVE");
+    controls();
 }
 
-static UBYTE dig(void) {
-    UBYTE cell = mines.field[mines.cursor];
-    if (cell & (OPEN | FLAG)) return PRISM_MINES_PLAYING;
+/* Dig one covered square. Returns 0 when it ended the round on a mine. */
+static UBYTE dig_at(UBYTE pos) {
+    UBYTE cell = mines.field[pos];
+    if (cell & (OPEN | FLAG | WALL)) return 1;
     if ((cell & BOMB) && mines.shield) {
         /* Most fields need a guess after the opening, and even the best
            guess finds a mine about one time in nine. The first mine of a
            round is shown instead of ending it. */
         mines.shield = 0;
-        mines.field[mines.cursor] = cell | OPEN;
+        mines.field[pos] = cell | OPEN;
         fill_bkg_rect(13, 12, 6, 1, BLANK_TILE);
         prism_sfx(PRISM_SFX_REJECT);
-        draw_cell(mines.cursor);
-        return PRISM_MINES_PLAYING;
+        prism_shake(12, BLANK_TILE);
+        note("SHIELD SAVED YOU");
+        draw_left();
+        return 1;
     }
     if (cell & BOMB) {
         mines.outcome = PRISM_MINES_LOST;
+        mines.boom = pos;
+        mines.field[pos] = cell | OPEN;
         prism_sfx(PRISM_SFX_CRASH);
+        prism_shake(30, BLANK_TILE);
+        return 0;
+    }
+    mines.safe += reveal(pos);
+    return 1;
+}
+
+/* A dig on a clue whose mines are all flagged (or shown) digs the rest of
+   its neighbors at once, as in most Minesweepers. */
+static UBYTE chord_ready(UBYTE pos) {
+    UBYTE cell = mines.field[pos], marked = 0, covered = 0;
+    if (!(cell & OPEN) || (cell & BOMB) || !(cell & ADJACENT)) return 0;
+    for (UBYTE i = 0; i < 8; ++i) {
+        UBYTE near = mines.field[pos + neighbors[i]];
+        if (near & WALL) continue;
+        if ((near & FLAG) || ((near & (BOMB | OPEN)) == (BOMB | OPEN))) ++marked;
+        else if (!(near & OPEN)) ++covered;
+    }
+    return covered && marked == (cell & ADJACENT);
+}
+
+static UBYTE dig(void) {
+    UBYTE pos = mines.cursor, before = mines.safe;
+    if (chord_ready(pos)) {
+        for (UBYTE i = 0; i < 8 && mines.outcome == PRISM_MINES_PLAYING; ++i)
+            dig_at(pos + neighbors[i]);
     } else {
-        UBYTE opened = reveal(mines.cursor);
-        mines.safe += opened;
+        if (mines.field[pos] & (OPEN | FLAG)) return PRISM_MINES_PLAYING;
+        dig_at(pos);
+    }
+    if (mines.safe != before) {
+        UBYTE opened = mines.safe - before;
         draw_counter();
-        if (mines.safe >= mines.goal) mines.outcome = PRISM_MINES_CLEARED;
+        if (mines.safe >= mines.goal && mines.outcome == PRISM_MINES_PLAYING)
+            mines.outcome = PRISM_MINES_CLEARED;
         /* A cascade sounds brighter than a single square. */
-        prism_sfx(mines.outcome == PRISM_MINES_CLEARED ? PRISM_SFX_GOAL
-                  : opened > 1 ? PRISM_SFX_SCORE : PRISM_SFX_DROP);
+        if (mines.outcome != PRISM_MINES_LOST)
+            prism_sfx(mines.outcome == PRISM_MINES_CLEARED ? PRISM_SFX_GOAL
+                      : opened > 1 ? PRISM_SFX_SCORE : PRISM_SFX_DROP);
     }
     draw_field();
     if (mines.outcome == PRISM_MINES_PLAYING) return PRISM_MINES_PLAYING;
-    fill_bkg_rect(2, 15, 18, 2, BLANK_TILE);
+    mines.note = 0;
+    fill_bkg_rect(2, 15, 17, 2, BLANK_TILE);
     text_at(2, 15, mines.outcome == PRISM_MINES_LOST ? "MINE HIT" : "CLEARED");
     mines.hold = RESULT_FRAMES;
     return mines.outcome == PRISM_MINES_CLEARED ? PRISM_MINES_GOAL_MET : PRISM_MINES_PLAYING;
@@ -280,13 +356,18 @@ UBYTE prism_mines_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
         mines.hold -= (UBYTE)ticks;
         return PRISM_MINES_PLAYING;
     }
+    if (mines.note) {
+        if (ticks >= mines.note) { mines.note = 0; controls(); }
+        else mines.note -= (UBYTE)ticks;
+    }
     UBYTE old = mines.cursor;
     UBYTE next = old;
-    if (dir & J_LEFT) --next;
-    else if (dir & J_RIGHT) ++next;
-    else if (dir & J_UP) next -= STRIDE;
-    else if (dir & J_DOWN) next += STRIDE;
-    if (old != next && !(mines.field[next] & WALL)) {
+    /* The cursor wraps around the field's edges. */
+    if (dir & J_LEFT) next = mines.field[old - 1u] & WALL ? old + SIDE - 1u : old - 1u;
+    else if (dir & J_RIGHT) next = mines.field[old + 1u] & WALL ? old - SIDE + 1u : old + 1u;
+    else if (dir & J_UP) next = mines.field[old - STRIDE] & WALL ? old + STRIDE * (SIDE - 1u) : old - STRIDE;
+    else if (dir & J_DOWN) next = mines.field[old + STRIDE] & WALL ? old - STRIDE * (SIDE - 1u) : old + STRIDE;
+    if (old != next) {
         mines.cursor = next;
         draw_cell(old);
         draw_cell(next);
@@ -294,8 +375,9 @@ UBYTE prism_mines_tick(UBYTE pressed, UBYTE dir, UWORD ticks) BANKED {
     if (pressed & J_A) return dig();
     if ((pressed & J_B) && !(mines.field[mines.cursor] & OPEN)) {
         mines.field[mines.cursor] ^= FLAG;
-        prism_sfx(PRISM_SFX_PICK);
+        prism_sfx(mines.field[mines.cursor] & FLAG ? PRISM_SFX_PICK : PRISM_SFX_ERASE);
         draw_cell(mines.cursor);
+        draw_left();
     }
     return PRISM_MINES_PLAYING;
 }
